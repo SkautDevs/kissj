@@ -40,10 +40,10 @@ readonly class UrlRedactor
         'capacity',
         'start',
         'end',
-        'isPreregistered',
+        'isAutoenrolled',
         'isExclusive',
-        'programmeRegistrationStart',
-        'programmeRegistrationEnd',
+        'programmeEnrolmentStart',
+        'programmeEnrolmentEnd',
 
         'allowPatrols',
         'allowTroops',
