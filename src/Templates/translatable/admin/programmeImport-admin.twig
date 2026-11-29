@@ -1,0 +1,104 @@
+{% extends "_layout.twig" %}
+
+{% block content %}
+    <script src="{{ base_path() }}/js/submit-once.js" defer></script>
+    <div class="card">
+        <h2>{{ 'programme.admin.import.title'|trans }}</h2>
+        <p>{{ 'programme.admin.import.instructions'|trans }}</p>
+        <p>{{ 'programme.admin.import.header'|trans }} <code>{{ expectedHeader }}</code></p>
+        <p>{{ 'programme.admin.import.formats'|trans }}</p>
+        <p>{{ 'programme.admin.import.rolesLegend'|trans }}</p>
+        <ul>
+            {% for role in roles %}
+                <li><code>{{ role.value }}</code> {{ ('role.' ~ role.value)|trans }}</li>
+            {% endfor %}
+        </ul>
+        <a class="btn btn-grey btn-small"
+           href="{{ url_for('admin-export-programmes-list', {eventSlug: event.slug}) }}">
+            {{- 'programme.admin.exportList'|trans -}}
+        </a>
+
+        {% if isStale %}
+            <p><b>{{ 'programme.admin.import.staleNote'|trans }}</b></p>
+        {% endif %}
+
+        {% if preview is not null %}
+            <p><b>{{ 'programme.admin.import.summary'|trans({
+                '%created%': preview.creates|length,
+                '%updated%': preview.updates|length,
+                '%unchanged%': preview.unchangedCount,
+            }) }}</b></p>
+
+            {% if preview.hasProblems() %}
+                <h3>{{ 'programme.admin.import.problemsTitle'|trans }}</h3>
+                <ul>
+                    {% for problem in preview.problems %}
+                        <li>
+                            {{ 'programme.admin.import.row'|trans({'%row%': problem.rowNumber}) }}:
+                            {{ ('programme.admin.import.problem.' ~ problem.type.value)|trans({
+                                '%value%': problem.value,
+                            }) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% if preview.newPlaceNames is not empty %}
+                <h3>{{ 'programme.admin.import.newPlacesTitle'|trans }}</h3>
+                <ul>
+                    {% for placeName in preview.newPlaceNames %}
+                        <li>{{ placeName }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% if preview.updates is not empty %}
+                <h3>{{ 'programme.admin.import.updatesTitle'|trans }}</h3>
+                {% for row in preview.updates %}
+                    <p>
+                        <b>
+                            {{ 'programme.admin.import.row'|trans({'%row%': row.rowNumber}) }},
+                            #{{ row.programme.id }}, {{ row.values.name }}
+                        </b>
+                    </p>
+                    <ul>
+                        {% for change in row.changes %}
+                            <li>{{ change.field }}: {{ change.old|nl2br }} → {{ change.new|nl2br }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endfor %}
+            {% endif %}
+
+            {% if preview.creates is not empty %}
+                <h3>{{ 'programme.admin.import.createsTitle'|trans }}</h3>
+                {% for row in preview.creates %}
+                    <p><b>{{ 'programme.admin.import.row'|trans({'%row%': row.rowNumber}) }}</b></p>
+                    <ul>
+                        {% for cell in row.values.toCells() %}
+                            <li>{{ columns[loop.index0] }}: {{ cell|nl2br }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endfor %}
+            {% endif %}
+        {% endif %}
+
+        <form method="POST" data-submit-once
+              action="{{ url_for('admin-programme-import-run', {eventSlug: event.slug}) }}">
+            <label for="csv">{{ 'programme.admin.import.csvLabel'|trans }}</label><br/>
+            <textarea id="csv" name="csv" rows="15" class="form-control form-wide">{{ csv }}</textarea><br/>
+            <button type="submit" class="btn btn-small" name="action" value="preview">
+                {{- 'programme.admin.import.preview'|trans -}}
+            </button>
+            {% if preview is not null and preview.canApply() %}
+                <input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+                <button type="submit" class="btn btn-small" name="action" value="apply">
+                    {{- 'programme.admin.import.apply'|trans -}}
+                </button>
+            {% endif %}
+        </form>
+
+        <br/>
+        <a href="{{ url_for('admin-programmes', {eventSlug: event.slug}) }}"
+           class="btn btn-grey btn-small">{{ 'programme.admin.back'|trans }}</a>
+    </div>
+{% endblock %}
