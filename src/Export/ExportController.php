@@ -9,6 +9,7 @@ use kissj\AbstractController;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Event\Event;
+use kissj\Participant\Admin\SubcampAssignmentService;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
@@ -40,6 +41,7 @@ class ExportController extends AbstractController
         private readonly ParticipantService $participantService,
         private readonly ProgrammeRepository $programmeRepository,
         private readonly ProgrammeEnrolmentRepository $programmeEnrolmentRepository,
+        private readonly SubcampAssignmentService $subcampAssignmentService,
     ) {
     }
 
@@ -91,6 +93,15 @@ class ExportController extends AbstractController
         $csvRows = $this->exportService->programmeListToCSV($event);
 
         return $this->outputMultilineCSVresponse($response, $csvRows, $event->slug . '_programmes_list');
+    }
+
+    public function exportSubcampAssignment(Response $response, Event $event): Response
+    {
+        return $this->outputMultilineCSVresponse(
+            $response,
+            $this->subcampAssignmentService->getSheetRows($event),
+            $event->slug . '_subcamp_assignment',
+        );
     }
 
     #[AllowContingentAdmins]

@@ -33,6 +33,7 @@ class AdminParticipantController extends AbstractController
         private readonly ParticipantRepository $participantRepository,
         private readonly ParticipantFileService $participantFileService,
         private readonly AdminService $adminService,
+        private readonly SubcampAssignmentService $subcampAssignmentService,
         private readonly Metrics $metrics,
     ) {
     }
@@ -348,5 +349,51 @@ class AdminParticipantController extends AbstractController
                 'ca' => $event->eventType->getContentArbiterForRole($participant->getRoleOrFail()),
             ],
         );
+    }
+
+    public function showSubcampAssignment(Response $response, Event $event): Response
+    {
+        return $this->renderSubcampAssignment($response, $event, null, '', false);
+    }
+
+    public function assignSubcamps(Request $request, Response $response, Event $event, User $user): Response
+    {
+        $csv = $this->getParameterFromBody($request, 'csv');
+        $preview = $this->subcampAssignmentService->preview($event, $csv);
+        if ($this->getParameterFromBody($request, 'action') !== 'apply') {
+            return $this->renderSubcampAssignment($response, $event, $preview, $csv, false);
+        }
+
+        if ($preview->fingerprint !== $this->getParameterFromBody($request, 'fingerprint')) {
+            return $this->renderSubcampAssignment($response, $event, $preview, $csv, true);
+        }
+
+        $result = $this->subcampAssignmentService->apply($event, $csv, $user);
+        if ($result->canApply() === false) {
+            return $this->renderSubcampAssignment($response, $event, $result, $csv, false);
+        }
+
+        $this->flashMessages->success('flash.success.subcampsSaved', [
+            '%count%' => (string)count($result->changes),
+        ]);
+
+        return $this->redirect($request, $response, 'admin-subcamp-assignment');
+    }
+
+    private function renderSubcampAssignment(
+        Response $response,
+        Event $event,
+        ?SubcampAssignmentPreview $preview,
+        string $csv,
+        bool $isStale,
+    ): Response {
+        return $this->view->render($response, 'admin/subcampAssignment-admin.twig', [
+            'preview' => $preview,
+            'csv' => $csv,
+            'isStale' => $isStale,
+            'expectedHeader' => implode(',', SubcampAssignmentService::HEADER),
+            'subcampOptions' => $event->eventType->getSubcampOptions(),
+            'event' => $event,
+        ]);
     }
 }
