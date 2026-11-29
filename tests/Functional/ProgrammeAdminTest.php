@@ -742,6 +742,23 @@ class ProgrammeAdminTest extends AppTestCase
         self::assertStringNotContainsString('<select', $body);
     }
 
+    public function testProgrammeExportOmitsEmailForProgrammeAdmin(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'export-scoped-admin@example.com', UserRole::ProgrammeAdmin);
+        $programme = $this->createProgramme($app, 'export scoped workshop', null, 5);
+        $ist = $this->createPaidIstWithEmail($app, 'export-scoped-ist@example.com');
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
+
+        $response = $app->handle($this->createRequest('/v2/event/test-event-slug/admin/export/programmes'));
+        $body = (string)$response->getBody();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('export scoped workshop', $body);
+        self::assertStringNotContainsString(',email,', $body);
+        self::assertStringNotContainsString('export-scoped-ist@example.com', $body);
+    }
+
     public function testProgrammeExportRoutesAreServedToAdmin(): void
     {
         $app = $this->getTestApp();

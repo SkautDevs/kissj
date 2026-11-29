@@ -19,6 +19,7 @@ use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
 use kissj\User\User;
 use kissj\User\UserRepository;
+use kissj\User\UserRole;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
@@ -83,7 +84,7 @@ class ProgrammeExportTest extends AppTestCase
         self::assertNull($service->enrol($gone, $workshop->id)->error);
         self::assertNull($service->withdraw($gone, $workshop->id)->error);
 
-        $rows = $exportService->programmeEnrolmentsToCSV($event);
+        $rows = $exportService->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
 
         self::assertCount(2, $rows); // header + 1 active enrolment
         self::assertSame('section', $rows[0][1]);
@@ -92,6 +93,46 @@ class ProgrammeExportTest extends AppTestCase
         self::assertStringContainsString('csv-active@example.com', implode(',', $rows[1]));
         self::assertStringNotContainsString('csv-gone@example.com', (string)json_encode($rows));
         self::assertStringNotContainsString('csv ceremony', (string)json_encode($rows));
+    }
+
+    public function testProgrammeCsvOmitsEmailColumnForProgrammeAdmin(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $workshop = $this->createProgramme($app, 'no email workshop', null, 5);
+        self::assertNull($this->getService($app, ProgrammeEnrolmentService::class)
+            ->enrol($this->createPaidIstWithEmail($app, 'csv-hidden@example.com'), $workshop->id)->error);
+
+        $rows = $this->getService($app, ExportService::class)
+            ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app, UserRole::ProgrammeAdmin));
+
+        self::assertSame(
+            ['programme', 'section', 'start', 'end', 'place', 'participant', 'role', 'enrolled at'],
+            $rows[0],
+        );
+        self::assertCount(8, $rows[1]);
+        self::assertSame('ist', $rows[1][6]);
+        self::assertStringNotContainsString('csv-hidden@example.com', (string)json_encode($rows));
+    }
+
+    public function testProgrammeCsvKeepsEmailColumnForTopAdmin(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $workshop = $this->createProgramme($app, 'email workshop', null, 5);
+        self::assertNull($this->getService($app, ProgrammeEnrolmentService::class)
+            ->enrol($this->createPaidIstWithEmail($app, 'csv-shown@example.com'), $workshop->id)->error);
+
+        $rows = $this->getService($app, ExportService::class)
+            ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
+
+        self::assertSame(
+            ['programme', 'section', 'start', 'end', 'place', 'participant', 'email', 'role', 'enrolled at'],
+            $rows[0],
+        );
+        self::assertSame('csv-shown@example.com', $rows[1][6]);
     }
 
     public function testSectionSubtitleIsShownInCsvAndAttendance(): void
@@ -107,7 +148,10 @@ class ProgrammeExportTest extends AppTestCase
         self::assertNull($service->enrol($this->createPaidIstWithEmail($app, 'csv-sub@example.com'), $programme->id)
             ->error);
 
-        $rows = $this->getService($app, ExportService::class)->programmeEnrolmentsToCSV($event);
+        $rows = $this->getService($app, ExportService::class)->programmeEnrolmentsToCSV(
+            $event,
+            $this->createAdminUser($app),
+        );
         $html = $this->getService($app, PdfGenerator::class)->buildProgrammeAttendanceHtml($event, [[
             'programme' => $programme,
             'enrolments' => $this->getService($app, ProgrammeEnrolmentRepository::class)
@@ -171,8 +215,9 @@ class ProgrammeExportTest extends AppTestCase
             $this->createPatrolMemberOnEvent($app, $event, 'batch-member-1'),
             $workshop->id,
         )->error);
+        $admin = $this->createAdminUser($app);
         $countBefore = $queryCounter->count();
-        $rowsInFirstBatch = $exportService->programmeEnrolmentsToCSV($event);
+        $rowsInFirstBatch = $exportService->programmeEnrolmentsToCSV($event, $admin);
         $queriesForFirstBatch = $queryCounter->count() - $countBefore;
 
         foreach (['batch-3', 'batch-4', 'batch-5', 'batch-6'] as $name) {
@@ -186,7 +231,7 @@ class ProgrammeExportTest extends AppTestCase
             $workshop->id,
         )->error);
         $countBefore = $queryCounter->count();
-        $rowsInSecondBatch = $exportService->programmeEnrolmentsToCSV($event);
+        $rowsInSecondBatch = $exportService->programmeEnrolmentsToCSV($event, $admin);
         $queriesForSecondBatch = $queryCounter->count() - $countBefore;
 
         self::assertCount(4, $rowsInFirstBatch);
