@@ -78,8 +78,7 @@ use Ramsey\Uuid\Uuid;
  * @property DateTimeInterface|null $leaveDate m:passThru(dateFromString|dateToString)
  * @property string|null            $emergencyContact
  * @property string|null            $subcamp
- * @property string|null            $internalUniqueId
- * @property string|null            $internalCommonId
+ * Columns internal_unique_id and internal_common_id stay in the table as a backup, intentionally unmapped.
  *
  * @property Payment[]              $payment m:belongsToMany
  * @property Deal[]                 $deals m:belongsToMany
