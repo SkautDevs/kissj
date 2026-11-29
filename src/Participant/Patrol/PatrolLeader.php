@@ -15,4 +15,10 @@ class PatrolLeader extends Participant
         // TODO optimalize to not getting entities and count rows instead + use in app
         return count($this->patrolParticipants);
     }
+
+    #[\Override]
+    public function getGroupSubcamp(): ?string
+    {
+        return $this->subcamp;
+    }
 }

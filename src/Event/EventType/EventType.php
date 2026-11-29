@@ -94,6 +94,50 @@ abstract class EventType
         return new ContentArbiterPatrolParticipant();
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function getSubcampOptions(): array
+    {
+        return array_replace(...array_map(
+            static fn (AbstractContentArbiter $arbiter): array => $arbiter->subcamp->allowed
+                ? $arbiter->subcamp->options
+                : [],
+            [$this->getContentArbiterPatrolLeader(), $this->getContentArbiterTroopLeader()],
+        ));
+    }
+
+    /**
+     * @param list<string> $codes
+     * @return list<string>
+     */
+    public function getSubcampLabelKeys(array $codes): array
+    {
+        $options = $this->getSubcampOptions();
+
+        return array_values(array_map(
+            static fn (string $code): string => $options[$code],
+            array_filter($codes, static fn (string $code): bool => isset($options[$code])),
+        ));
+    }
+
+    public function getSubcampLabelKey(?string $code): ?string
+    {
+        return $code === null ? null : ($this->getSubcampOptions()[$code] ?? null);
+    }
+
+    /**
+     * @param list<string> $codes
+     * @return list<string>
+     */
+    public function canonicalSubcamps(array $codes): array
+    {
+        return array_values(array_filter(
+            array_keys($this->getSubcampOptions()),
+            static fn (string $code): bool => in_array($code, $codes, true),
+        ));
+    }
+
     public function getContentArbiterIst(): ContentArbiterIst
     {
         return new ContentArbiterIst();
