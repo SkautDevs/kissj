@@ -550,6 +550,9 @@ class Route
                     $app->get('/programmes', ExportController::class . '::exportProgrammes')
                         ->setName('admin-export-programmes');
 
+                    $app->get('/programmes-list', ExportController::class . '::exportProgrammesList')
+                        ->setName('admin-export-programmes-list');
+
                     $app->get('/programmes-print', ExportController::class . '::exportProgrammesPrint')
                         ->setName('admin-export-programmes-print');
                 })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
@@ -598,6 +601,12 @@ class Route
 
                     $app->post('/new', ProgrammeAdminController::class . '::create')
                         ->setName('admin-programme-create');
+
+                    $app->get('/import', ProgrammeAdminController::class . '::showImport')
+                        ->setName('admin-programme-import');
+
+                    $app->post('/import', ProgrammeAdminController::class . '::import')
+                        ->setName('admin-programme-import-run');
 
                     $app->get('/{programmeId}/edit', ProgrammeAdminController::class . '::showEdit')
                         ->setName('admin-programme-edit');

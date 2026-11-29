@@ -114,6 +114,7 @@ use kissj\Programme\Image\ProgrammeImageController;
 use kissj\Programme\Image\ProgrammeImageProcessor;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Image\ProgrammeImageService;
+use kissj\Programme\Import\ProgrammeImportService;
 use kissj\Programme\Place\ProgrammePlaceAdminController;
 use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Programme\Place\ProgrammePlaceService;
@@ -318,6 +319,7 @@ class Settings
             ProgrammeImageProcessor::class => autowire(),
             ProgrammeImageRepository::class => autowire(),
             ProgrammeImageService::class => autowire(),
+            ProgrammeImportService::class => autowire(),
             ProgrammeJsonController::class => autowire(),
             ProgrammePlaceAdminController::class => autowire(),
             ProgrammePlaceRepository::class => autowire(),
