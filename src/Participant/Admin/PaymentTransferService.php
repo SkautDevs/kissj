@@ -188,6 +188,9 @@ readonly class PaymentTransferService
                 $troopParticipant->troopLeader = $participantTo;
                 $this->participantRepository->persist($troopParticipant);
             }
+
+            $participantTo->subcamp = $participantFrom->subcamp;
+            $participantFrom->subcamp = null;
         }
 
         $registrationPayDateFrom = $participantFrom->registrationPayDate;

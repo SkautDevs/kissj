@@ -6,6 +6,7 @@ namespace kissj\Programme;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use LogicException;
 use kissj\AbstractController;
 use kissj\Application\DateTimeUtils;
 use kissj\Device\DevicePairingRepository;
@@ -237,6 +238,7 @@ class ProgrammeAdminController extends AbstractController
             if (
                 $role === null
                 || $programme->isForRole($role) === false
+                || $programme->isForSubcamp($enrolmentParticipant->getGroupSubcamp()) === false
                 || $enrolmentParticipant->getUserButNotNull()->status !== UserStatus::Paid
             ) {
                 $irregularEnrolmentIds[] = $enrolment->id;
@@ -312,6 +314,7 @@ class ProgrammeAdminController extends AbstractController
             'expectedHeader' => implode(',', ProgrammeListRow::HEADER),
             'columns' => ProgrammeListRow::HEADER,
             'roles' => ParticipantRole::all(),
+            'subcampOptions' => $event->eventType->getSubcampOptions(),
             'event' => $event,
         ]);
     }
@@ -325,6 +328,7 @@ class ProgrammeAdminController extends AbstractController
             'selectedPlaceId' => $programme?->programmePlace?->id,
             'images' => $programme === null ? [] : $this->programmeImageRepository->findForProgramme($programme),
             'allRoles' => ParticipantRole::all(),
+            'subcampOptions' => $event->eventType->getSubcampOptions(),
             'event' => $event,
         ]);
     }
@@ -343,6 +347,7 @@ class ProgrammeAdminController extends AbstractController
             max(1, (int)$this->getParameterFromBody($request, 'capacity')),
             $this->isCheckboxCheckedInBody($request, 'isAutoenrolled'),
             $this->rolesFromRequest($request),
+            $this->subcampsFromRequest($request, $event),
             $this->getSectionFromRequest($request, $event),
             // last, so that a refused form does not leave a newly created place behind
             $this->placeFromRequest($request, $event),
@@ -389,6 +394,20 @@ class ProgrammeAdminController extends AbstractController
     private function rolesFromRequest(Request $request): array
     {
         return array_map(ParticipantRole::from(...), $this->getStringListFromBody($request, 'roles'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function subcampsFromRequest(Request $request, Event $event): array
+    {
+        $posted = $this->getStringListFromBody($request, 'subcamps');
+        $unknown = array_diff($posted, array_keys($event->eventType->getSubcampOptions()));
+        if ($unknown !== []) {
+            throw new LogicException('Unknown programme subcamp: ' . implode(', ', $unknown));
+        }
+
+        return $event->eventType->canonicalSubcamps($posted);
     }
 
     /**

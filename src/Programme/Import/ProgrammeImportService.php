@@ -69,11 +69,12 @@ readonly class ProgrammeImportService
         }
         unset($rows[0]);
 
+        $subcampCodes = array_keys($event->eventType->getSubcampOptions());
         $storedProgrammes = [];
         $storedRows = [];
         foreach ($this->programmeRepository->findActiveForEvent($event) as $programme) {
             $storedProgrammes[$programme->id] = $programme;
-            $storedRows[$programme->id] = ProgrammeListRow::fromProgramme($programme);
+            $storedRows[$programme->id] = ProgrammeListRow::fromProgramme($programme, $subcampCodes);
         }
         $sections = $this->programmeSectionRepository->findForEvent($event);
 
@@ -100,7 +101,7 @@ readonly class ProgrammeImportService
 
             $rowProblems = [
                 ...$this->findIdProblems($rowNumber, $cells[0], $storedRows, $seenIds),
-                ...$this->findValueProblems($rowNumber, $cells, $sections, $storedRows),
+                ...$this->findValueProblems($rowNumber, $cells, $sections, $storedRows, $subcampCodes),
             ];
             if (preg_match(self::ID_PATTERN, $cells[0]) === 1) {
                 $seenIds[(int)$cells[0]] = true;
@@ -111,7 +112,7 @@ readonly class ProgrammeImportService
                 continue;
             }
 
-            $values = $this->buildListRow($cells, $sections, $storedRows);
+            $values = $this->buildListRow($cells, $sections, $storedRows, $subcampCodes);
             $id = $values->id;
             if ($id === null) {
                 $pendingCreates[] = new ProgrammeImportRow($rowNumber, $values, null, []);
@@ -342,10 +343,16 @@ readonly class ProgrammeImportService
      * @param list<string> $cells
      * @param list<ProgrammeSection> $sections
      * @param array<int, ProgrammeListRow> $storedRows
+     * @param list<string> $subcampCodes
      * @return list<ProgrammeImportProblem>
      */
-    private function findValueProblems(int $rowNumber, array $cells, array $sections, array $storedRows): array
-    {
+    private function findValueProblems(
+        int $rowNumber,
+        array $cells,
+        array $sections,
+        array $storedRows,
+        array $subcampCodes,
+    ): array {
         $problems = [];
         if ($cells[1] === '') {
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::MissingName, '');
@@ -395,6 +402,10 @@ readonly class ProgrammeImportService
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::UnknownRole, $code);
         }
 
+        foreach (array_diff($this->splitCodes($cells[10]), $subcampCodes) as $code) {
+            $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::UnknownSubcamp, $code);
+        }
+
         return $problems;
     }
 
@@ -402,9 +413,14 @@ readonly class ProgrammeImportService
      * @param list<string> $cells
      * @param list<ProgrammeSection> $sections
      * @param array<int, ProgrammeListRow> $storedRows
+     * @param list<string> $subcampCodes
      */
-    private function buildListRow(array $cells, array $sections, array $storedRows): ProgrammeListRow
-    {
+    private function buildListRow(
+        array $cells,
+        array $sections,
+        array $storedRows,
+        array $subcampCodes,
+    ): ProgrammeListRow {
         return new ProgrammeListRow(
             $cells[0] === '' ? null : (int)$cells[0],
             $cells[1],
@@ -417,6 +433,7 @@ readonly class ProgrammeImportService
             $this->parseCapacity($cells[7]) ?? throw new LogicException('Validated capacity is missing'),
             $cells[8] === '1',
             ProgrammeListRow::canonicalRoles($this->parseKnownRoles($cells[9])),
+            ProgrammeListRow::canonicalSubcamps($this->splitCodes($cells[10]), $subcampCodes),
         );
     }
 
@@ -494,7 +511,7 @@ readonly class ProgrammeImportService
     /**
      * @return list<string>
      */
-    private function splitRoleCodes(string $cell): array
+    private function splitCodes(string $cell): array
     {
         return array_values(array_unique(array_filter(
             array_map(trim(...), explode(',', $cell)),
@@ -508,7 +525,7 @@ readonly class ProgrammeImportService
     private function findUnknownRoleCodes(string $cell): array
     {
         return array_values(array_filter(
-            $this->splitRoleCodes($cell),
+            $this->splitCodes($cell),
             static fn (string $code): bool => ParticipantRole::tryFrom($code) === null,
         ));
     }
@@ -520,7 +537,7 @@ readonly class ProgrammeImportService
     {
         return array_values(array_filter(array_map(
             ParticipantRole::tryFrom(...),
-            $this->splitRoleCodes($cell),
+            $this->splitCodes($cell),
         )));
     }
 

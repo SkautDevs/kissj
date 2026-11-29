@@ -8,6 +8,7 @@ readonly class ProgrammeApiProgrammeDTO
 {
     /**
      * @param list<string> $targetRoles
+     * @param list<string> $targetSubcamps
      * @param list<ProgrammeApiImageDTO> $images
      */
     public function __construct(
@@ -21,6 +22,7 @@ readonly class ProgrammeApiProgrammeDTO
         public string $end,
         public bool $isAutoenrolled,
         public array $targetRoles,
+        public array $targetSubcamps,
         public array $images,
     ) {
     }

@@ -776,6 +776,8 @@ programme:
         formPlaceNew: "Nebo nové místo (název)"
         formAutoenrolled: "Automaticky přihlášeno pro všechny (ceremoniál apod.)"
         formRoles: "Cílové role"
+        formSubcamps: "Subcampy"
+        formSubcampsHint: "Zapsat se mohou jen účastníci z vybraných subcampů. Servisáci a hosté subcamp nemají, takže se nezapíšou."
         formSave: "Uložit"
         formStart: "Začátek"
         irregular: "mimo pravidla"
@@ -833,6 +835,7 @@ programme:
             header: "Povinný řádek s hlavičkou:"
             formats: "Datum jako 2027-05-19 12:00 nebo 19.5.2027 12:00, kapacita celé číslo od 1, isAutoenrolled 1 nebo 0, role jako kódy oddělené čárkou, sekce podle názvu ze seznamu, místo podle názvu (neznámé místo se vytvoří). Zatoulaná uvozovka (\") v buňce ji může spojit s následujícími řádky, proto zkontroluj náhled."
             rolesLegend: "Kódy rolí:"
+            subcampsLegend: "Subcampy (kódy oddělené čárkou, prázdné = všichni):"
             csvLabel: "Vložené buňky"
             preview: "Náhled"
             apply: "Zapsat"
@@ -845,7 +848,7 @@ programme:
             staleNote: "Text se od náhledu změnil. Zkontroluj nový náhled níže a stiskni znovu Zapsat."
             problem:
                 invalidHeader: "řádek s hlavičkou neodpovídá povinné hlavičce (vloženo: %value%)"
-                wrongCellCount: "řádek má %value% buněk místo 10 (buňky může spojit uvozovka navíc)"
+                wrongCellCount: "řádek má %value% buněk místo 11 (buňky může spojit uvozovka navíc)"
                 invalidId: "id musí být číslo, vloženo %value%"
                 unknownId: "program #%value% v této akci neexistuje"
                 duplicateId: "program #%value% je ve vloženém textu víckrát"
@@ -858,6 +861,7 @@ programme:
                 invalidCapacity: "kapacita musí být celé číslo od 1, vloženo %value%"
                 invalidAutoenrolled: "isAutoenrolled musí být 1 nebo 0, vloženo %value%"
                 unknownRole: "neznámý kód role %value%"
+                unknownSubcamp: "neznámý subcamp %value%"
                 alreadyExists: "už existuje jako %value%, doplň id, nebo si stáhni nový soubor"
                 duplicateInPaste: "stejný program jako řádek %value%"
     pdf:

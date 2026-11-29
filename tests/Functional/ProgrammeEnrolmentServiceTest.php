@@ -606,9 +606,170 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
     }
 
+    public function testWrongSubcampRejected(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme($app, 'green only', null, 5, subcamps: ['green']);
+        $leader = $this->createPaidGroupMember($app, 'tl', 'orange');
+
+        $result = $service->enrol($leader, $programme->id);
+
+        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $result->error);
+        self::assertSame(0, $this->getService($app, ProgrammeEnrolmentRepository::class)
+            ->countActiveForProgramme($programme));
+    }
+
+    public function testMatchingSubcampEnrols(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme($app, 'orange green', null, 5, subcamps: ['orange', 'green']);
+        $leader = $this->createPaidGroupMember($app, 'tl', 'green');
+
+        self::assertNull($service->enrol($leader, $programme->id)->error);
+    }
+
+    public function testTroopMemberEnrolsThroughLeaderSubcamp(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme($app, 'green only', null, 5, subcamps: ['green']);
+        $leader = $this->createPaidGroupMember($app, 'tl', 'green');
+        $member = $this->createPaidGroupMember($app, 'tp', null);
+        $this->tieToTroop($app, $member, $leader);
+
+        self::assertNull($service->enrol($this->getFreshParticipant($app, $member), $programme->id)->error);
+    }
+
+    public function testParticipantWithoutSubcampRefusedOnlyByLimitedProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $limited = $this->createProgramme($app, 'limited', null, 5, subcamps: ['green']);
+        $unlimited = $this->createProgramme(
+            $app,
+            'unlimited',
+            null,
+            5,
+            '2027-06-06 10:00',
+            '2027-06-06 12:00',
+        );
+        $ist = $this->createPaidIstWithEmail($app, 'no-subcamp-ist@example.com');
+        $orphanMember = $this->createPaidGroupMember($app, 'tp', null);
+
+        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($ist, $limited->id)->error);
+        self::assertNull($service->enrol($ist, $unlimited->id)->error);
+        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($orphanMember, $limited->id)->error);
+        self::assertNull($service->enrol($orphanMember, $unlimited->id)->error);
+    }
+
+    public function testIstWithStaleSubcampRefusedByLimitedProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme($app, 'green only', null, 5, subcamps: ['green']);
+        $ist = $this->createPaidGroupMember($app, 'ist', 'green');
+
+        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($ist, $programme->id)->error);
+    }
+
+    public function testRoleIsCheckedBeforeSubcamp(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme(
+            $app,
+            'tl orange',
+            null,
+            5,
+            roles: [ParticipantRole::TroopLeader],
+            subcamps: ['orange'],
+        );
+        $ist = $this->createPaidIstWithEmail($app, 'role-first-ist@example.com');
+
+        self::assertSame(ProgrammeEnrolmentError::WrongRole, $service->enrol($ist, $programme->id)->error);
+    }
+
+    public function testDashboardAutoenrolledFilteredBySubcamp(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $roles = [ParticipantRole::TroopLeader];
+        $section = $this->createProgrammeSection($app->getContainer(), $this->getTestSlugEvent(
+            $this->getService($app, EventRepository::class),
+        ), 'Auto');
+        $open = $this->createProgramme($app, 'open', $section, 5, roles: $roles, isAutoenrolled: true);
+        $orange = $this->createProgramme(
+            $app,
+            'orange',
+            $section,
+            5,
+            roles: $roles,
+            isAutoenrolled: true,
+            subcamps: ['orange'],
+        );
+        $this->createProgramme(
+            $app,
+            'green',
+            $section,
+            5,
+            roles: $roles,
+            isAutoenrolled: true,
+            subcamps: ['green'],
+        );
+        $orangeLeader = $this->createPaidGroupMember($app, 'tl', 'orange');
+        $plainLeader = $this->createPaidGroupMember($app, 'tl', null);
+        $idsOf = static fn (Participant $participant): array => array_map(
+            static fn (Programme $programme): int => $programme->id,
+            $service->getDashboardAutoenrolledProgrammes($participant),
+        );
+
+        self::assertSame([$open->id, $orange->id], $idsOf($orangeLeader));
+        self::assertSame([$open->id], $idsOf($plainLeader));
+    }
+
+    public function testAdminAssignIgnoresSubcamp(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $programme = $this->createProgramme($app, 'orange only', null, 5, subcamps: ['orange']);
+        $leader = $this->createPaidGroupMember($app, 'tl', 'green');
+
+        self::assertNull($service->adminAssign($programme, $leader)->error);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createPaidGroupMember(App $app, string $role, ?string $subcamp): Participant
+    {
+        $participant = $this->createParticipantWithRole(
+            $app->getContainer(),
+            $role,
+            $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]),
+        );
+        $participant->subcamp = $subcamp;
+        $this->getService($app, ParticipantRepository::class)->persist($participant);
+
+        $userRepository = $this->getService($app, UserRepository::class);
+        $user = $userRepository->get($participant->getUserButNotNull()->id);
+        $user->status = UserStatus::Paid;
+        $userRepository->persist($user);
+
+        return $this->getFreshParticipant($app, $participant);
+    }
+
     /**
      * @param App<ContainerInterface> $app
      * @param list<ParticipantRole>|null $roles
+     * @param list<string> $subcamps
      */
     private function createProgramme(
         App $app,
@@ -619,6 +780,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         string $end = '2027-06-05 12:00',
         ?array $roles = null,
         bool $isAutoenrolled = false,
+        array $subcamps = [],
     ): Programme {
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
         $eventRepository = $this->getService($app, EventRepository::class);
@@ -633,6 +795,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme->event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programme->section = $section
             ?? $this->createProgrammeSection($app->getContainer(), $programme->event, 'Program');
+        $programme->subcamps = $subcamps;
         $programme->roles = $roles
             ?? [ParticipantRole::Ist, ParticipantRole::TroopLeader, ParticipantRole::TroopParticipant];
         $programmeRepository->persist($programme);

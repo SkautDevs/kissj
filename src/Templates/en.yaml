@@ -768,6 +768,8 @@ programme:
         formPlaceNew: "Or a new place (name)"
         formAutoenrolled: "Autoenrolled for all (ceremony etc.)"
         formRoles: "Target roles"
+        formSubcamps: "Subcamps"
+        formSubcampsHint: "Only participants from the ticked subcamps can enrol. IST members and guests have no subcamp, so they cannot enrol."
         formSave: "Save"
         formStart: "Start"
         irregular: "outside rules"
@@ -825,6 +827,7 @@ programme:
             header: "Required header row:"
             formats: "Dates as 2027-05-19 12:00 or 19.5.2027 12:00, capacity a whole number from 1, isAutoenrolled 1 or 0, roles as codes separated by commas, section by its name as the list shows it, place by name (an unknown place is created). A stray quote mark (\") inside a cell can merge it with the following rows, so check the preview."
             rolesLegend: "Role codes:"
+            subcampsLegend: "Subcamps (codes separated by commas, empty = everyone):"
             csvLabel: "Pasted cells"
             preview: "Preview"
             apply: "Apply"
@@ -837,7 +840,7 @@ programme:
             staleNote: "The text changed since the preview. Check the new preview below and press Apply again."
             problem:
                 invalidHeader: "the header row does not match the required header (pasted: %value%)"
-                wrongCellCount: "the row has %value% cells instead of 10 (an extra quote mark can merge cells)"
+                wrongCellCount: "the row has %value% cells instead of 11 (an extra quote mark can merge cells)"
                 invalidId: "id must be a number, pasted %value%"
                 unknownId: "programme #%value% does not exist in this event"
                 duplicateId: "programme #%value% is in the paste more than once"
@@ -850,6 +853,7 @@ programme:
                 invalidCapacity: "capacity must be a whole number from 1, pasted %value%"
                 invalidAutoenrolled: "isAutoenrolled must be 1 or 0, pasted %value%"
                 unknownRole: "unknown role code %value%"
+                unknownSubcamp: "unknown subcamp %value%"
                 alreadyExists: "already exists as %value%, add the id or download a fresh file"
                 duplicateInPaste: "the same programme as row %value%"
     pdf:

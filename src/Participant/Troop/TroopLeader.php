@@ -17,4 +17,10 @@ class TroopLeader extends Participant
         // TODO optimize to not getting entities and count rows instead + use in app
         return count($this->troopParticipants);
     }
+
+    #[\Override]
+    public function getGroupSubcamp(): ?string
+    {
+        return $this->subcamp;
+    }
 }
