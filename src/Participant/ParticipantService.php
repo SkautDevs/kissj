@@ -132,8 +132,13 @@ readonly class ParticipantService
                 'telephoneNumber' => (function () use ($params, $participant): void {
                     $participant->setTelephoneNumberNormalized($params['telephoneNumber'] ?? null);
                 })(),
-                default => (function () use ($slug, $params, $participant): void {
-                    $participant->__set($slug, $params[$slug] ?? null);
+                default => (function () use ($slug, $params, $participant, $item): void {
+                    $value = $params[$slug] ?? null;
+                    // the "not assigned" option of an admin-only select posts '', stored as null to mean no value
+                    if ($item->adminOnly && $item->type === ContentArbiterItemType::Select && $value === '') {
+                        $value = null;
+                    }
+                    $participant->__set($slug, $value);
                 })(),
             };
         }
@@ -304,7 +309,7 @@ readonly class ParticipantService
         $age = $p->getAgeAtStartOfEvent();
         $invalid = [];
 
-        foreach ($ca->getAllowedItems() as $item) {
+        foreach ($ca->getParticipantEditableItems() as $item) {
             if (!$item->required || !$item->appliesToAge($age)) {
                 continue;
             }

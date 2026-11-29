@@ -77,7 +77,11 @@ class TechnicalTeamController extends AbstractController
         /** @var array<string, string> $params */
         $params = $request->getParsedBody();
         $ca = $user->event->eventType->getContentArbiterTechnicalTeamParticipant();
-        $this->participantService->addParamsIntoParticipant($technicalTeamParticipant, $params, $ca->getAllowedItems());
+        $this->participantService->addParamsIntoParticipant(
+            $technicalTeamParticipant,
+            $params,
+            $ca->getParticipantEditableItems(),
+        );
 
         $this->technicalTeamParticipantRepository->persist($technicalTeamParticipant);
         $this->flashMessages->success('flash.success.detailsSaved');
@@ -110,7 +114,7 @@ class TechnicalTeamController extends AbstractController
         $this->participantService->addParamsIntoParticipant(
             $technicalTeamParticipant,
             $params,
-            $ca->getAllowedItems(),
+            $ca->getParticipantEditableItems(),
         );
 
         $this->technicalTeamParticipantRepository->persist($technicalTeamParticipant);

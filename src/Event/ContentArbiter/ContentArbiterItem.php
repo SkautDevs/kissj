@@ -26,6 +26,7 @@ class ContentArbiterItem
         public ?string $helpText = null,
         public ?AgeGroup $ageGroup = null,
         public bool $editableAfterLock = false,
+        public bool $adminOnly = false,
     ) {
     }
 
