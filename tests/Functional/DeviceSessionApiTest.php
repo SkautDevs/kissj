@@ -57,7 +57,10 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
-        self::assertSame(['id' => $participant->id, 'nickname' => 'Session Jana'], $body['participant']);
+        self::assertSame(
+            ['id' => $participant->id, 'nickname' => 'Session Jana', 'role' => 'ist'],
+            $body['participant'],
+        );
         self::assertIsArray($body['programmes']);
         self::assertCount(1, $body['programmes']);
         $listed = $body['programmes'][0];
@@ -144,9 +147,26 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
-            ['participant' => ['id' => $participant->id, 'nickname' => null], 'programmes' => []],
+            ['participant' => ['id' => $participant->id, 'nickname' => null, 'role' => 'ist'], 'programmes' => []],
             $this->decodeJson($response),
         );
+    }
+
+    public function testSessionParticipantCarriesItsRole(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Role Ist');
+        $token = $this->createSession($app, $participant);
+
+        $response = $this->handle($app, '/v3/programme/participant/session', $token);
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = $this->decodeJson($response);
+        self::assertIsArray($body['participant']);
+        self::assertSame('ist', $body['participant']['role']);
+        self::assertSame($participant->id, $body['participant']['id']);
+        self::assertSame('Role Ist', $body['participant']['nickname']);
     }
 
     public function testSessionReadQueryCountDoesNotGrowWithEnrolments(): void
@@ -502,7 +522,7 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
-        self::assertSame(['id' => $member->id, 'nickname' => 'Vlk'], $body['participant']);
+        self::assertSame(['id' => $member->id, 'nickname' => 'Vlk', 'role' => 'pp'], $body['participant']);
         self::assertIsArray($body['programmes']);
         self::assertSame([$programme->id], array_column($body['programmes'], 'id'));
     }
@@ -560,7 +580,10 @@ class DeviceSessionApiTest extends AppTestCase
 
         $read = $this->handle($app, '/v3/programme/participant/session', $token);
         self::assertSame(200, $read->getStatusCode());
-        self::assertSame(['id' => $participant->id, 'nickname' => 'Flow'], $this->decodeJson($read)['participant']);
+        self::assertSame(
+            ['id' => $participant->id, 'nickname' => 'Flow', 'role' => 'ist'],
+            $this->decodeJson($read)['participant'],
+        );
 
         $enrol = $this->handle($app, '/v3/programme/' . $programme->id . '/enrol', $token, 'POST');
         self::assertSame('{"ok":true}', (string)$enrol->getBody());

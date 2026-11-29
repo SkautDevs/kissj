@@ -47,6 +47,7 @@ use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminParticipantController;
 use kissj\Participant\Admin\AdminPaymentController;
 use kissj\Participant\Admin\AdminTroopController;
+use kissj\Participant\ParticipantApiController;
 use kissj\Participant\ParticipantController;
 use kissj\Participant\Patrol\PatrolController;
 use kissj\Participant\TechnicalTeam\TechnicalTeamController;
@@ -747,6 +748,11 @@ class Route
                 $app->post('/{programmeId:[0-9]+}/withdraw', ProgrammeApiController::class . '::withdraw')
                     ->setName('programme-api-withdraw')
                     ->add(DeviceSessionMiddleware::class);
+            })->add(EventApiKeyMiddleware::class);
+
+            $app->group('/participant', function (RouteCollectorProxy $app) {
+                $app->get('/roles', ParticipantApiController::class . '::roles')
+                    ->setName('participant-api-roles');
             })->add(EventApiKeyMiddleware::class);
 
             $app->group('/device', function (RouteCollectorProxy $app) {
