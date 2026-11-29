@@ -20,6 +20,7 @@ enum ProgrammeImportProblemType: string
     case InvalidCapacity = 'invalidCapacity';
     case InvalidAutoenrolled = 'invalidAutoenrolled';
     case UnknownRole = 'unknownRole';
+    case UnknownSubcamp = 'unknownSubcamp';
     case AlreadyExists = 'alreadyExists';
     case DuplicateInPaste = 'duplicateInPaste';
 }

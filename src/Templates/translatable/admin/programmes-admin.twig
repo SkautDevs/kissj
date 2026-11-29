@@ -98,8 +98,11 @@
                 <b>{{ taken }}/{{ programme.capacity }}{% if taken > programme.capacity %} ⚠{% endif %}</b><br/>
             {% endif %}
             {{ 'programme.admin.formRoles'|trans }}:
-            <b>{{ programme.roles|map(role => ('role.' ~ role.value)|trans)|join(', ') }}</b>
-            <br/>
+            <b>{{ programme.roles|map(role => ('role.' ~ role.value)|trans)|join(', ') }}</b><br/>
+            {% if programme.subcamps %}
+                {% set subcampLabels = event.eventType.getSubcampLabelKeys(programme.subcamps)|map(key => key|trans) %}
+                {{ 'programme.admin.formSubcamps'|trans }}: <b>{{ subcampLabels|join(', ') }}</b><br/>
+            {% endif %}
             <br/>
             <a class="btn btn-small" href="{{ url_for('admin-programme-edit', routeParams) }}">
                 {{- 'programme.admin.edit'|trans -}}

@@ -13,6 +13,14 @@
                 <li><code>{{ role.value }}</code> {{ ('role.' ~ role.value)|trans }}</li>
             {% endfor %}
         </ul>
+        {% if subcampOptions is not empty %}
+            <p>{{ 'programme.admin.import.subcampsLegend'|trans }}</p>
+            <ul>
+                {% for code, labelKey in subcampOptions %}
+                    <li><code>{{ code }}</code> {{ labelKey|trans }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
         <a class="btn btn-grey btn-small"
            href="{{ url_for('admin-export-programmes-list', {eventSlug: event.slug}) }}">
             {{- 'programme.admin.exportList'|trans -}}

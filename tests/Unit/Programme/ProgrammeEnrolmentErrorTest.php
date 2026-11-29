@@ -47,6 +47,7 @@ class ProgrammeEnrolmentErrorTest extends TestCase
         yield 'closed' => [ProgrammeEnrolmentError::Closed];
         yield 'notPossible' => [ProgrammeEnrolmentError::NotPossible];
         yield 'wrongRole' => [ProgrammeEnrolmentError::WrongRole];
+        yield 'wrongSubcamp' => [ProgrammeEnrolmentError::WrongSubcamp];
         yield 'alreadyEnrolled' => [ProgrammeEnrolmentError::AlreadyEnrolled];
         yield 'notEnrolled' => [ProgrammeEnrolmentError::NotEnrolled];
         yield 'conflict' => [ProgrammeEnrolmentError::Conflict];

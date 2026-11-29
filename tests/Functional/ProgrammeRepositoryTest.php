@@ -46,7 +46,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         // functional tests share one persistent event; assert on the rows we created, not on event-global counts
         $istProgrammeIds = array_map(
             static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledForRole($event, ParticipantRole::Ist),
+            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
         );
         self::assertContains($istProgramme->id, $istProgrammeIds);
         self::assertNotContains($tlProgramme->id, $istProgrammeIds);
@@ -73,7 +73,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         $programmeRepository->persist($istProgramme);
         $activeIstIdsAfterDelete = array_map(
             static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledForRole($event, ParticipantRole::Ist),
+            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
         );
         self::assertNotContains($istProgramme->id, $activeIstIdsAfterDelete);
     }
@@ -263,7 +263,7 @@ class ProgrammeRepositoryTest extends AppTestCase
 
         $autoenrolledIstIds = array_map(
             static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledForRole($event, ParticipantRole::Ist),
+            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
         );
         self::assertContains($istCeremony->id, $autoenrolledIstIds);
         self::assertNotContains($istWorkshop->id, $autoenrolledIstIds);
@@ -273,7 +273,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         $programmeRepository->persist($istCeremony);
         $autoenrolledIstIdsAfterDelete = array_map(
             static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledForRole($event, ParticipantRole::Ist),
+            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
         );
         self::assertNotContains($istCeremony->id, $autoenrolledIstIdsAfterDelete);
     }

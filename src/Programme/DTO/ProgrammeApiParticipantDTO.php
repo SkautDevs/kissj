@@ -10,6 +10,7 @@ readonly class ProgrammeApiParticipantDTO
         public int $id,
         public ?string $nickname,
         public ?string $role,
+        public ?string $subcamp,
     ) {
     }
 }
