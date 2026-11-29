@@ -66,9 +66,6 @@ class CrossEventGuardTest extends AppTestCase
         'price' => '999',
         'role' => 'ist',
         'adminNote' => 'cross-event',
-        'subcamp' => 'detail.subcamp.red',
-        'internalUniqueId' => 'cross-event',
-        'internalCommonId' => 'cross-event',
         'firstName' => 'cross-event',
     ];
 

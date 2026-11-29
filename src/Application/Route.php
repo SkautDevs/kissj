@@ -15,7 +15,6 @@ use kissj\Event\EventController;
 use kissj\Export\ExportController;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
-use kissj\Middleware\AdminValuesAllowedOnlyMiddleware;
 use kissj\Middleware\ApiEventRequiredMiddleware;
 use kissj\Middleware\BadgesAllowedOnlyMiddleware;
 use kissj\Middleware\DealApiKeyMiddleware;
@@ -331,14 +330,6 @@ class Route
                     $app->get('/dashboard', AdminEventController::class . '::showDashboard')
                         ->setName('admin-dashboard');
 
-                    $app->group('/adminValues', function (RouteCollectorProxy $app) {
-                        $app->get('', AdminParticipantController::class . '::showAdminValuesImport')
-                            ->setName('admin-values-import');
-
-                        $app->post('', AdminParticipantController::class . '::importAdminValues')
-                            ->setName('admin-values-import-run');
-                    })->add(AdminValuesAllowedOnlyMiddleware::class);
-
                     $app->group('/{participantId}', function (RouteCollectorProxy $app) {
                         $app->get('/mend', AdminParticipantController::class . '::mendParticipant')
                             ->setName('admin-mend-participant');
@@ -363,10 +354,6 @@ class Route
 
                         $app->post('/changeDetails', AdminParticipantController::class . '::changeParticipantDetails')
                             ->setName('admin-change-participant-details');
-
-                        $app->post('/adminValues', AdminParticipantController::class . '::changeAdminValues')
-                            ->setName('admin-values-change')
-                            ->add(AdminValuesAllowedOnlyMiddleware::class);
 
                         $app->post('/swapTroopLeader', AdminTroopController::class . '::swapTroopLeader')
                             ->setName('admin-swap-troop-leader');
