@@ -83,6 +83,7 @@ use kissj\Participant\Admin\AdminTroopController;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Guest\GuestRepository;
 use kissj\Participant\Ist\IstRepository;
+use kissj\Participant\ParticipantApiController;
 use kissj\Participant\ParticipantController;
 use kissj\Participant\ParticipantFileService;
 use kissj\Participant\ParticipantRepository;
@@ -294,6 +295,7 @@ class Settings
             OwnerTicketTransferAllowedOnlyMiddleware::class => autowire(),
             PaidCancelledStatusOnlyMiddleware::class => autowire(),
             PaidStatusOnlyMiddleware::class => autowire(),
+            ParticipantApiController::class => autowire(),
             ParticipantController::class => autowire(),
             ParticipantFileService::class => autowire(),
             ParticipantRepository::class => autowire(),
