@@ -12,6 +12,7 @@ readonly class ProgrammeData
 {
     /**
      * @param list<ParticipantRole> $roles
+     * @param list<string> $subcamps
      */
     public function __construct(
         public string $name,
@@ -21,6 +22,7 @@ readonly class ProgrammeData
         public int $capacity,
         public bool $isAutoenrolled,
         public array $roles,
+        public array $subcamps,
         public ProgrammeSection $section,
         public ?ProgrammePlace $place,
     ) {

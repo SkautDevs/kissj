@@ -130,6 +130,7 @@ readonly class ProgrammeService
         $programme->capacity = $data->capacity;
         $programme->isAutoenrolled = $data->isAutoenrolled;
         $programme->roles = $data->roles;
+        $programme->subcamps = $data->subcamps;
         $programme->section = $data->section;
         $programme->programmePlace = $data->place;
     }

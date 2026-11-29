@@ -2,7 +2,9 @@
 
 {% block content %}
     {% for sheet in sheets %}
-        <h1>{{ sheet.programme.name }}</h1>
+        {% set subcampLabels = event.eventType.getSubcampLabelKeys(sheet.programme.subcamps)
+            |map(key => key|trans) %}
+        <h1>{{ sheet.programme.name }}{% if subcampLabels %} ({{ subcampLabels|join(', ') }}){% endif %}</h1>
         <p>
             {{ sheet.programme.start|date('j. n. Y H:i') }} – {{ sheet.programme.end|date('j. n. Y H:i') }},
             {{ sheet.programme.getPlaceName() }}
