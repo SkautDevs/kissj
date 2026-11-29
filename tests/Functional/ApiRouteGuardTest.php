@@ -55,6 +55,7 @@ class ApiRouteGuardTest extends AppTestCase
         'programme-api-participant-by-session' => 'event',
         'programme-api-enrol' => 'event',
         'programme-api-withdraw' => 'event',
+        'participant-api-roles' => 'event',
         'programme-api-image' => 'public',
         'programme-api-image-thumb' => 'public',
         'device-api-pairing-start' => 'event',
