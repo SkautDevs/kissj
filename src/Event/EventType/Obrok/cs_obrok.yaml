@@ -40,6 +40,11 @@ detail:
     patrolNamePlaceholder: "Jméno vaší skupiny"
     emergencyContact: "Kontakt na zákonného zástupce (jméno + telefon)"
     emergencyContact-placeholder: "Jana Nováková, +420 603 123 456"
+    subcamp:
+        orange: "Oranžový"
+        green: "Zelený"
+        purple: "Fialový"
+        white: "Bílý"
     printedHandbook-detail: "Preferuji tištěný handbook místo digitálního"
     issues-placeholder: "alergie, dlouhodobé problémy"
     foodLactoseFree: "bez laktózy (může obsahovat stopové množství)"

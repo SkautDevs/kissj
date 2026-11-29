@@ -65,6 +65,11 @@
                 name="{{ item.slug }}"
                 {% if item.required %}required="required"{% endif %}
             >
+                {% if item.adminOnly and not item.required %}
+                    <option value="" {% if not value %}selected="selected"{% endif %}>
+                        {{ 'detail.notAssigned'|trans }}
+                    </option>
+                {% endif %}
                 {% for dbValue, transKey in item.options %}
                     <option
                         value="{{ dbValue }}"

@@ -87,6 +87,7 @@ detail:
     patrolName: "Název patroly"
     patrolNamePlaceholder: "Jméno vaší patroly"
     technicalTeamName: "Název týmu / subjektu"
+    notAssigned: "Nepřiřazeno"
     subcamp-label: "Subcamp"
     contingentPlaceholder: ""
     contingentTitle: "Kontingent"

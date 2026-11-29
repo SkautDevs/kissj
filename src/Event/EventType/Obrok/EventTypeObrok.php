@@ -95,6 +95,15 @@ class EventTypeObrok extends EventType
         $ca->emergencyContact->ageGroup = AgeGroup::Under18;
         $ca->emergencyContact->editableAfterLock = true;
         $ca->arrivalDate->allowed = true;
+        $ca->subcamp->allowed = true;
+        $ca->subcamp->adminOnly = true;
+        $ca->subcamp->required = false;
+        $ca->subcamp->options = [
+            'orange' => 'detail.subcamp.orange',
+            'green' => 'detail.subcamp.green',
+            'purple' => 'detail.subcamp.purple',
+            'white' => 'detail.subcamp.white',
+        ];
 
         return $ca;
     }
