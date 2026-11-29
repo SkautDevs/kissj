@@ -315,19 +315,14 @@ readonly class ExportService
     /**
      * @return list<array<string>>
      */
-    public function programmeEnrolmentsToCSV(Event $event): array
+    public function programmeEnrolmentsToCSV(Event $event, User $user): array
     {
-        $rows = [[
-            'programme',
-            'section',
-            'start',
-            'end',
-            'place',
-            'participant',
-            'email',
-            'role',
-            'enrolled at',
-        ]];
+        $canSeeEmail = $user->isTopAdmin();
+        $rows = [array_merge(
+            ['programme', 'section', 'start', 'end', 'place', 'participant'],
+            $canSeeEmail ? ['email'] : [],
+            ['role', 'enrolled at'],
+        )];
 
         $enrolmentsByProgramme = $this->programmeEnrolmentRepository
             ->findActiveForEventGroupedByProgramme($event);
@@ -337,17 +332,21 @@ readonly class ExportService
             }
             foreach ($enrolmentsByProgramme[$programme->id] ?? [] as $enrolment) {
                 $participant = $enrolment->participant;
-                $rows[] = [
-                    $programme->name,
-                    $programme->section->getLabel(),
-                    $programme->start->format('Y-m-d H:i'),
-                    $programme->end->format('Y-m-d H:i'),
-                    $programme->getPlaceName(),
-                    $participant->getFullName(),
-                    $participant->getUserButNotNull()->email,
-                    $participant->getRoleOrFail()->value,
-                    $enrolment->createdAt?->format('Y-m-d H:i') ?? '',
-                ];
+                $rows[] = array_merge(
+                    [
+                        $programme->name,
+                        $programme->section->getLabel(),
+                        $programme->start->format('Y-m-d H:i'),
+                        $programme->end->format('Y-m-d H:i'),
+                        $programme->getPlaceName(),
+                        $participant->getFullName(),
+                    ],
+                    $canSeeEmail ? [$participant->getUserButNotNull()->email] : [],
+                    [
+                        $participant->getRoleOrFail()->value,
+                        $enrolment->createdAt?->format('Y-m-d H:i') ?? '',
+                    ],
+                );
             }
         }
 
