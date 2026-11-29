@@ -108,6 +108,26 @@ abstract class EventType
     }
 
     /**
+     * @return list<ParticipantRole>
+     */
+    public function getSubcampAssignmentRoles(): array
+    {
+        return array_values(array_filter(
+            [ParticipantRole::PatrolLeader, ParticipantRole::TroopLeader],
+            function (ParticipantRole $role): bool {
+                $subcamp = $this->getContentArbiterForRole($role)->subcamp;
+
+                return $subcamp->allowed && $subcamp->adminOnly;
+            },
+        ));
+    }
+
+    public function isSubcampAssignmentAllowed(): bool
+    {
+        return $this->getSubcampAssignmentRoles() !== [];
+    }
+
+    /**
      * @param list<string> $codes
      * @return list<string>
      */
