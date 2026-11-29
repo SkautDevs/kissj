@@ -1,0 +1,93 @@
+{% extends "_layout.twig" %}
+
+{% block content %}
+    <script src="{{ base_path() }}/js/submit-once.js" defer></script>
+    {% set unassigned = 'subcampAssignment.unassigned'|trans %}
+    <div class="card">
+        <h2>{{ 'subcampAssignment.title'|trans }}</h2>
+        <p>{{ 'subcampAssignment.instructions'|trans }}</p>
+        <p>{{ 'subcampAssignment.header'|trans }} <code>{{ expectedHeader }}</code></p>
+        <p>{{ 'subcampAssignment.subcampsLegend'|trans }}</p>
+        <ul>
+            {% for code, labelKey in subcampOptions %}
+                <li><code>{{ code }}</code> {{ labelKey|trans }}</li>
+            {% endfor %}
+        </ul>
+        <a class="btn btn-grey btn-small"
+           href="{{ url_for('admin-export-subcamp-assignment', {eventSlug: event.slug}) }}">
+            {{- 'subcampAssignment.download'|trans -}}
+        </a>
+
+        {% if isStale %}
+            <p><b>{{ 'subcampAssignment.staleNote'|trans }}</b></p>
+        {% endif %}
+
+        {% if preview is not null %}
+            <p><b>{{ 'subcampAssignment.summary'|trans({
+                '%changed%': preview.changes|length,
+                '%unchanged%': preview.unchangedCount,
+            }) }}</b></p>
+
+            {% if preview.hasProblems() %}
+                <h3>{{ 'subcampAssignment.problemsTitle'|trans }}</h3>
+                <ul>
+                    {% for problem in preview.problems %}
+                        <li>
+                            {{ 'subcampAssignment.row'|trans({'%row%': problem.rowNumber}) }}:
+                            {{ ('subcampAssignment.problem.' ~ problem.type.value)|trans({
+                                '%value%': problem.value,
+                            }) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% if preview.changes is not empty %}
+                <h3>{{ 'subcampAssignment.changesTitle'|trans }}</h3>
+                <ul>
+                    {% for change in preview.changes %}
+                        {% set row = 'subcampAssignment.row'|trans({'%row%': change.rowNumber}) %}
+                        {% set leader = change.leader %}
+                        {% set old = change.oldSubcamp is null
+                            ? unassigned
+                            : (subcampOptions[change.oldSubcamp] ?? change.oldSubcamp)|trans %}
+                        {% set new = change.newSubcamp is null
+                            ? unassigned
+                            : subcampOptions[change.newSubcamp]|trans %}
+                        <li>
+                            {{- row }}, #{{ leader.id }}, {{ leader.patrolName }}
+                            {{- ' ' }}({{ leader.firstName }} {{ leader.lastName }}): {{ old }} → {{ new -}}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            <h3>{{ 'subcampAssignment.headcountsTitle'|trans }}</h3>
+            <ul>
+                {% for code, headcount in preview.headcountsBySubcamp %}
+                    <li>{{ subcampOptions[code]|trans }} {{ headcount }}</li>
+                {% endfor %}
+                <li>{{ unassigned }} {{ preview.unassignedHeadcount }}</li>
+            </ul>
+        {% endif %}
+
+        <form method="POST" data-submit-once
+              action="{{ url_for('admin-subcamp-assignment-run', {eventSlug: event.slug}) }}">
+            <label for="csv">{{ 'subcampAssignment.csvLabel'|trans }}</label><br/>
+            <textarea id="csv" name="csv" rows="15" class="form-control form-wide">{{ csv }}</textarea><br/>
+            <button type="submit" class="btn btn-small" name="action" value="preview">
+                {{- 'subcampAssignment.preview'|trans -}}
+            </button>
+            {% if preview is not null and preview.canApply() %}
+                <input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+                <button type="submit" class="btn btn-small" name="action" value="apply">
+                    {{- 'subcampAssignment.apply'|trans -}}
+                </button>
+            {% endif %}
+        </form>
+
+        <br/>
+        <a href="{{ url_for('admin-dashboard', {eventSlug: event.slug}) }}"
+           class="btn btn-grey btn-small">{{ 'subcampAssignment.back'|trans }}</a>
+    </div>
+{% endblock %}

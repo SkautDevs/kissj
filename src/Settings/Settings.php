@@ -65,6 +65,7 @@ use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
 use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
 use kissj\Middleware\RoleChoosableOnlyMiddleware;
+use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Telemetry\Sentry\ContextMiddleware;
 use kissj\Telemetry\Sentry\HttpContextMiddleware;
@@ -81,6 +82,7 @@ use kissj\Participant\Admin\AdminPaymentController;
 use kissj\Participant\Admin\AdminService;
 use kissj\Participant\Admin\AdminTroopController;
 use kissj\Participant\Admin\PaymentTransferService;
+use kissj\Participant\Admin\SubcampAssignmentService;
 use kissj\Participant\Guest\GuestRepository;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\ParticipantApiController;
@@ -334,6 +336,8 @@ class Settings
             RoleChoosableOnlyMiddleware::class => autowire(),
             SkautisController::class => autowire(),
             SkautisService::class => autowire(),
+            SubcampAssignmentAllowedOnlyMiddleware::class => autowire(),
+            SubcampAssignmentService::class => autowire(),
             TatraBankPaymentService::class => autowire(),
             TechnicalTeamController::class => autowire(),
             TechnicalTeamLeaderRepository::class => autowire(),
