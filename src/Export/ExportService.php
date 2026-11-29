@@ -17,6 +17,8 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
+use kissj\Programme\Import\ProgrammeListRow;
+use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeRepository;
 use kissj\User\User;
@@ -351,6 +353,20 @@ readonly class ExportService
         }
 
         return $rows;
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    public function programmeListToCSV(Event $event): array
+    {
+        return array_merge(
+            [ProgrammeListRow::HEADER],
+            array_map(
+                static fn (Programme $programme): array => ProgrammeListRow::fromProgramme($programme)->toCells(),
+                $this->programmeRepository->findActiveForEvent($event),
+            ),
+        );
     }
 
     public function getContingentTranslated(Participant $participant): string
