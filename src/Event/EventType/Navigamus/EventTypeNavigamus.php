@@ -23,6 +23,14 @@ class EventTypeNavigamus extends EventType
 
     public const string DETAIL_SUBCAMP_WITHOUT = 'detail.subcamp.without';
 
+    private const array SUBCAMPS = [
+        self::DETAIL_SUBCAMP_WITHOUT,
+        'detail.subcamp.orange',
+        'detail.subcamp.red',
+        'detail.subcamp.green',
+        'detail.subcamp.blue',
+    ];
+
     public function getPrice(Participant $participant): int
     {
         $now = DateTimeUtils::getDateTime();
@@ -65,7 +73,7 @@ class EventTypeNavigamus extends EventType
         $caPl->food->options = ContentArbiterItem::selfMappedOptions($this->getFoodOptions());
         $caPl->unit->allowed = true;
         $caPl->subcamp->allowed = true;
-        $caPl->subcamp->options = ContentArbiterItem::selfMappedOptions($this->getSubcamps());
+        $caPl->subcamp->options = ContentArbiterItem::selfMappedOptions(self::SUBCAMPS);
         $caPl->subcamp->defaultValue = self::DETAIL_SUBCAMP_WITHOUT;
 
         return $caPl;
@@ -177,20 +185,6 @@ class EventTypeNavigamus extends EventType
         return [
             'cs' => '🇨🇿 Česky',
             'sk' => '🇸🇰 Slovensky',
-        ];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function getSubcamps(): array
-    {
-        return [
-            self::DETAIL_SUBCAMP_WITHOUT,
-            'detail.subcamp.orange',
-            'detail.subcamp.red',
-            'detail.subcamp.green',
-            'detail.subcamp.blue',
         ];
     }
 

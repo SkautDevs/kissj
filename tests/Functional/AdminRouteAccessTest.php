@@ -37,9 +37,6 @@ class AdminRouteAccessTest extends AppTestCase
         'admin-save-role-management',
         'admin-technical-teams',
         'admin-technical-teams-regenerate-token',
-        'admin-values-change',
-        'admin-values-import',
-        'admin-values-import-run',
     ];
 
     public function testIstAdminIsAllowedExactlyTheListedRoutes(): void

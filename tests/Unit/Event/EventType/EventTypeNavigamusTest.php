@@ -6,6 +6,7 @@ namespace Tests\Unit\Event\EventType;
 
 use kissj\Event\EventType\EventTypeDefault;
 use kissj\Event\EventType\Navigamus\EventTypeNavigamus;
+use kissj\Translation\TranslatorFactory;
 use PHPUnit\Framework\TestCase;
 
 class EventTypeNavigamusTest extends TestCase
@@ -51,5 +52,27 @@ class EventTypeNavigamusTest extends TestCase
         foreach ($matches[1] as $assetPath) {
             self::assertFileExists(__DIR__ . '/../../../../public' . $assetPath);
         }
+    }
+
+    public function testSubcampFieldKeepsFleetLabelAndOptions(): void
+    {
+        $eventType = new EventTypeNavigamus();
+        $subcamp = $eventType->getContentArbiterPatrolLeader()->subcamp;
+
+        self::assertSame('detail.subcamp-label', $subcamp->label);
+        self::assertSame(
+            [
+                'detail.subcamp.without',
+                'detail.subcamp.orange',
+                'detail.subcamp.red',
+                'detail.subcamp.green',
+                'detail.subcamp.blue',
+            ],
+            array_keys($subcamp->options),
+        );
+        self::assertSame(
+            'Flotila',
+            (new TranslatorFactory('cs', null, false))->createForEventType($eventType)->trans('detail.subcamp-label'),
+        );
     }
 }
