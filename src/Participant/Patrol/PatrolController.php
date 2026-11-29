@@ -87,9 +87,17 @@ class PatrolController extends AbstractController
         /** @var array<string, string> $params */
         $params = $request->getParsedBody();
         $ca = $user->event->eventType->getContentArbiterPatrolParticipant();
-        $this->participantService->addParamsIntoParticipant($patrolParticipant, $params, $ca->getAllowedItems());
+        $this->participantService->addParamsIntoParticipant(
+            $patrolParticipant,
+            $params,
+            $ca->getParticipantEditableItems(),
+        );
 
-        $this->participantFileService->handleUploadedFiles($patrolParticipant, $request, $ca->getAllowedItems());
+        $this->participantFileService->handleUploadedFiles(
+            $patrolParticipant,
+            $request,
+            $ca->getParticipantEditableItems(),
+        );
 
         $this->patrolParticipantRepository->persist($patrolParticipant);
         $this->flashMessages->success('flash.success.detailsSaved');
@@ -213,9 +221,13 @@ class PatrolController extends AbstractController
         $patrolParticipant = $this->participantService->addParamsIntoParticipant(
             $patrolParticipant,
             $params,
-            $ca->getAllowedItems(),
+            $ca->getParticipantEditableItems(),
         );
-        $this->participantFileService->handleUploadedFiles($patrolParticipant, $request, $ca->getAllowedItems());
+        $this->participantFileService->handleUploadedFiles(
+            $patrolParticipant,
+            $request,
+            $ca->getParticipantEditableItems(),
+        );
 
         $this->patrolParticipantRepository->persist($patrolParticipant);
         $this->flashMessages->success('flash.success.detailsSaved');
