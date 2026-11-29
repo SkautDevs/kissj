@@ -58,7 +58,7 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
         self::assertSame(
-            ['id' => $participant->id, 'nickname' => 'Session Jana', 'role' => 'ist'],
+            ['id' => $participant->id, 'nickname' => 'Session Jana', 'role' => 'ist', 'subcamp' => null],
             $body['participant'],
         );
         self::assertIsArray($body['programmes']);
@@ -147,7 +147,10 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
-            ['participant' => ['id' => $participant->id, 'nickname' => null, 'role' => 'ist'], 'programmes' => []],
+            [
+                'participant' => ['id' => $participant->id, 'nickname' => null, 'role' => 'ist', 'subcamp' => null],
+                'programmes' => [],
+            ],
             $this->decodeJson($response),
         );
     }
@@ -167,6 +170,27 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame('ist', $body['participant']['role']);
         self::assertSame($participant->id, $body['participant']['id']);
         self::assertSame('Role Ist', $body['participant']['nickname']);
+    }
+
+    public function testSessionParticipantCarriesTheSubcampOfItsTroopLeader(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::API_KEY]);
+        $leader = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $leader->subcamp = 'orange';
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+        $member = $this->createParticipantWithRole($app->getContainer(), 'tp', $event);
+        $this->tieToTroop($app, $member, $leader);
+        $this->setUserStatus($app, $member, UserStatus::Paid);
+        $token = $this->createSession($app, $member);
+
+        $response = $this->handle($app, '/v3/programme/participant/session', $token);
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = $this->decodeJson($response);
+        self::assertIsArray($body['participant']);
+        self::assertSame('orange', $body['participant']['subcamp']);
     }
 
     public function testSessionReadQueryCountDoesNotGrowWithEnrolments(): void
@@ -392,6 +416,7 @@ class DeviceSessionApiTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
         $autoenrolled = $this->createProgramme($app, $event, $section, autoenrolled: true);
         $guestOnly = $this->createProgramme($app, $event, $section, roles: [ParticipantRole::Guest]);
+        $greenOnly = $this->createProgramme($app, $event, $section, subcamps: ['green']);
         $deleted = $this->createProgramme($app, $event, $section);
         $deleted->deletedAt = DateTimeUtils::getDateTime();
         $this->getService($app, ProgrammeRepository::class)->persist($deleted);
@@ -406,6 +431,7 @@ class DeviceSessionApiTest extends AppTestCase
         $this->assertError($app, 'notPossible', '/v3/programme/' . $autoenrolled->id . '/enrol', $token);
         $this->assertError($app, 'notPossible', '/v3/programme/' . $autoenrolled->id . '/withdraw', $token);
         $this->assertError($app, 'wrongRole', '/v3/programme/' . $guestOnly->id . '/enrol', $token);
+        $this->assertError($app, 'wrongSubcamp', '/v3/programme/' . $greenOnly->id . '/enrol', $token);
         $this->assertError($app, 'notEnrolled', '/v3/programme/' . $plain->id . '/withdraw', $token);
 
         self::assertSame(
@@ -522,7 +548,10 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
-        self::assertSame(['id' => $member->id, 'nickname' => 'Vlk', 'role' => 'pp'], $body['participant']);
+        self::assertSame(
+            ['id' => $member->id, 'nickname' => 'Vlk', 'role' => 'pp', 'subcamp' => null],
+            $body['participant'],
+        );
         self::assertIsArray($body['programmes']);
         self::assertSame([$programme->id], array_column($body['programmes'], 'id'));
     }
@@ -581,7 +610,7 @@ class DeviceSessionApiTest extends AppTestCase
         $read = $this->handle($app, '/v3/programme/participant/session', $token);
         self::assertSame(200, $read->getStatusCode());
         self::assertSame(
-            ['id' => $participant->id, 'nickname' => 'Flow', 'role' => 'ist'],
+            ['id' => $participant->id, 'nickname' => 'Flow', 'role' => 'ist', 'subcamp' => null],
             $this->decodeJson($read)['participant'],
         );
 
@@ -665,6 +694,7 @@ class DeviceSessionApiTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      * @param list<ParticipantRole> $roles
+     * @param list<string> $subcamps
      */
     private function createProgramme(
         App $app,
@@ -674,6 +704,7 @@ class DeviceSessionApiTest extends AppTestCase
         array $roles = [ParticipantRole::Ist],
         int $capacity = 10,
         string $start = '2027-06-03 10:00',
+        array $subcamps = [],
     ): Programme {
         $programme = new Programme();
         $programme->name = 'session programme';
@@ -685,6 +716,7 @@ class DeviceSessionApiTest extends AppTestCase
         $programme->event = $event;
         $programme->section = $section;
         $programme->roles = $roles;
+        $programme->subcamps = $subcamps;
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
 
         return $programme;

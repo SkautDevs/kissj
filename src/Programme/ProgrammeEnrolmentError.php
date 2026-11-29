@@ -13,6 +13,7 @@ enum ProgrammeEnrolmentError: string
     case NotFound = 'notFound';
     case NotPossible = 'notPossible';
     case WrongRole = 'wrongRole';
+    case WrongSubcamp = 'wrongSubcamp';
     case AlreadyEnrolled = 'alreadyEnrolled';
     case NotEnrolled = 'notEnrolled';
     case Conflict = 'conflict';
@@ -34,6 +35,7 @@ enum ProgrammeEnrolmentError: string
             self::Closed,
             self::NotPossible,
             self::WrongRole,
+            self::WrongSubcamp,
             self::AlreadyEnrolled,
             self::NotEnrolled,
             self::Conflict,

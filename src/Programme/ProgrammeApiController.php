@@ -103,7 +103,12 @@ class ProgrammeApiController extends AbstractController
         Participant $participant,
     ): ProgrammeApiParticipantProgrammesDTO {
         return new ProgrammeApiParticipantProgrammesDTO(
-            new ProgrammeApiParticipantDTO($participant->id, $participant->nickname, $participant->role?->value),
+            new ProgrammeApiParticipantDTO(
+                $participant->id,
+                $participant->nickname,
+                $participant->role?->value,
+                $participant->getGroupSubcamp(),
+            ),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForParticipant($participant)),
         );
     }
@@ -151,6 +156,7 @@ class ProgrammeApiController extends AbstractController
                 static fn (ParticipantRole $role): string => $role->value,
                 $programme->roles,
             ),
+            $programme->subcamps,
             $images,
         );
     }

@@ -17,12 +17,14 @@ readonly class ProgrammeListRow
 {
     public const array HEADER = [
         'id', 'name', 'description', 'section', 'place', 'start', 'end', 'capacity', 'isAutoenrolled', 'roles',
+        'subcamps',
     ];
 
     private const string CELL_DATE_FORMAT = 'Y-m-d H:i';
 
     /**
      * @param list<ParticipantRole> $roles
+     * @param list<string> $subcamps
      */
     public function __construct(
         public ?int $id,
@@ -35,10 +37,14 @@ readonly class ProgrammeListRow
         public int $capacity,
         public bool $isAutoenrolled,
         public array $roles,
+        public array $subcamps,
     ) {
     }
 
-    public static function fromProgramme(Programme $programme): self
+    /**
+     * @param list<string> $subcampOrder
+     */
+    public static function fromProgramme(Programme $programme, array $subcampOrder): self
     {
         return new self(
             $programme->id,
@@ -51,6 +57,7 @@ readonly class ProgrammeListRow
             $programme->capacity,
             $programme->isAutoenrolled,
             self::canonicalRoles($programme->roles),
+            self::canonicalSubcamps($programme->subcamps, $subcampOrder),
         );
     }
 
@@ -64,6 +71,7 @@ readonly class ProgrammeListRow
             $this->capacity,
             $this->isAutoenrolled,
             $this->roles,
+            $this->subcamps,
             $this->section,
             $place,
         );
@@ -85,6 +93,7 @@ readonly class ProgrammeListRow
             (string)$this->capacity,
             $this->isAutoenrolled ? '1' : '0',
             implode(',', array_map(static fn (ParticipantRole $role): string => $role->value, $this->roles)),
+            implode(',', $this->subcamps),
         ];
     }
 
@@ -126,6 +135,7 @@ readonly class ProgrammeListRow
             $this->capacity,
             $this->isAutoenrolled,
             $this->roles,
+            $this->subcamps,
         );
     }
 
@@ -134,6 +144,7 @@ readonly class ProgrammeListRow
         return $this->name === $other->name
             && $this->section->id === $other->section->id
             && $this->placeName === $other->placeName
+            && $this->subcamps === $other->subcamps
             && $this->formatInEventTimezone($this->start) === $this->formatInEventTimezone($other->start)
             && $this->formatInEventTimezone($this->end) === $this->formatInEventTimezone($other->end);
     }
@@ -153,5 +164,18 @@ readonly class ProgrammeListRow
             ParticipantRole::all(),
             static fn (ParticipantRole $role): bool => in_array($role, $roles, true),
         ));
+    }
+
+    /**
+     * @param list<string> $subcamps
+     * @param list<string> $subcampOrder
+     * @return list<string>
+     */
+    public static function canonicalSubcamps(array $subcamps, array $subcampOrder): array
+    {
+        return [
+            ...array_values(array_intersect($subcampOrder, $subcamps)),
+            ...array_values(array_diff($subcamps, $subcampOrder)),
+        ];
     }
 }

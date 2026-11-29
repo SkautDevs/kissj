@@ -96,6 +96,19 @@
                         </label>
                     {% endfor %}
                 </div>
+                {% if subcampOptions %}
+                    <div class="form-group">
+                        <label>{{ 'programme.admin.formSubcamps'|trans }}:</label>
+                        {% for code, labelKey in subcampOptions %}
+                            <label class="form-control">
+                                <input type="checkbox" name="subcamps[]" value="{{ code }}"
+                                       {{ programme and code in programme.subcamps ? 'checked' : '' }}>
+                                {{ labelKey|trans }}
+                            </label>
+                        {% endfor %}
+                        <small>{{ 'programme.admin.formSubcampsHint'|trans }}</small>
+                    </div>
+                {% endif %}
                 <div class="form-group">
                     <label for="images">{{ 'programme.admin.formImages'|trans }}:</label>
                     <br/>

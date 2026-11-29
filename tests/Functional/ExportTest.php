@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Closure;
 use kissj\Application\DateTimeUtils;
+use kissj\Event\Event;
 use kissj\Event\EventRepository;
+use kissj\Event\EventScope;
 use kissj\Export\ExportService;
 use kissj\Participant\Guest\Guest;
+use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolLeaderRepository;
 use kissj\Participant\Patrol\PatrolParticipant;
+use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AppTestCase;
 
 class ExportTest extends AppTestCase
@@ -75,19 +81,19 @@ class ExportTest extends AppTestCase
         // First row is header, rest are data rows; the fresh DB holds exactly the 10 created leaders
         self::assertCount(11, $rows);
 
-        // Check header row exists (columns: id, role, status, contingent, name, surname, ...)
+        // Check header row exists (columns: id, role, status, contingent, subcamp, name, surname, ...)
         self::assertIsArray($rows[0]);
-        self::assertSame('name', $rows[0][4]);
-        self::assertSame('surname', $rows[0][5]);
+        self::assertSame('name', $rows[0][5]);
+        self::assertSame('surname', $rows[0][6]);
 
-        // Find our created test data by looking for 'leaderový' surname (column index 5)
+        // Find our created test data by looking for 'leaderový' surname (column index 6)
         $foundLeader0 = false;
         $foundLeader1 = false;
         foreach ($rows as $row) {
-            if (isset($row[4]) && $row[4] === 'leader0' && isset($row[5]) && $row[5] === 'leaderový') {
+            if (isset($row[5]) && $row[5] === 'leader0' && isset($row[6]) && $row[6] === 'leaderový') {
                 $foundLeader0 = true;
             }
-            if (isset($row[4]) && $row[4] === 'leader1' && isset($row[5]) && $row[5] === 'leaderový') {
+            if (isset($row[5]) && $row[5] === 'leader1' && isset($row[6]) && $row[6] === 'leaderový') {
                 $foundLeader1 = true;
             }
         }
@@ -179,5 +185,66 @@ class ExportTest extends AppTestCase
         self::assertCount(1, $guestRows);
         self::assertSame('guest skills ' . $suffix, $guestRows[0][$skillsColumn]);
         self::assertSame('guest license ' . $suffix, $guestRows[0][$driversLicenseColumn]);
+    }
+
+    /**
+     * @return array<string, array{Closure(ExportService, Event, User): list<array<string>>}>
+     */
+    public static function participantExportProvider(): array
+    {
+        return [
+            'health' => [static fn (ExportService $s, Event $e, User $u): array => $s->healthDataToCSV($e, $u)],
+            'paid contacts' => [
+                static fn (ExportService $s, Event $e, User $u): array => $s->paidContactDataToCSV($e, $u),
+            ],
+            'full registration' => [
+                static fn (ExportService $s, Event $e, User $u): array => $s->allRegistrationDataToCSV($e, $u),
+            ],
+        ];
+    }
+
+    /**
+     * @param Closure(ExportService, Event, User): list<array<string>> $export
+     */
+    #[DataProvider('participantExportProvider')]
+    public function testExportContainsTranslatedSubcampOfGroupMembersNextToContingent(Closure $export): void
+    {
+        $app = $this->getTestApp();
+        $container = $app->getContainer();
+        $event = $this->getObrokTestEvent($app);
+        $this->getService($app, EventScope::class)->apply($event, '');
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
+        $userRepository = $this->getService($app, UserRepository::class);
+
+        $leader = $this->createParticipantWithRole($container, 'tl', $event);
+        $member = $this->createParticipantWithRole($container, 'tp', $event);
+        $ist = $this->createParticipantWithRole($container, 'ist', $event);
+        $this->tieToTroop($app, $member, $leader);
+        $freshLeader = $this->getFreshParticipant($app, $leader);
+        $freshLeader->subcamp = 'orange';
+        $participantRepository->persist($freshLeader);
+        foreach ([$leader, $member, $ist] as $participant) {
+            $user = $this->getFreshParticipant($app, $participant)->getUserButNotNull();
+            $user->status = UserStatus::Paid;
+            $userRepository->persist($user);
+        }
+
+        $rows = $export($this->getService($app, ExportService::class), $event, $this->createAdminUser($app));
+
+        $subcampColumn = array_search('subcamp', $rows[0], true);
+        self::assertIsInt($subcampColumn);
+        self::assertSame('contingent', $rows[0][$subcampColumn - 1]);
+        $subcampOf = static function (Participant $participant) use ($rows, $subcampColumn): string {
+            $participantRows = array_values(array_filter(
+                $rows,
+                static fn (array $row): bool => $row[0] === (string)$participant->id,
+            ));
+            self::assertCount(1, $participantRows);
+
+            return $participantRows[0][$subcampColumn];
+        };
+        self::assertSame('Oranžový', $subcampOf($leader));
+        self::assertSame('Oranžový', $subcampOf($member));
+        self::assertSame('', $subcampOf($ist));
     }
 }

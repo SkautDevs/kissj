@@ -54,29 +54,32 @@ readonly class ExportService
             'role',
             'status',
             'contingent',
-            'name',
-            'surname', // 5
+            'subcamp',
+            'name', // 5
+            'surname',
             'gender',
             'health informations',
             'medicaments',
-            'psychical health',
-            'swimming', // 10
+            'psychical health', // 10
+            'swimming',
             'note',
         ];
 
+        $subcampLabels = $this->getTranslatedSubcampLabels($event);
         foreach ($participants as $participant) {
             $rows[] = [
                 (string)$participant->id, // 0
                 $participant->role->value ?? '',
                 $participant->user?->status->value ?? '',
                 $this->getContingentTranslated($participant),
-                $participant->firstName ?? '',
-                $participant->lastName ?? '', // 5
+                $subcampLabels[$participant->getGroupSubcamp() ?? ''] ?? '',
+                $participant->firstName ?? '', // 5
+                $participant->lastName ?? '',
                 $participant->gender ?? '',
                 $participant->healthProblems ?? '',
                 $participant->medicaments ?? '',
-                $participant->psychicalHealthProblems ?? '',
-                $participant->swimming ?? '', // 10
+                $participant->psychicalHealthProblems ?? '', // 10
+                $participant->swimming ?? '',
                 $participant->notes ?? '',
             ];
         }
@@ -103,13 +106,15 @@ readonly class ExportService
             'role',
             'patrol participants',
             'contingent',
-            'nickname',
-            'first name', // 5
+            'subcamp',
+            'nickname', // 5
+            'first name',
             'surname',
             'registration email',
             'contact email',
         ];
 
+        $subcampLabels = $this->getTranslatedSubcampLabels($event);
         foreach ($participants as $participant) {
             if ($participant->hasOwnUser()) {
                 $rows[] = [
@@ -123,8 +128,9 @@ readonly class ExportService
                         default => '',
                     },
                     $this->getContingentTranslated($participant),
-                    $participant->nickname ?? '',
-                    $participant->firstName ?? '', // 5
+                    $subcampLabels[$participant->getGroupSubcamp() ?? ''] ?? '',
+                    $participant->nickname ?? '', // 5
+                    $participant->firstName ?? '',
                     $participant->lastName ?? '',
                     $participant->user?->email ?? '',
                     $participant->email ?? '',
@@ -154,54 +160,56 @@ readonly class ExportService
             'role',
             'status',
             'contingent',
-            'firstName', // 5
+            'subcamp', // 5
+            'firstName',
             'lastName',
             'nickname',
             'permanentResidence',
-            'telephoneNumber',
-            'gender', // 10
+            'telephoneNumber', // 10
+            'gender',
             'country',
             'email_user',
             'email_custom',
-            'scoutUnit',
-            'languages', // 15
+            'scoutUnit', // 15
+            'languages',
             'birthDate',
             'age',
             'birthPlace',
-            'healthProblems',
-            'medicaments', // 20
+            'healthProblems', // 20
+            'medicaments',
             'psychicalHealthProblems',
             'foodPreferences',
             'foodPreferencesRaw',
-            'idNumber',
-            'scarf', // 25
+            'idNumber', // 25
+            'scarf',
             'swimming',
             'tshirt',
             'arrivalDate',
-            'departureDate',
-            'uploadedParentalConsentOriginalFilename', // 30
+            'departureDate', // 30
+            'uploadedParentalConsentOriginalFilename',
             'uploadedHospitalConsentOriginalFilename',
             'uploadedChildWorkCertOriginalFilename',
             'uploadedAdultEventCertOriginalFilename',
-            'printedHandbook',
-            'emergencyContact', // 35
+            'printedHandbook', // 35
+            'emergencyContact',
             'notes',
             'updatedAt',
             'registrationCloseDate',
-            'registrationApproveDate',
-            'registrationPayDate', // 40
+            'registrationApproveDate', // 40
+            'registrationPayDate',
             'entryDate',
             'leaveDate',
             'patrolOrTroopLeaderId',
-            'patrolName',
-            'patrolParticipantCount', // 45
+            'patrolName', // 45
+            'patrolParticipantCount',
             'istSkills',
             'istPreferredPosition',
             'driverLicense',
-            'tieCode',
-            'deals', // 50
+            'tieCode', // 50
+            'deals',
         ]];
 
+        $subcampLabels = $this->getTranslatedSubcampLabels($event);
         foreach ($participants as $participant) {
             $ptPart = match (true) {
                 $participant instanceof PatrolLeader => [
@@ -262,43 +270,44 @@ readonly class ExportService
                     $participant->role->value ?? '',
                     $participant->user?->status->value ?? '',
                     $this->getContingentTranslated($participant),
-                    $participant->firstName ?? '', // 5
+                    $subcampLabels[$participant->getGroupSubcamp() ?? ''] ?? '', // 5
+                    $participant->firstName ?? '',
                     $participant->lastName ?? '',
                     $participant->nickname ?? '',
                     $participant->permanentResidence ?? '',
-                    $participant->telephoneNumber ?? '',
-                    $participant->gender ?? '', // 10
+                    $participant->telephoneNumber ?? '', // 10
+                    $participant->gender ?? '',
                     $participant->country ?? '',
                     $participant->getUserButNotNull()->email,
                     $participant->email ?? '',
-                    $participant->scoutUnit ?? '',
-                    $participant->languages ?? '', // 15
+                    $participant->scoutUnit ?? '', // 15
+                    $participant->languages ?? '',
                     $participant->birthDate !== null ? $participant->birthDate->format('d. m. Y') : '',
                     $participant->birthDate !== null ? (string)$participant->getAgeAtStartOfEvent() : '',
                     $participant->birthPlace ?? '',
-                    $participant->healthProblems ?? '',
-                    $participant->medicaments ?? '', // 20
+                    $participant->healthProblems ?? '', // 20
+                    $participant->medicaments ?? '',
                     $participant->psychicalHealthProblems ?? '',
                     $this->translator->trans($participant->foodPreferences ?? ''),
                     $participant->foodPreferences ?? '',
-                    $participant->idNumber ?? '',
-                    $participant->scarf ?? '', // 25
+                    $participant->idNumber ?? '', // 25
+                    $participant->scarf ?? '',
                     $this->translator->trans($participant->swimming ?? ''),
                     $this->translator->trans($participant->getTshirtSize() ?? '')
                         . ' - ' . $this->translator->trans($participant->getTshirtShape() ?? ''),
                     $participant->arrivalDate !== null ? $participant->arrivalDate->format('d. m. Y') : '',
-                    $participant->departureDate !== null ? $participant->departureDate->format('d. m. Y') : '',
-                    $participant->uploadedParentalConsentOriginalFilename ?? '', // 30
+                    $participant->departureDate !== null ? $participant->departureDate->format('d. m. Y') : '', // 30
+                    $participant->uploadedParentalConsentOriginalFilename ?? '',
                     $participant->uploadedHospitalConsentOriginalFilename ?? '',
                     $participant->uploadedChildWorkCertOriginalFilename ?? '',
                     $participant->uploadedAdultEventCertOriginalFilename ?? '',
-                    $participant->printedHandbook !== null ? (string)$participant->printedHandbook : '',
-                    $participant->emergencyContact ?? '', // 35
+                    $participant->printedHandbook !== null ? (string)$participant->printedHandbook : '', // 35
+                    $participant->emergencyContact ?? '',
                     $participant->notes ?? '',
                     $participant->updatedAt?->format('d. m. Y H:i:s') ?? '',
                     $participant->registrationCloseDate?->format('d. m. Y H:i:s') ?? '',
-                    $participant->registrationApproveDate?->format('d. m. Y H:i:s') ?? '',
-                    $participant->registrationPayDate?->format('d. m. Y H:i:s') ?? '', // 40
+                    $participant->registrationApproveDate?->format('d. m. Y H:i:s') ?? '', // 40
+                    $participant->registrationPayDate?->format('d. m. Y H:i:s') ?? '',
                     $participant->entryDate?->format('d. m. Y H:i:s') ?? '',
                     $participant->leaveDate?->format('d. m. Y H:i:s') ?? '',
                 ],
@@ -321,17 +330,19 @@ readonly class ExportService
     {
         $canSeeEmail = $user->isTopAdmin();
         $rows = [array_merge(
-            ['programme', 'section', 'start', 'end', 'place', 'participant'],
+            ['programme', 'section', 'start', 'end', 'place', 'subcamps', 'participant'],
             $canSeeEmail ? ['email'] : [],
-            ['role', 'enrolled at'],
+            ['role', 'subcamp', 'enrolled at'],
         )];
 
         $enrolmentsByProgramme = $this->programmeEnrolmentRepository
             ->findActiveForEventGroupedByProgramme($event);
+        $subcampLabels = $this->getTranslatedSubcampLabels($event);
         foreach ($this->programmeRepository->findActiveForEvent($event) as $programme) {
             if ($programme->isAutoenrolled) {
                 continue;
             }
+            $programmeSubcamps = implode(', ', array_intersect_key($subcampLabels, array_flip($programme->subcamps)));
             foreach ($enrolmentsByProgramme[$programme->id] ?? [] as $enrolment) {
                 $participant = $enrolment->participant;
                 $rows[] = array_merge(
@@ -341,11 +352,13 @@ readonly class ExportService
                         $programme->start->format('Y-m-d H:i'),
                         $programme->end->format('Y-m-d H:i'),
                         $programme->getPlaceName(),
+                        $programmeSubcamps,
                         $participant->getFullName(),
                     ],
                     $canSeeEmail ? [$participant->getUserButNotNull()->email] : [],
                     [
                         $participant->getRoleOrFail()->value,
+                        $subcampLabels[$participant->getGroupSubcamp() ?? ''] ?? '',
                         $enrolment->createdAt?->format('Y-m-d H:i') ?? '',
                     ],
                 );
@@ -360,10 +373,13 @@ readonly class ExportService
      */
     public function programmeListToCSV(Event $event): array
     {
+        $subcampCodes = array_keys($event->eventType->getSubcampOptions());
+
         return array_merge(
             [ProgrammeListRow::HEADER],
             array_map(
-                static fn (Programme $programme): array => ProgrammeListRow::fromProgramme($programme)->toCells(),
+                static fn (Programme $programme): array => ProgrammeListRow::fromProgramme($programme, $subcampCodes)
+                    ->toCells(),
                 $this->programmeRepository->findActiveForEvent($event),
             ),
         );
@@ -403,5 +419,13 @@ readonly class ExportService
         }
 
         return implode(' | ', $parts);
+    }
+
+    /**
+     * @return array<string, string> subcamp code => translated label
+     */
+    private function getTranslatedSubcampLabels(Event $event): array
+    {
+        return array_map($this->translator->trans(...), $event->eventType->getSubcampOptions());
     }
 }

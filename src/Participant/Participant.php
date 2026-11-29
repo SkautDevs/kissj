@@ -227,6 +227,11 @@ class Participant extends EntityDatetime
         return $this->contingent;
     }
 
+    public function getGroupSubcamp(): ?string
+    {
+        return null;
+    }
+
     public function getRoleOrFail(): ParticipantRole
     {
         if ($this->role === null) {

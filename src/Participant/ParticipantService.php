@@ -723,6 +723,9 @@ readonly class ParticipantService
                 if ($participant instanceof TroopParticipant) {
                     $participant->troopLeader = null;
                 }
+                if (in_array($role, [ParticipantRole::PatrolLeader, ParticipantRole::TroopLeader], true) === false) {
+                    $participant->subcamp = null;
+                }
 
                 $participant->role = $role;
                 $this->participantRepository->persist($participant);

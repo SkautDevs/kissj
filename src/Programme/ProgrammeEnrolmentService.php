@@ -56,6 +56,10 @@ readonly class ProgrammeEnrolmentService
                     return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::WrongRole);
                 }
 
+                if ($programme->isForSubcamp($participant->getGroupSubcamp()) === false) {
+                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::WrongSubcamp);
+                }
+
                 if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
                     return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::AlreadyEnrolled);
                 }
@@ -235,7 +239,11 @@ readonly class ProgrammeEnrolmentService
             return [];
         }
 
-        return $this->programmeRepository->findActiveAutoenrolledForRole($user->event, $participant->getRoleOrFail());
+        return $this->programmeRepository->findActiveAutoenrolledFor(
+            $user->event,
+            $participant->getRoleOrFail(),
+            $participant->getGroupSubcamp(),
+        );
     }
 
     private function findSelfServiceRefusal(User $user): ?ProgrammeEnrolmentResult

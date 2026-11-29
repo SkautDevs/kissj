@@ -21,6 +21,8 @@ use kissj\Programme\Place\ProgrammePlace;
  * @property bool                   $isAutoenrolled
  * @property array                  $roles m:passThru(rolesFromString|rolesToString)
  * @phpstan-property list<ParticipantRole> $roles
+ * @property array                  $subcamps m:passThru(subcampsFromString|subcampsToString)
+ * @phpstan-property list<string>   $subcamps
  * @property ProgrammeSection       $section m:hasOne(section_id)
  * @property ProgrammePlace|null    $programmePlace m:hasOne(place_id)
  * @property DateTimeInterface|null $deletedAt m:passThru(dateFromString|dateToString)
@@ -28,7 +30,7 @@ use kissj\Programme\Place\ProgrammePlace;
  */
 class Programme extends EntityDatetime implements SoftDeletable
 {
-    private const string ROLES_DELIMITER = ',';
+    private const string VALUES_DELIMITER = ',';
 
     public function overlapsWith(self $other): bool
     {
@@ -40,11 +42,7 @@ class Programme extends EntityDatetime implements SoftDeletable
      */
     public static function encodeRoleValues(array $roleValues): string
     {
-        if ($roleValues === []) {
-            return '';
-        }
-
-        return self::ROLES_DELIMITER . implode(self::ROLES_DELIMITER, $roleValues) . self::ROLES_DELIMITER;
+        return self::encodeValues($roleValues);
     }
 
     /**
@@ -52,13 +50,7 @@ class Programme extends EntityDatetime implements SoftDeletable
      */
     protected function rolesFromString(string $roles): array
     {
-        return array_map(
-            ParticipantRole::from(...),
-            array_values(array_filter(
-                explode(self::ROLES_DELIMITER, $roles),
-                static fn (string $value): bool => $value !== '',
-            )),
-        );
+        return array_map(ParticipantRole::from(...), self::decodeValues($roles));
     }
 
     /**
@@ -74,6 +66,36 @@ class Programme extends EntityDatetime implements SoftDeletable
         return in_array($role, $this->roles, true);
     }
 
+    /**
+     * @param list<string> $subcamps
+     */
+    public static function encodeSubcampValues(array $subcamps): string
+    {
+        return self::encodeValues($subcamps);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function subcampsFromString(string $subcamps): array
+    {
+        return self::decodeValues($subcamps);
+    }
+
+    /**
+     * @param list<string> $subcamps
+     */
+    protected function subcampsToString(array $subcamps): string
+    {
+        return self::encodeSubcampValues($subcamps);
+    }
+
+    public function isForSubcamp(?string $subcamp): bool
+    {
+        return $this->subcamps === []
+            || ($subcamp !== null && in_array($subcamp, $this->subcamps, true));
+    }
+
     public function isExclusiveWith(self $other): bool
     {
         return $this->section->id === $other->section->id
@@ -84,5 +106,28 @@ class Programme extends EntityDatetime implements SoftDeletable
     public function getPlaceName(): string
     {
         return $this->programmePlace === null ? '' : $this->programmePlace->name;
+    }
+
+    /**
+     * @param list<string> $values
+     */
+    private static function encodeValues(array $values): string
+    {
+        if ($values === []) {
+            return '';
+        }
+
+        return self::VALUES_DELIMITER . implode(self::VALUES_DELIMITER, $values) . self::VALUES_DELIMITER;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function decodeValues(string $encoded): array
+    {
+        return array_values(array_filter(
+            explode(self::VALUES_DELIMITER, $encoded),
+            static fn (string $value): bool => $value !== '',
+        ));
     }
 }

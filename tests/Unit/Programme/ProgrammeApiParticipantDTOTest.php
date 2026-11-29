@@ -12,8 +12,8 @@ class ProgrammeApiParticipantDTOTest extends TestCase
     public function testParticipantWithoutARoleCarriesNull(): void
     {
         self::assertSame(
-            '{"id":7,"nickname":"Vlk","role":null}',
-            json_encode(new ProgrammeApiParticipantDTO(7, 'Vlk', null), JSON_THROW_ON_ERROR),
+            '{"id":7,"nickname":"Vlk","role":null,"subcamp":null}',
+            json_encode(new ProgrammeApiParticipantDTO(7, 'Vlk', null, null), JSON_THROW_ON_ERROR),
         );
     }
 

@@ -77,6 +77,43 @@ class ProgrammeTest extends TestCase
         self::assertFalse($programme->isForRole(ParticipantRole::Guest));
     }
 
+    public function testSubcampsAreStoredCommaWrappedAndReadBackInOrder(): void
+    {
+        $programme = new Programme();
+        $programme->subcamps = ['orange', 'green'];
+
+        self::assertSame(',orange,green,', $programme->getRowData()['subcamps']);
+        self::assertSame(['orange', 'green'], $programme->subcamps);
+    }
+
+    public function testNoSubcampsAreStoredAsEmptyString(): void
+    {
+        $programme = new Programme();
+        $programme->subcamps = [];
+
+        self::assertSame('', $programme->getRowData()['subcamps']);
+        self::assertSame([], $programme->subcamps);
+    }
+
+    public function testIsForSubcampWithoutLimitAcceptsEveryoneIncludingNull(): void
+    {
+        $programme = new Programme();
+        $programme->subcamps = [];
+
+        self::assertTrue($programme->isForSubcamp('white'));
+        self::assertTrue($programme->isForSubcamp(null));
+    }
+
+    public function testIsForSubcampWithLimit(): void
+    {
+        $programme = new Programme();
+        $programme->subcamps = ['orange', 'green'];
+
+        self::assertTrue($programme->isForSubcamp('green'));
+        self::assertFalse($programme->isForSubcamp('white'));
+        self::assertFalse($programme->isForSubcamp(null));
+    }
+
     private function createProgramme(string $start, string $end): Programme
     {
         $programme = new Programme();
