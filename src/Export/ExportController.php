@@ -86,6 +86,13 @@ class ExportController extends AbstractController
         return $this->outputCSVresponse($response, $csvRows, $event->slug . '_programmes');
     }
 
+    public function exportProgrammesList(Response $response, Event $event): Response
+    {
+        $csvRows = $this->exportService->programmeListToCSV($event);
+
+        return $this->outputMultilineCSVresponse($response, $csvRows, $event->slug . '_programmes_list');
+    }
+
     #[AllowContingentAdmins]
     public function exportFoodSummary(
         Response $response,
@@ -131,6 +138,41 @@ class ExportController extends AbstractController
         array $csvRows,
         string $fileName,
     ): Response {
+        $csv = $this->createCsvWriter();
+        $csv->addFormatter(new CsvCellFlattener());
+        $csv->addFormatter((new EscapeFormula())->escapeRecord(...));
+        $csv->insertAll($csvRows);
+
+        return $this->respondWithCsv($response, $csv, $fileName);
+    }
+
+    /**
+     * @param array<array<string>> $csvRows
+     */
+    private function outputMultilineCSVresponse(
+        Response $response,
+        array $csvRows,
+        string $fileName,
+    ): Response {
+        $csv = $this->createCsvWriter();
+        $csv->setEscape('');
+        $csv->addFormatter((new EscapeFormula())->escapeRecord(...));
+        $csv->insertAll($csvRows);
+
+        return $this->respondWithCsv($response, $csv, $fileName);
+    }
+
+    private function createCsvWriter(): Writer
+    {
+        $csv = Writer::from(new SplTempFileObject());
+        $csv->setDelimiter(',');
+        $csv->setOutputBOM(Bom::Utf8);
+
+        return $csv;
+    }
+
+    private function respondWithCsv(Response $response, Writer $csv, string $fileName): Response
+    {
         $fileName .= '_' . DateTimeUtils::formatAtom(DateTimeUtils::getDateTime());
 
         $response = $response->withAddedHeader('Content-Type', 'text/csv');
@@ -138,13 +180,6 @@ class ExportController extends AbstractController
         $response = $response->withAddedHeader('Expires', '0');
         $response = $response->withAddedHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         $response = $response->withAddedHeader('Pragma', 'no-cache');
-
-        $csv = Writer::from(new SplTempFileObject());
-        $csv->setDelimiter(',');
-        $csv->setOutputBOM(Bom::Utf8);
-        $csv->addFormatter(new CsvCellFlattener());
-        $csv->addFormatter((new EscapeFormula())->escapeRecord(...));
-        $csv->insertAll($csvRows);
 
         $body = $response->getBody();
         $body->write($csv->toString());
