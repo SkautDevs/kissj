@@ -35,9 +35,10 @@ use Tests\AppTestCase;
 
 class ProgrammeImportServiceTest extends AppTestCase
 {
-    private const string HEADER = "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles";
+    private const string HEADER = "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\t"
+        . "isAutoenrolled\troles\tsubcamps";
     private const array VALID_CELLS = [
-        '', 'Lezení', 'popis', 'Hry', 'Skála', '2027-05-19 12:00', '2027-05-19 14:00', '10', '0', 'pl,pp',
+        '', 'Lezení', 'popis', 'Hry', 'Skála', '2027-05-19 12:00', '2027-05-19 14:00', '10', '0', 'pl,pp', '',
     ];
 
     #[DataProvider('invalidHeaderProvider')]
@@ -59,13 +60,19 @@ class ProgrammeImportServiceTest extends AppTestCase
     public static function invalidHeaderProvider(): array
     {
         return [
-            'renamed column' => ["id\ttitle\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles"],
-            'missing column' => ["id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled"],
-            'extra column' => ["id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles\tx"],
-            'reordered columns' => [
-                "name\tid\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles",
+            'renamed column' => [
+                "id\ttitle\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles\tsubcamps",
             ],
-            'capitalised' => ["ID\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles"],
+            'missing column' => ["id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled"],
+            'extra column' => [
+                "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles\tsubcamps\tx",
+            ],
+            'reordered columns' => [
+                "name\tid\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles\tsubcamps",
+            ],
+            'capitalised' => [
+                "ID\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles\tsubcamps",
+            ],
             'empty paste' => [''],
         ];
     }
@@ -89,14 +96,14 @@ class ProgrammeImportServiceTest extends AppTestCase
     public static function delimiterProvider(): array
     {
         return [
-            'tab' => [self::HEADER . "\n\tLezení\ta, b; c\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl"],
+            'tab' => [self::HEADER . "\n\tLezení\ta, b; c\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t"],
             'comma' => [
-                "id,name,description,section,place,start,end,capacity,isAutoenrolled,roles\n"
-                . ',Lezení,"a, b; c",Hry,,2027-05-19 12:00,2027-05-19 14:00,10,0,pl',
+                "id,name,description,section,place,start,end,capacity,isAutoenrolled,roles,subcamps\n"
+                . ',Lezení,"a, b; c",Hry,,2027-05-19 12:00,2027-05-19 14:00,10,0,pl,',
             ],
             'semicolon' => [
-                "id;name;description;section;place;start;end;capacity;isAutoenrolled;roles\n"
-                . ';Lezení;"a, b; c";Hry;;2027-05-19 12:00;2027-05-19 14:00;10;0;pl',
+                "id;name;description;section;place;start;end;capacity;isAutoenrolled;roles;subcamps\n"
+                . ';Lezení;"a, b; c";Hry;;2027-05-19 12:00;2027-05-19 14:00;10;0;pl;',
             ],
         ];
     }
@@ -107,7 +114,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Hry');
         $pasted = "\u{FEFF}" . self::HEADER . "\r\n"
             . "\tKoncert\t\"První řádek\r\nDruhý \"\"citát\"\"\"\tHry\t\t"
-            . "2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist\r\n";
+            . "2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist\t\r\n";
 
         $preview = $this->getService($app, ProgrammeImportService::class)->preview($this->getEvent($app), $pasted);
 
@@ -122,7 +129,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Hry');
         $pasted = self::HEADER . "\r"
-            . "\tKoncert\t\"první\rdruhý\"\tHry\t\t2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist";
+            . "\tKoncert\t\"první\rdruhý\"\tHry\t\t2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist\t";
 
         $preview = $this->getService($app, ProgrammeImportService::class)->preview($this->getEvent($app), $pasted);
 
@@ -183,7 +190,7 @@ class ProgrammeImportServiceTest extends AppTestCase
 
         $preview = $this->preview($app, $this->validRow() . "\tx");
 
-        self::assertSame([[2, 'wrongCellCount', '11']], $this->problemsOf($preview));
+        self::assertSame([[2, 'wrongCellCount', '12']], $this->problemsOf($preview));
     }
 
     public function testEmptyRolesCellIsNotDroppedAsTrailingColumn(): void
@@ -215,7 +222,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Hry');
         $service = $this->getService($app, ProgrammeImportService::class);
-        $lf = self::HEADER . "\n" . "\tKoncert\t\"a\nb\"\tHry\t\t2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist\n"
+        $lf = self::HEADER . "\n" . "\tKoncert\t\"a\nb\"\tHry\t\t2027-05-19 12:00\t2027-05-19 13:00\t5\t0\tist\t\n"
             . $this->validRow([4 => '']);
 
         $fromLf = $service->preview($this->getEvent($app), $lf);
@@ -283,7 +290,11 @@ class ProgrammeImportServiceTest extends AppTestCase
         self::assertSame([], $preview->creates);
         self::assertCount(1, $preview->updates);
         self::assertSame(
-            [['name', 'Lezení', "Hello\tpopis\tHry\tSkála\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl,pp\n\tworld"]],
+            [[
+                'name',
+                'Lezení',
+                "Hello\tpopis\tHry\tSkála\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl,pp\t\n\tworld",
+            ]],
             $this->changesOf($preview->updates[0]),
         );
     }
@@ -369,6 +380,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                     10,
                     false,
                     [ParticipantRole::PatrolLeader],
+                    [],
                     $section,
                     null,
                 ),
@@ -394,6 +406,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                 '25',
                 '0',
                 'pl',
+                '',
             ),
             $this->row(
                 (string)$programmes[1]->id,
@@ -406,6 +419,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                 '25',
                 '0',
                 'pl',
+                '',
             ),
         ]), $this->createAdminUser($app, UserRole::ProgrammeAdmin));
 
@@ -425,8 +439,8 @@ class ProgrammeImportServiceTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Hry');
-        $pasted = "id,name,description,section,place,start,end,capacity,isAutoenrolled,roles\n"
-            . ',Cesta,"C:\\dir\\""x""",Hry,,2027-05-19 12:00,2027-05-19 14:00,10,0,pl';
+        $pasted = "id,name,description,section,place,start,end,capacity,isAutoenrolled,roles,subcamps\n"
+            . ',Cesta,"C:\\dir\\""x""",Hry,,2027-05-19 12:00,2027-05-19 14:00,10,0,pl,';
 
         $preview = $this->getService($app, ProgrammeImportService::class)->preview($this->getEvent($app), $pasted);
 
@@ -478,7 +492,7 @@ class ProgrammeImportServiceTest extends AppTestCase
 
         $preview = $this->preview($app, $this->row(...$nine), $this->row(...self::VALID_CELLS, ...['extra']));
 
-        self::assertSame([[2, 'wrongCellCount', '9'], [3, 'wrongCellCount', '11']], $this->problemsOf($preview));
+        self::assertSame([[2, 'wrongCellCount', '9'], [3, 'wrongCellCount', '12']], $this->problemsOf($preview));
     }
 
     public function testRowWithoutIdIsCreatedAndRowWithIdUpdatesInPlaceAndPreviewWritesNothing(): void
@@ -775,6 +789,170 @@ class ProgrammeImportServiceTest extends AppTestCase
         $preview = $this->preview($app, $this->validRow(), $this->validRow([7 => '5']));
 
         self::assertSame([[3, 'duplicateInPaste', '2']], $this->problemsOf($preview));
+    }
+
+    public function testSubcampsAreStoredInOptionOrderWhateverTheCellOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            self::HEADER . "\n" . $this->validRow([10 => 'green, orange']),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertSame(['orange', 'green'], $preview->creates[0]->values->subcamps);
+    }
+
+    public function testApplyStoresTheSubcamps(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $this->getService($app, ProgrammeImportService::class)->apply(
+            $event,
+            self::HEADER . "\n" . $this->validRow([10 => 'white,purple']),
+            $this->createAdminUser($app),
+        );
+
+        $created = $this->getService($app, ProgrammeRepository::class)->findActiveForEvent($event);
+        self::assertCount(1, $created);
+        self::assertSame(['purple', 'white'], $created[0]->subcamps);
+    }
+
+    public function testDownloadedListWithSubcampsPastedBackIsUnchanged(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+        $this->createProgramme($app, 'Služba', $section, 'Skála', subcamps: ['orange', 'green']);
+        $this->createProgramme($app, 'Pro všechny', $section, 'Skála');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            $this->toClipboard($this->getService($app, ExportService::class)->programmeListToCSV($event)),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertSame(2, $preview->unchangedCount);
+        self::assertSame([], $preview->updates);
+    }
+
+    public function testSubcampsStoredOutOfOptionOrderPastedBackFromTheDownloadAreUnchanged(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+        $programme = $this->createProgramme($app, 'Služba', $section, 'Skála', subcamps: ['purple', 'orange']);
+        self::assertSame(
+            ['purple', 'orange'],
+            $this->getService($app, ProgrammeRepository::class)->get($programme->id)->subcamps,
+        );
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            $this->toClipboard($this->getService($app, ExportService::class)->programmeListToCSV($event)),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertSame(1, $preview->unchangedCount);
+        self::assertSame([], $preview->updates);
+    }
+
+    public function testChangingTheSubcampsOfAProgrammeIsAnUpdate(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+        $programme = $this->createProgramme($app, 'Lezení', $section, 'Skála', subcamps: ['orange']);
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            self::HEADER . "\n" . $this->validRow([0 => (string)$programme->id, 10 => 'orange,white']),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertSame([['subcamps', 'orange', 'orange,white']], $this->changesOf($preview->updates[0]));
+    }
+
+    #[DataProvider('unknownSubcampProvider')]
+    public function testUnknownSubcampIsARowError(string $eventType, string $cell, string $expectedValue): void
+    {
+        $app = $this->getTestApp();
+        $event = $eventType === 'obrok' ? $this->getObrokTestEvent($app) : $this->getEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            self::HEADER . "\n" . $this->validRow([10 => $cell]),
+        );
+
+        self::assertSame([[2, 'unknownSubcamp', $expectedValue]], $this->problemsOf($preview));
+        self::assertFalse($preview->canApply());
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function unknownSubcampProvider(): array
+    {
+        return [
+            'unknown code on obrok' => ['obrok', 'blue', 'blue'],
+            'one unknown among known' => ['obrok', 'orange,blue', 'blue'],
+            'uppercase code' => ['obrok', 'Orange', 'Orange'],
+            'any code on event without subcamps' => ['default', 'orange', 'orange'],
+        ];
+    }
+
+    public function testRowsDifferingOnlyInSubcampsAreNotDuplicates(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            implode("\n", [
+                self::HEADER,
+                $this->validRow([1 => 'Služba', 10 => 'orange']),
+                $this->validRow([1 => 'Služba', 10 => 'green']),
+            ]),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertCount(2, $preview->creates);
+    }
+
+    public function testRowsWithEqualSubcampsAreDuplicates(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->preview(
+            $event,
+            implode("\n", [
+                self::HEADER,
+                $this->validRow([1 => 'Služba', 10 => 'orange,green']),
+                $this->validRow([1 => 'Služba', 10 => 'green,orange']),
+            ]),
+        );
+
+        self::assertSame([[3, 'duplicateInPaste', '2']], $this->problemsOf($preview));
+    }
+
+    public function testTenColumnPasteIsAnInvalidHeader(): void
+    {
+        $app = $this->getTestApp();
+        $oldHeader = "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles";
+
+        $preview = $this->getService($app, ProgrammeImportService::class)
+            ->preview($this->getEvent($app), $oldHeader . "\n" . $this->row('', 'Lezení'));
+
+        self::assertSame([[1, 'invalidHeader', $oldHeader]], $this->problemsOf($preview));
     }
 
     public function testDownloadedListPastedBackIsUnchanged(): void
@@ -1104,6 +1282,7 @@ class ProgrammeImportServiceTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      * @param list<ParticipantRole> $roles
+     * @param list<string> $subcamps
      */
     private function createProgramme(
         App $app,
@@ -1116,6 +1295,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         string $description = 'popis',
         int $capacity = 10,
         bool $isAutoenrolled = false,
+        array $subcamps = [],
     ): Programme {
         $place = $placeName === null
             ? null
@@ -1131,6 +1311,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                 $capacity,
                 $isAutoenrolled,
                 $roles,
+                $subcamps,
                 $section,
                 $place,
             ),

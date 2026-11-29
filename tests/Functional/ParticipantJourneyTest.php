@@ -746,6 +746,41 @@ class ParticipantJourneyTest extends AppTestCase
     }
 
     #[Group('troop')]
+    public function testTroopSwapMovesSubcampToNewLeader(): void
+    {
+        $app = $this->getTestApp();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $event = $eventRepository->findBySlug(self::TEST_EVENT_SLUG);
+        self::assertNotNull($event);
+        $this->enableTroopForEvent($app, $event);
+
+        $userRepository = $this->getService($app, UserRepository::class);
+        $troopService = $this->getService($app, TroopService::class);
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
+
+        $troopLeader = $this->createTroopLeaderWithDetails($app, 'subcamp-leader@example.com', 'Subcamp Troop');
+        $troopLeader->subcamp = 'green';
+        $participantRepository->persist($troopLeader);
+        $oldLeaderId = $troopLeader->id;
+        $tp = $this->createTroopParticipantWithDetails($app, 'subcamp-tp@example.com');
+        $newLeaderId = $tp->id;
+        $troopService->tieTroopParticipantToTroopLeader($tp, $troopLeader);
+
+        foreach ([$troopLeader, $tp] as $participant) {
+            $user = $participant->getUserButNotNull();
+            $user->status = UserStatus::Approved;
+            $userRepository->persist($user);
+        }
+
+        $troopService->swapTroopLeaderWithParticipant(
+            $this->getService($app, TroopParticipantRepository::class)->get($newLeaderId),
+        );
+
+        self::assertSame('green', $participantRepository->findParticipantById($newLeaderId, $event)?->subcamp);
+        self::assertNull($participantRepository->findParticipantById($oldLeaderId, $event)?->subcamp);
+    }
+
+    #[Group('troop')]
     public function testSwapTroopLeaderWithParticipant(): void
     {
         $app = $this->getTestApp();

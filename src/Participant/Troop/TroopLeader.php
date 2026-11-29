@@ -33,4 +33,10 @@ class TroopLeader extends Participant
             ),
         ));
     }
+
+    #[\Override]
+    public function getGroupSubcamp(): ?string
+    {
+        return $this->subcamp;
+    }
 }

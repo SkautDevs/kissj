@@ -76,6 +76,11 @@ class ParticipantController extends AbstractController
         $templateData['maximalPpCount'] = $participant instanceof PatrolLeader
             ? $user->event->getMaximalPpCount($participant)
             : null;
+        $templateData['groupSubcampLabelKey'] = $user->event->eventType->getSubcampLabelKey(
+            $participant instanceof TroopParticipant || $participant instanceof PatrolParticipant
+                ? $participant->getGroupSubcamp()
+                : null,
+        );
         $templateData['roleChangeOffered'] = $user->status === UserStatus::Open
             && count($this->userService->getSelectableRolesWithCurrent($user, $participant->getRoleOrFail())) > 1;
         $templateData['troopTieAllowed'] = $user->status->canTieToTroop();

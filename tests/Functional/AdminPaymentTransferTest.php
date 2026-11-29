@@ -311,6 +311,36 @@ class AdminPaymentTransferTest extends AppTestCase
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
     }
 
+    public function testTroopLeaderTransferMovesTheSubcampWithTheTroop(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
+        $paymentService = $this->getService($app, PaymentService::class);
+
+        $giver = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $giver->subcamp = 'orange';
+        $participantRepository->persist($giver);
+        $troopParticipant = $this->createParticipantWithRole($app->getContainer(), 'tp', $event);
+        $this->tieToTroop($app, $troopParticipant, $giver);
+        $paymentService->confirmPayment($paymentService->createAndPersistNewEventPayment($giver));
+        $recipient = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $recipientUser = $recipient->getUserButNotNull();
+        $recipientUser->status = UserStatus::Approved;
+        $this->getService($app, UserRepository::class)->persist($recipientUser);
+        $this->captureSentMessageRecipients($app);
+
+        $this->getService($app, PaymentTransferService::class)->transferPayment(
+            $this->getFreshParticipant($app, $giver),
+            $this->getFreshParticipant($app, $recipient),
+        );
+
+        self::assertNull($this->getFreshParticipant($app, $giver)->subcamp);
+        self::assertSame('orange', $this->getFreshParticipant($app, $recipient)->subcamp);
+        self::assertSame('orange', $this->getFreshParticipant($app, $troopParticipant)->getGroupSubcamp());
+    }
+
     /**
      * @param App<ContainerInterface> $app
      */

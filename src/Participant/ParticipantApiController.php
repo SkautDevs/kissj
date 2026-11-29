@@ -8,6 +8,8 @@ use kissj\AbstractController;
 use kissj\Event\Event;
 use kissj\Participant\DTO\ParticipantApiRoleDTO;
 use kissj\Participant\DTO\ParticipantApiRolesDTO;
+use kissj\Participant\DTO\ParticipantApiSubcampDTO;
+use kissj\Participant\DTO\ParticipantApiSubcampsDTO;
 use Psr\Http\Message\ResponseInterface as Response;
 
 class ParticipantApiController extends AbstractController
@@ -29,5 +31,23 @@ class ParticipantApiController extends AbstractController
         }
 
         return $this->getResponseWithJson($response, new ParticipantApiRolesDTO($roles));
+    }
+
+    public function subcamps(Response $response, Event $authorizedEvent): Response
+    {
+        $idsBySubcamp = $this->participantRepository->findParticipantIdsBySubcamp($authorizedEvent);
+
+        $subcamps = array_map(
+            static fn (string $code): ParticipantApiSubcampDTO => new ParticipantApiSubcampDTO(
+                $code,
+                $idsBySubcamp[$code],
+            ),
+            array_values(array_filter(
+                array_keys($authorizedEvent->eventType->getSubcampOptions()),
+                static fn (string $code): bool => isset($idsBySubcamp[$code]),
+            )),
+        );
+
+        return $this->getResponseWithJson($response, new ParticipantApiSubcampsDTO($subcamps));
     }
 }

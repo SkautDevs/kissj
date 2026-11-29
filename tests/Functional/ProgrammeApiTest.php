@@ -156,8 +156,25 @@ class ProgrammeApiTest extends AppTestCase
             'end' => '2027-06-03T11:00:00+02:00',
             'isAutoenrolled' => true,
             'targetRoles' => ['ist', 'guest'],
+            'targetSubcamps' => [],
             'images' => [],
         ], $body['programmes'][$autoenrolledKey]);
+    }
+
+    public function testProgrammeCarriesItsTargetSubcamps(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getAuthorizedEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api subcamp section');
+        $programme = $this->createProgramme($app, $event, $section, 'api subcamp programme', '2027-06-03 08:00');
+        $programme->subcamps = ['orange', 'green'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        $response = $app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY));
+
+        self::assertSame(200, $response->getStatusCode());
+        $listed = $this->findListedProgramme($this->decodeJson($response), $programme);
+        self::assertSame(['orange', 'green'], $listed['targetSubcamps']);
     }
 
     public function testListCarriesEveryPlaceOfTheEventSortedByName(): void

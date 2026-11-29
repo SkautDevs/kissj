@@ -3,7 +3,8 @@
 {% block content %}
     {% set routeParams = {eventSlug: event.slug, programmeId: programme.id} %}
     <div class="card">
-        <h2>{{ programme.name }}</h2>
+        {% set subcampLabels = event.eventType.getSubcampLabelKeys(programme.subcamps)|map(key => key|trans) %}
+        <h2>{{ programme.name }}{% if subcampLabels %} ({{ subcampLabels|join(', ') }}){% endif %}</h2>
         {% if hasImage %}
             <img class="programme-thumbnail" src="{{ url_for('admin-programme-image', routeParams) }}"
                  alt="{{ programme.name }}">
