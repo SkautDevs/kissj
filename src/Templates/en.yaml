@@ -87,6 +87,7 @@ detail:
     patrolName: "Patrol name"
     patrolNamePlaceholder: "Name of your patrol"
     technicalTeamName: "Team / organisation name"
+    notAssigned: "Not assigned"
     subcamp-label: "Subcamp"
     contingentPlaceholder: ""
     contingentTitle: "Contingent"

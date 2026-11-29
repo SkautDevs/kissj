@@ -5,7 +5,10 @@
         <h2>{{ 'changeDetails.editDetails' | trans }}</h2>
         <form method="POST" action="{{ url_for('changeDetails', {'eventSlug': event.slug}) }}"
               enctype="multipart/form-data">
-            {% include 'widgets/changeDetails.twig' with {'personDetails': person, 'editableItems': ca.getAllowedItems()} %}
+            {% include 'widgets/changeDetails.twig' with {
+                'personDetails': person,
+                'editableItems': ca.getParticipantEditableItems(),
+            } %}
             <div class="text-center">
                 <br/>
                 <input class="btn btn-small" type="submit" value="{{ 'changeDetails.save' | trans }}">
