@@ -103,7 +103,7 @@ class ProgrammeApiController extends AbstractController
         Participant $participant,
     ): ProgrammeApiParticipantProgrammesDTO {
         return new ProgrammeApiParticipantProgrammesDTO(
-            new ProgrammeApiParticipantDTO($participant->id, $participant->nickname),
+            new ProgrammeApiParticipantDTO($participant->id, $participant->nickname, $participant->role?->value),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForParticipant($participant)),
         );
     }
