@@ -17,9 +17,13 @@ use kissj\Participant\ParticipantRole;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Image\ProgrammeImageService;
 use kissj\Programme\Image\ProgrammeImageUploadRefusal;
+use kissj\Programme\Import\ProgrammeImportPreview;
+use kissj\Programme\Import\ProgrammeImportService;
+use kissj\Programme\Import\ProgrammeListRow;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Programme\Place\ProgrammePlaceService;
+use kissj\User\User;
 use kissj\User\UserStatus;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -41,6 +45,7 @@ class ProgrammeAdminController extends AbstractController
         private readonly ProgrammePlaceService $programmePlaceService,
         private readonly ProgrammeImageRepository $programmeImageRepository,
         private readonly ProgrammeImageService $programmeImageService,
+        private readonly ProgrammeImportService $programmeImportService,
     ) {
     }
 
@@ -121,6 +126,36 @@ class ProgrammeAdminController extends AbstractController
         $this->flashMessages->success('flash.success.programmeSaved');
 
         return $this->redirect($request, $response, 'admin-programmes');
+    }
+
+    public function showImport(Response $response, Event $event): Response
+    {
+        return $this->renderImport($response, $event, null, '', false);
+    }
+
+    public function import(Request $request, Response $response, Event $event, User $user): Response
+    {
+        $csv = $this->getParameterFromBody($request, 'csv');
+        $preview = $this->programmeImportService->preview($event, $csv);
+        if ($this->getParameterFromBody($request, 'action') !== 'apply') {
+            return $this->renderImport($response, $event, $preview, $csv, false);
+        }
+
+        if ($preview->fingerprint !== $this->getParameterFromBody($request, 'fingerprint')) {
+            return $this->renderImport($response, $event, $preview, $csv, true);
+        }
+
+        $result = $this->programmeImportService->apply($event, $csv, $user);
+        if ($result->canApply() === false) {
+            return $this->renderImport($response, $event, $result, $csv, false);
+        }
+
+        $this->flashMessages->success('flash.success.programmeImportApplied', [
+            '%created%' => (string)count($result->creates),
+            '%updated%' => (string)count($result->updates),
+        ]);
+
+        return $this->redirect($request, $response, 'admin-programme-import');
     }
 
     public function showEdit(Response $response, Event $event, int $programmeId): Response
@@ -261,6 +296,24 @@ class ProgrammeAdminController extends AbstractController
         }
 
         $this->flashMessages->warning($result->flashKey());
+    }
+
+    private function renderImport(
+        Response $response,
+        Event $event,
+        ?ProgrammeImportPreview $preview,
+        string $csv,
+        bool $isStale,
+    ): Response {
+        return $this->view->render($response, 'admin/programmeImport-admin.twig', [
+            'preview' => $preview,
+            'csv' => $csv,
+            'isStale' => $isStale,
+            'expectedHeader' => implode(',', ProgrammeListRow::HEADER),
+            'columns' => ProgrammeListRow::HEADER,
+            'roles' => ParticipantRole::all(),
+            'event' => $event,
+        ]);
     }
 
     private function renderForm(Response $response, Event $event, ?Programme $programme): Response
