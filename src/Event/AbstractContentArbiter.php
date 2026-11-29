@@ -78,7 +78,7 @@ abstract class AbstractContentArbiter
             allowed: false,
             type: ContentArbiterItemType::Select,
             order: 25,
-            label: 'adminValues.subcamp',
+            label: 'detail.subcamp-label',
             placeholder: 'detail.subcamp-placeholder',
         );
         $this->firstName = new ContentArbiterItem(
