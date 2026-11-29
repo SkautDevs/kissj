@@ -212,6 +212,10 @@
                     <a href="{{ url_for('admin-badges-form', {'eventSlug': event.slug}) }}"
                        class="btn">{{ 'dashboard-admin.generateBadges' | trans }}</a><br/>
                 {% endif %}
+                {% if event.eventType.isSubcampAssignmentAllowed and canAccessRoute('admin-subcamp-assignment') %}
+                    <a href="{{ url_for('admin-subcamp-assignment', {'eventSlug': event.slug}) }}"
+                       class="btn">{{ 'dashboard-admin.subcampAssignment' | trans }}</a><br/>
+                {% endif %}
             </div>
         </div>
     </div>
