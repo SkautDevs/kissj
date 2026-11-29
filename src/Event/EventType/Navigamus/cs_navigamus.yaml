@@ -9,14 +9,13 @@ detail:
     contingentTitle: "Preferované loďstvo"
     position:
         other: "jiné - prosím upřesni v poznámce"
+    subcamp-label: "Flotila"
     subcamp:
         without: "nesdílíme materiál přes více oddílů - nemáme preferenci"
         orange: "🟧 oranžová"
         red: "🟥 červená"
         green: "🟩 zelená"
         blue: "🟦 modrá"
-adminValues:
-    subcamp: "Flotila"
 
 roster:
     perex: "Podpisem potvrzuji, že souhlasím s Pravidly akce + GDPR + Safe from Harm."
