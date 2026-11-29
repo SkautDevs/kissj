@@ -5,7 +5,10 @@
         <h2>{{ 'changeDetails.editDetails' | trans }}</h2>
         <form method="POST"
               action="{% if pDetails.isDetached %}{{ url_for('ttl-addParticipant', {'eventSlug': event.slug}) }}{% else %}{{ url_for('ttp-changeDetails', {'participantId': pDetails.id, 'eventSlug': event.slug}) }}{% endif %}">
-            {% include 'widgets/changeDetails.twig' with {'personDetails': pDetails, 'editableItems': ca.getAllowedItems()} %}
+            {% include 'widgets/changeDetails.twig' with {
+                'personDetails': pDetails,
+                'editableItems': ca.getParticipantEditableItems(),
+            } %}
             <div class="text-center">
                 <br/>
                 <input class="btn btn-small" type="submit" value="{{ 'changeDetails.save' | trans }}">

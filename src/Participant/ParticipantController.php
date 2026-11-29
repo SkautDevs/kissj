@@ -158,8 +158,8 @@ class ParticipantController extends AbstractController
         /** @var array<string, string|null> $parsed */
         $parsed = $request->getParsedBody();
         $ca = $user->event->eventType->getContentArbiterForRole($participant->getRoleOrFail());
-        $this->participantService->addParamsIntoParticipant($participant, $parsed, $ca->getAllowedItems());
-        $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getAllowedItems());
+        $this->participantService->addParamsIntoParticipant($participant, $parsed, $ca->getParticipantEditableItems());
+        $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getParticipantEditableItems());
 
         $this->participantRepository->persist($participant);
         $this->flashMessages->success('flash.success.detailsSaved');

@@ -267,4 +267,17 @@ class AbstractContentArbiterTest extends TestCase
         sort($sorted);
         self::assertSame($sorted, $orders);
     }
+
+    public function testAdminOnlyItemIsNotParticipantEditable(): void
+    {
+        $ca = new ContentArbiterIst();
+        $ca->subcamp->allowed = true;
+        $ca->subcamp->adminOnly = true;
+        $ca->subcamp->editableAfterLock = true;
+
+        self::assertContains($ca->subcamp, $ca->getAllowedItems());
+        self::assertNotContains($ca->subcamp, $ca->getParticipantEditableItems());
+        self::assertNotContains($ca->subcamp, $ca->getEditableAfterLockItems());
+        self::assertContains($ca->firstName, $ca->getParticipantEditableItems());
+    }
 }
