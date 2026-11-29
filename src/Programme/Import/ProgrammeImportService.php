@@ -7,6 +7,7 @@ namespace kissj\Programme\Import;
 use DateTimeImmutable;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
+use kissj\Import\PastedSheetReader;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
@@ -17,8 +18,6 @@ use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
 use kissj\Programme\ProgrammeService;
 use kissj\User\User;
-use League\Csv\EscapeFormula;
-use League\Csv\Reader;
 use LogicException;
 use Psr\Log\LoggerInterface;
 
@@ -35,31 +34,19 @@ readonly class ProgrammeImportService
         private ProgrammePlaceRepository $programmePlaceRepository,
         private ProgrammePlaceService $programmePlaceService,
         private ProgrammeService $programmeService,
+        private PastedSheetReader $pastedSheetReader,
         private LoggerInterface $logger,
     ) {
     }
 
     public function preview(Event $event, string $pasted): ProgrammeImportPreview
     {
-        $text = preg_replace(
-            '/^(?:[ \t]*\n)+/',
-            '',
-            str_replace(["\r\n", "\r"], "\n", $this->withoutBom($pasted)),
-        ) ?? throw new LogicException('Leading blank lines pattern failed');
-        $headerLine = explode("\n", $text, 2)[0];
-
-        $records = Reader::fromString($text);
-        $records->setDelimiter($this->detectDelimiter($headerLine));
-        $records->setEscape('');
-
-        $rows = [];
-        foreach ($records->getRecords() as $offset => $record) {
-            $rows[(int)$offset] = $this->cleanCells($record);
-        }
+        $sheet = $this->pastedSheetReader->read($pasted, count(ProgrammeListRow::HEADER));
+        $rows = $sheet->rows;
 
         if (($rows[0] ?? null) !== ProgrammeListRow::HEADER) {
             return new ProgrammeImportPreview(
-                [new ProgrammeImportProblem(1, ProgrammeImportProblemType::InvalidHeader, $headerLine)],
+                [new ProgrammeImportProblem(1, ProgrammeImportProblemType::InvalidHeader, $sheet->headerLine)],
                 [],
                 [],
                 0,
@@ -278,38 +265,6 @@ readonly class ProgrammeImportService
     private function findOrCreatePlace(Event $event, string $placeName): ?ProgrammePlace
     {
         return $placeName === '' ? null : $this->programmePlaceService->findOrCreateByName($event, $placeName);
-    }
-
-    private function withoutBom(string $text): string
-    {
-        return str_starts_with($text, "\u{FEFF}") ? substr($text, strlen("\u{FEFF}")) : $text;
-    }
-
-    private function detectDelimiter(string $headerLine): string
-    {
-        if (str_contains($headerLine, "\t")) {
-            return "\t";
-        }
-
-        return str_contains($headerLine, ';') ? ';' : ',';
-    }
-
-    /**
-     * @param array<mixed> $record
-     * @return list<string>
-     */
-    private function cleanCells(array $record): array
-    {
-        $cells = array_values(array_map(
-            static fn (mixed $cell): string => is_string($cell) ? trim($cell) : '',
-            (new EscapeFormula())->unescapeRecord($record),
-        ));
-        $extraCells = array_slice($cells, count(ProgrammeListRow::HEADER));
-        if (array_filter($extraCells, static fn (string $cell): bool => $cell !== '') !== []) {
-            return $cells;
-        }
-
-        return array_slice($cells, 0, count(ProgrammeListRow::HEADER));
     }
 
     /**
