@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use DateTimeZone;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Export\ExportService;
@@ -11,12 +12,16 @@ use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRole;
 use kissj\PdfGenerator\PdfGenerator;
+use kissj\Programme\Import\ProgrammeListRow;
+use kissj\Programme\Place\ProgrammePlaceService;
 use kissj\Programme\Programme;
+use kissj\Programme\ProgrammeData;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
+use kissj\Programme\ProgrammeService;
 use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserRole;
@@ -114,6 +119,67 @@ class ProgrammeExportTest extends AppTestCase
         self::assertCount(8, $rows[1]);
         self::assertSame('ist', $rows[1][6]);
         self::assertStringNotContainsString('csv-hidden@example.com', (string)json_encode($rows));
+    }
+
+    public function testProgrammeListRowsUseTheImportFormat(): void
+    {
+        $app = $this->getTestApp();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Vapro');
+        $section->subtitle = '1. blok';
+        $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
+        $programmeService = $this->getService($app, ProgrammeService::class);
+        $concert = $programmeService->createProgramme($event, new ProgrammeData(
+            ' Koncert ',
+            "  první\r\ndruhý  \r\n",
+            DateTimeUtils::getDateTime('2027-05-19 12:00')->setTimezone(new DateTimeZone('UTC')),
+            DateTimeUtils::getDateTime('2027-05-19 14:00'),
+            10,
+            true,
+            [ParticipantRole::PatrolParticipant, ParticipantRole::PatrolLeader],
+            $section,
+            $this->getService($app, ProgrammePlaceService::class)->findOrCreateByName($event, 'Skála'),
+        ));
+        $plain = $programmeService->createProgramme($event, new ProgrammeData(
+            'Bez místa',
+            '',
+            DateTimeUtils::getDateTime('2027-05-20 08:00'),
+            DateTimeUtils::getDateTime('2027-05-20 09:30'),
+            1,
+            false,
+            [],
+            $section,
+            null,
+        ));
+        $programmeService->deleteProgramme($this->createProgramme($app, 'smazaný', $section, 5));
+        $otherEvent = $this->getTestSlugEvent($eventRepository);
+        $programmeService->createProgramme($otherEvent, new ProgrammeData(
+            'cizí',
+            '',
+            DateTimeUtils::getDateTime('2027-05-20 08:00'),
+            DateTimeUtils::getDateTime('2027-05-20 09:30'),
+            1,
+            false,
+            [],
+            $this->createProgrammeSection($app->getContainer(), $otherEvent, 'Vapro'),
+            null,
+        ));
+
+        self::assertSame(
+            [
+                ProgrammeListRow::HEADER,
+                [
+                    (string)$concert->id, 'Koncert', "první\ndruhý", 'Vapro (1. blok)', 'Skála',
+                    '2027-05-19 12:00', '2027-05-19 14:00', '10', '1', 'pl,pp',
+                ],
+                [
+                    (string)$plain->id, 'Bez místa', '', 'Vapro (1. blok)', '',
+                    '2027-05-20 08:00', '2027-05-20 09:30', '1', '0', '',
+                ],
+            ],
+            $this->getService($app, ExportService::class)->programmeListToCSV($event),
+        );
     }
 
     public function testProgrammeCsvKeepsEmailColumnForTopAdmin(): void

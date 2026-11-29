@@ -41,6 +41,12 @@
         <a class="btn" href="{{ url_for('admin-export-programmes', {eventSlug: event.slug}) }}">
             {{- 'programme.admin.exportCsv'|trans -}}
         </a>
+        <a class="btn" href="{{ url_for('admin-export-programmes-list', {eventSlug: event.slug}) }}">
+            {{- 'programme.admin.exportList'|trans -}}
+        </a>
+        <a class="btn" href="{{ url_for('admin-programme-import', {eventSlug: event.slug}) }}">
+            {{- 'programme.admin.import.open'|trans -}}
+        </a>
         <a class="btn" href="{{ url_for('admin-export-programmes-print', {eventSlug: event.slug}) }}">
             {{- 'programme.admin.exportPrint'|trans -}}
         </a>
