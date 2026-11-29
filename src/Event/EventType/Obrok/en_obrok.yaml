@@ -38,6 +38,11 @@ detail:
     patrolNamePlaceholder: "Name of your troop"
     emergencyContact: "Parent or legal guardian contact (name + phone)"
     emergencyContact-placeholder: "Jana Nováková, +420 603 123 456"
+    subcamp:
+        orange: "Orange"
+        green: "Green"
+        purple: "Purple"
+        white: "White"
     printedHandbook-detail: "I prefer a printed handbook instead of a digital one"
     issues-placeholder: "allergies, long-term health problems"
     psychicalIssues: "Mental health and needs"

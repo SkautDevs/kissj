@@ -397,11 +397,22 @@ abstract class AbstractContentArbiter
     /**
      * @return list<ContentArbiterItem>
      */
+    public function getParticipantEditableItems(): array
+    {
+        return array_values(array_filter(
+            $this->getAllowedItems(),
+            fn (ContentArbiterItem $item) => $item->adminOnly === false,
+        ));
+    }
+
+    /**
+     * @return list<ContentArbiterItem>
+     */
     public function getEditableAfterLockItems(): array
     {
         $items = array_filter(
             $this->getAllItems(),
-            fn (ContentArbiterItem $item) => $item->allowed && $item->editableAfterLock,
+            fn (ContentArbiterItem $item) => $item->allowed && $item->editableAfterLock && $item->adminOnly === false,
         );
 
         usort($items, fn (ContentArbiterItem $a, ContentArbiterItem $b) => $a->order <=> $b->order);
