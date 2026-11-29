@@ -79,9 +79,9 @@ class ExportController extends AbstractController
         return $this->outputCSVresponse($response, $csvRows, $event->slug . '_full');
     }
 
-    public function exportProgrammes(Response $response, Event $event): Response
+    public function exportProgrammes(Response $response, User $user, Event $event): Response
     {
-        $csvRows = $this->exportService->programmeEnrolmentsToCSV($event);
+        $csvRows = $this->exportService->programmeEnrolmentsToCSV($event, $user);
 
         return $this->outputCSVresponse($response, $csvRows, $event->slug . '_programmes');
     }
