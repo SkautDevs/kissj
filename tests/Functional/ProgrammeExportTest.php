@@ -7,15 +7,18 @@ namespace Tests\Functional;
 use DateTimeZone;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
+use kissj\Event\EventScope;
 use kissj\Export\ExportService;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\PdfGenerator\PdfGenerator;
 use kissj\Programme\Import\ProgrammeListRow;
 use kissj\Programme\Place\ProgrammePlaceService;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeData;
+use kissj\Programme\ProgrammeEnrolment;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
@@ -113,11 +116,23 @@ class ProgrammeExportTest extends AppTestCase
             ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app, UserRole::ProgrammeAdmin));
 
         self::assertSame(
-            ['programme', 'section', 'start', 'end', 'place', 'participant', 'role', 'enrolled at'],
+            [
+                'programme',
+                'section',
+                'start',
+                'end',
+                'place',
+                'subcamps',
+                'participant',
+                'role',
+                'subcamp',
+                'enrolled at',
+            ],
             $rows[0],
         );
-        self::assertCount(8, $rows[1]);
-        self::assertSame('ist', $rows[1][6]);
+        self::assertCount(10, $rows[1]);
+        self::assertSame('ist', $rows[1][7]);
+        self::assertSame('', $rows[1][8]);
         self::assertStringNotContainsString('csv-hidden@example.com', (string)json_encode($rows));
     }
 
@@ -138,6 +153,7 @@ class ProgrammeExportTest extends AppTestCase
             10,
             true,
             [ParticipantRole::PatrolParticipant, ParticipantRole::PatrolLeader],
+            ['orange', 'green'],
             $section,
             $this->getService($app, ProgrammePlaceService::class)->findOrCreateByName($event, 'Skála'),
         ));
@@ -148,6 +164,7 @@ class ProgrammeExportTest extends AppTestCase
             DateTimeUtils::getDateTime('2027-05-20 09:30'),
             1,
             false,
+            [],
             [],
             $section,
             null,
@@ -162,6 +179,7 @@ class ProgrammeExportTest extends AppTestCase
             1,
             false,
             [],
+            [],
             $this->createProgrammeSection($app->getContainer(), $otherEvent, 'Vapro'),
             null,
         ));
@@ -171,11 +189,11 @@ class ProgrammeExportTest extends AppTestCase
                 ProgrammeListRow::HEADER,
                 [
                     (string)$concert->id, 'Koncert', "první\ndruhý", 'Vapro (1. blok)', 'Skála',
-                    '2027-05-19 12:00', '2027-05-19 14:00', '10', '1', 'pl,pp',
+                    '2027-05-19 12:00', '2027-05-19 14:00', '10', '1', 'pl,pp', 'orange,green',
                 ],
                 [
                     (string)$plain->id, 'Bez místa', '', 'Vapro (1. blok)', '',
-                    '2027-05-20 08:00', '2027-05-20 09:30', '1', '0', '',
+                    '2027-05-20 08:00', '2027-05-20 09:30', '1', '0', '', '',
                 ],
             ],
             $this->getService($app, ExportService::class)->programmeListToCSV($event),
@@ -195,10 +213,22 @@ class ProgrammeExportTest extends AppTestCase
             ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
 
         self::assertSame(
-            ['programme', 'section', 'start', 'end', 'place', 'participant', 'email', 'role', 'enrolled at'],
+            [
+                'programme',
+                'section',
+                'start',
+                'end',
+                'place',
+                'subcamps',
+                'participant',
+                'email',
+                'role',
+                'subcamp',
+                'enrolled at',
+            ],
             $rows[0],
         );
-        self::assertSame('csv-shown@example.com', $rows[1][6]);
+        self::assertSame('csv-shown@example.com', $rows[1][7]);
     }
 
     public function testSectionSubtitleIsShownInCsvAndAttendance(): void
@@ -226,6 +256,73 @@ class ProgrammeExportTest extends AppTestCase
 
         self::assertSame(['subtitled workshop', 'Vapro (1. blok)'], array_slice($rows[1], 0, 2));
         self::assertStringContainsString('(Vapro (1. blok))', $html);
+    }
+
+    public function testAttendanceHeadingShowsSubcampLimit(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->getService($app, EventScope::class)->apply($event, '');
+        $programme = new Programme();
+        $programme->name = 'Služba';
+        $programme->description = 'description';
+        $programme->programmePlace = null;
+        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->capacity = 5;
+        $programme->isAutoenrolled = false;
+        $programme->event = $event;
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->roles = [ParticipantRole::Ist];
+        $programme->subcamps = ['orange'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        $html = $this->getService($app, PdfGenerator::class)
+            ->buildProgrammeAttendanceHtml($event, [['programme' => $programme, 'enrolments' => []]]);
+
+        self::assertStringContainsString('Služba (Oranžový)', $html);
+    }
+
+    public function testProgrammeCsvShowsProgrammeLimitAndParticipantSubcamp(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->getService($app, EventScope::class)->apply($event, '');
+        $leader = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $member = $this->createParticipantWithRole($app->getContainer(), 'tp', $event);
+        $this->tieToTroop($app, $member, $leader);
+        $freshLeader = $this->getFreshParticipant($app, $leader);
+        $freshLeader->subcamp = 'orange';
+        $this->getService($app, ParticipantRepository::class)->persist($freshLeader);
+        $programme = new Programme();
+        $programme->name = 'Subcamp programme';
+        $programme->description = 'description';
+        $programme->programmePlace = null;
+        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->capacity = 5;
+        $programme->isAutoenrolled = false;
+        $programme->event = $event;
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->roles = [ParticipantRole::TroopParticipant];
+        $programme->subcamps = ['orange', 'green'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+        $enrolment = new ProgrammeEnrolment();
+        $enrolment->programme = $programme;
+        $enrolment->participant = $this->getFreshParticipant($app, $member);
+        $this->getService($app, ProgrammeEnrolmentRepository::class)->persist($enrolment);
+
+        $rows = $this->getService($app, ExportService::class)
+            ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
+
+        self::assertSame(
+            'programme,section,start,end,place,subcamps,participant,email,role,subcamp,enrolled at',
+            implode(',', $rows[0]),
+        );
+        self::assertCount(2, $rows);
+        self::assertSame('Oranžový, Zelený', $rows[1][5]);
+        self::assertSame('tp', $rows[1][8]);
+        self::assertSame('Oranžový', $rows[1][9]);
     }
 
     public function testGroupedActiveEnrolmentsExcludeSoftDeletedAndForeignProgrammes(): void
@@ -335,6 +432,7 @@ class ProgrammeExportTest extends AppTestCase
             ?? $this->createProgrammeSection($app->getContainer(), $programme->event, 'Program');
         $programme->roles = $roles
             ?? [ParticipantRole::Ist, ParticipantRole::TroopLeader, ParticipantRole::TroopParticipant];
+        $programme->subcamps = [];
         $programmeRepository->persist($programme);
 
         return $programme;

@@ -21,4 +21,10 @@ class PatrolParticipant extends Participant
     {
         return $this->contingent ?? $this->patrolLeader->contingent;
     }
+
+    #[\Override]
+    public function getGroupSubcamp(): ?string
+    {
+        return $this->patrolLeader->subcamp;
+    }
 }

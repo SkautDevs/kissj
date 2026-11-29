@@ -55,13 +55,19 @@ class ProgrammeRepository extends Repository
     /**
      * @return list<Programme>
      */
-    public function findActiveAutoenrolledForRole(Event $event, ParticipantRole $role): array
+    public function findActiveAutoenrolledFor(Event $event, ParticipantRole $role, ?string $subcamp): array
     {
         $qb = $this->createFluent();
         $qb->where('roles LIKE %~like~', Programme::encodeRoleValues([$role->value]));
+        if ($subcamp === null) {
+            $qb->where('subcamps = %s', '');
+        } else {
+            $qb->where('(subcamps = %s OR subcamps LIKE %~like~)', '', Programme::encodeSubcampValues([$subcamp]));
+        }
         $qb->where('event_id = %i', $event->id);
         $qb->where('programme.is_autoenrolled = %b', true);
         $qb->orderBy('start')->asc();
+        $qb->orderBy('programme.id')->asc();
 
         return $this->hydrateProgrammes($qb->fetchAll());
     }

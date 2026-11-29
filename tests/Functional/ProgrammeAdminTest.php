@@ -221,6 +221,97 @@ class ProgrammeAdminTest extends AppTestCase
         ));
     }
 
+    public function testSubcampLimitIsStoredInOptionsOrderAndShownInAdminViews(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'subcamp section');
+        $app = $this->loginAdminForEvent($app, $event);
+        $basePath = '/v2/event/' . $event->slug . '/admin/programmes';
+
+        $newForm = (string)$app->handle($this->createRequest($basePath . '/new'))->getBody();
+        foreach (['orange', 'green', 'purple', 'white'] as $code) {
+            self::assertStringContainsString('name="subcamps[]" value="' . $code . '"', $newForm);
+        }
+        self::assertStringContainsString('Zapsat se mohou jen účastníci z vybraných subcampů.', $newForm);
+
+        $response = $app->handle($this->createRequest($basePath . '/new', 'POST', [
+            'name' => 'Služba',
+            'description' => 'desc',
+            'newPlaceName' => 'tent A',
+            'start' => '2027-06-05T10:00',
+            'end' => '2027-06-05T12:00',
+            'capacity' => '5',
+            'sectionId' => (string)$section->id,
+            'roles' => ['ist'],
+            'subcamps' => ['green', 'orange'],
+        ]));
+        self::assertSame(302, $response->getStatusCode());
+
+        $programme = $this->findByName($this->getService($app, ProgrammeRepository::class), $event, 'Služba');
+        self::assertNotNull($programme);
+        self::assertSame(['orange', 'green'], $programme->subcamps);
+
+        $editForm = (string)$app->handle($this->createRequest($basePath . '/' . $programme->id . '/edit'))->getBody();
+        self::assertMatchesRegularExpression('/value="orange"\s+checked/', $editForm);
+        self::assertMatchesRegularExpression('/value="green"\s+checked/', $editForm);
+        self::assertDoesNotMatchRegularExpression('/value="purple"\s+checked/', $editForm);
+        self::assertDoesNotMatchRegularExpression('/value="white"\s+checked/', $editForm);
+
+        $list = (string)$app->handle($this->createRequest($basePath))->getBody();
+        self::assertStringContainsString('Oranžový, Zelený', $list);
+
+        $detail = (string)$app->handle($this->createRequest($basePath . '/' . $programme->id))->getBody();
+        self::assertStringContainsString('Služba (Oranžový, Zelený)', $detail);
+    }
+
+    public function testEventWithoutSubcampsRendersNoSubcampCheckboxesAndStoresNoLimit(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'no-subcamp-admin@example.com');
+
+        $form = (string)$app->handle($this->createRequest('/v2/event/test-event-slug/admin/programmes/new'))
+            ->getBody();
+        self::assertStringNotContainsString('subcamps[]', $form);
+
+        $name = 'no subcamp programme ' . bin2hex(random_bytes(4));
+        $response = $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/new',
+            'POST',
+            $this->programmeBody($app, $name, '2027-06-05T10:00', '2027-06-05T12:00'),
+        ));
+        self::assertSame(302, $response->getStatusCode());
+
+        $programme = $this->findByName(
+            $this->getService($app, ProgrammeRepository::class),
+            $this->getEvent($app),
+            $name,
+        );
+        self::assertNotNull($programme);
+        self::assertSame([], $programme->subcamps);
+    }
+
+    public function testUnknownSubcampValueFails(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'tampered subcamp section');
+        $app = $this->loginAdminForEvent($app, $event);
+
+        $this->expectException(\LogicException::class);
+        $app->handle($this->createRequest('/v2/event/' . $event->slug . '/admin/programmes/new', 'POST', [
+            'name' => 'tampered subcamp programme',
+            'description' => 'desc',
+            'newPlaceName' => 'tent A',
+            'start' => '2027-06-05T10:00',
+            'end' => '2027-06-05T12:00',
+            'capacity' => '5',
+            'sectionId' => (string)$section->id,
+            'roles' => ['ist'],
+            'subcamps' => ['orange', 'not-a-subcamp'],
+        ]));
+    }
+
     public function testAdminSetsProgrammeWindow(): void
     {
         $app = $this->getTestApp();
@@ -647,6 +738,112 @@ class ProgrammeAdminTest extends AppTestCase
         ));
         self::assertSame(302, $responseRemove->getStatusCode());
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
+    }
+
+    public function testAdminAssignFlagsSubcampMismatchAsIrregular(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'irregular-subcamp-admin@example.com');
+        $programme = $this->createProgramme($app, 'orange workshop', null, 5);
+        $programme->roles = [ParticipantRole::TroopLeader];
+        $programme->subcamps = ['orange'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+        $leader = $this->createParticipantWithRole(
+            $app->getContainer(),
+            'tl',
+            $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]),
+        );
+        $leader->subcamp = 'green';
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+        $leaderUser = $this->getService($app, UserRepository::class)->get($leader->getUserButNotNull()->id);
+        $leaderUser->status = UserStatus::Paid;
+        $this->getService($app, UserRepository::class)->persist($leaderUser);
+
+        $assign = $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
+            'POST',
+            ['participantId' => (string)$leader->id],
+        ));
+        self::assertSame(302, $assign->getStatusCode());
+        self::assertSame(
+            1,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme($programme),
+        );
+
+        $body = (string)$app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id,
+        ))->getBody();
+        self::assertStringContainsString('⚠ mimo pravidla', $body);
+    }
+
+    public function testAdminAssignFlagsTroopMemberOfOtherSubcampLeaderAsIrregular(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'irregular-member-admin@example.com');
+        $programme = $this->createProgramme($app, 'orange member workshop', null, 5);
+        $programme->roles = [ParticipantRole::TroopParticipant];
+        $programme->subcamps = ['orange'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $leader = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $leader->subcamp = 'green';
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+        $member = $this->createParticipantWithRole($app->getContainer(), 'tp', $event);
+        $this->tieToTroop($app, $member, $leader);
+        $userRepository = $this->getService($app, UserRepository::class);
+        $memberUser = $userRepository->get($member->getUserButNotNull()->id);
+        $memberUser->status = UserStatus::Paid;
+        $userRepository->persist($memberUser);
+
+        $assign = $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
+            'POST',
+            ['participantId' => (string)$member->id],
+        ));
+        self::assertSame(302, $assign->getStatusCode());
+
+        $body = (string)$app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id,
+        ))->getBody();
+        self::assertStringContainsString('⚠ mimo pravidla', $body);
+    }
+
+    public function testSubcampChangeKeepsEnrolments(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'keep section');
+        $programme = new Programme();
+        $programme->name = 'orange keep';
+        $programme->description = 'description';
+        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->capacity = 5;
+        $programme->isAutoenrolled = false;
+        $programme->event = $event;
+        $programme->section = $section;
+        $programme->roles = [ParticipantRole::TroopLeader];
+        $programme->subcamps = ['orange'];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+        $leader = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
+        $leader->subcamp = 'orange';
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+        $this->getService($app, ProgrammeEnrolmentRepository::class)->create($programme, $leader);
+
+        $app = $this->loginAdminForEvent($app, $event);
+        $changeResponse = $app->handle($this->createRequest(
+            '/v2/event/' . $event->slug . '/admin/' . $leader->id . '/changeDetails',
+            'POST',
+            ['firstName' => 'Tina', 'subcamp' => 'green'],
+        ));
+
+        self::assertSame(302, $changeResponse->getStatusCode());
+
+        self::assertSame('green', $this->getFreshParticipant($app, $leader)->subcamp);
+        self::assertSame(
+            1,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme($programme),
+        );
     }
 
     public function testAssignToAutoenrolledProgrammeIsGracefullyRejected(): void

@@ -130,24 +130,7 @@ class ParticipantRepository extends Repository
      */
     public function findParticipantIdsByRole(Event $event): array
     {
-        $rolesWithOwnUser = array_values(array_filter(
-            ParticipantRole::all(),
-            static fn (ParticipantRole $role): bool => $role->hasOwnUser(),
-        ));
-
-        $qb = $this->connection->select('participant.role, participant.id')->from($this->getTable());
-        $qb->join('user')->as('u')->on('u.id = participant.user_id');
-
-        $qb->where('participant.role IN %in', $rolesWithOwnUser);
-        $qb->where('u.role = %s', UserRole::Participant);
-        $qb->where('u.status IN %in', [
-            UserStatus::Open,
-            UserStatus::Closed,
-            UserStatus::Approved,
-            UserStatus::Paid,
-        ]);
-        $qb->where('u.event_id = %i', $event->id);
-        $qb->orderBy('participant.id')->asc();
+        $qb = $this->createParticipantIdsQuery($event, 'participant.role, participant.id');
 
         $idsByRole = [];
         foreach ($qb->fetchAll() as $row) {
@@ -161,6 +144,62 @@ class ParticipantRepository extends Repository
         }
 
         return $idsByRole;
+    }
+
+    /**
+     * @return array<string, list<int>> subcamp code => ascending participant ids
+     */
+    public function findParticipantIdsBySubcamp(Event $event): array
+    {
+        $qb = $this->createParticipantIdsQuery(
+            $event,
+            'participant.id, CASE WHEN participant.role IN %in THEN participant.subcamp'
+            . ' WHEN participant.role = %s THEN leader.subcamp END AS group_subcamp',
+            [ParticipantRole::PatrolLeader, ParticipantRole::TroopLeader],
+            ParticipantRole::TroopParticipant,
+        );
+        $qb->leftJoin($this->getTable())->as('leader')->on('leader.id = participant.patrol_leader_id');
+
+        $idsBySubcamp = [];
+        foreach ($qb->fetchAll() as $row) {
+            $subcamp = $row['group_subcamp'];
+            $id = $row['id'];
+            if ($subcamp === null) {
+                continue;
+            }
+
+            if (is_string($subcamp) === false || is_numeric($id) === false) {
+                throw new LogicException('participant subcamp row carries an unexpected subcamp or id type');
+            }
+
+            $idsBySubcamp[$subcamp][] = (int)$id;
+        }
+
+        return $idsBySubcamp;
+    }
+
+    private function createParticipantIdsQuery(Event $event, string $select, mixed ...$selectArguments): DibiFluent
+    {
+        $rolesWithOwnUser = array_values(array_filter(
+            ParticipantRole::all(),
+            static fn (ParticipantRole $role): bool => $role->hasOwnUser(),
+        ));
+
+        $qb = $this->connection->select($select, ...$selectArguments)->from($this->getTable());
+        $qb->join('user')->as('u')->on('u.id = participant.user_id');
+
+        $qb->where('participant.role IN %in', $rolesWithOwnUser);
+        $qb->where('u.role = %s', UserRole::Participant);
+        $qb->where('u.status IN %in', [
+            UserStatus::Open,
+            UserStatus::Closed,
+            UserStatus::Approved,
+            UserStatus::Paid,
+        ]);
+        $qb->where('u.event_id = %i', $event->id);
+        $qb->orderBy('participant.id')->asc();
+
+        return $qb;
     }
 
     /**

@@ -25,7 +25,8 @@ use Tests\AppTestCase;
 class ProgrammeImportPageTest extends AppTestCase
 {
     private const string BASE_URL = '/v2/event/test-event-slug';
-    private const string HEADER = "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\tisAutoenrolled\troles";
+    private const string HEADER = "id\tname\tdescription\tsection\tplace\tstart\tend\tcapacity\t"
+        . "isAutoenrolled\troles\tsubcamps";
 
     public function testProgrammeListDownloadKeepsLineBreaksAndGuardsFormulas(): void
     {
@@ -50,7 +51,7 @@ class ProgrammeImportPageTest extends AppTestCase
             $response->getHeaderLine('Content-Disposition'),
         );
         self::assertStringStartsWith(
-            "\u{FEFF}id,name,description,section,place,start,end,capacity,isAutoenrolled,roles\n",
+            "\u{FEFF}id,name,description,section,place,start,end,capacity,isAutoenrolled,roles,subcamps\n",
             $body,
         );
         self::assertStringContainsString($formula->id . ",'=HYPERLINK(1),\"Odrážky:\n- jedna\",Hry,", $body);
@@ -88,7 +89,7 @@ class ProgrammeImportPageTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString(
-            'id,name,description,section,place,start,end,capacity,isAutoenrolled,roles',
+            'id,name,description,section,place,start,end,capacity,isAutoenrolled,roles,subcamps',
             $body,
         );
         self::assertStringContainsString('<code>pl</code> ' . $this->translate($app, 'role.pl'), $body);
@@ -96,6 +97,29 @@ class ProgrammeImportPageTest extends AppTestCase
         self::assertStringContainsString('href="' . self::BASE_URL . '/admin/export/programmes-list"', $body);
         self::assertStringContainsString('name="csv"', $body);
         self::assertStringNotContainsString('value="apply"', $body);
+    }
+
+    public function testImportPageListsSubcampCodesWithLabelsOnAnEventWithSubcamps(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->loginAdminForEvent($app, $this->getObrokTestEvent($app), UserRole::ProgrammeAdmin);
+
+        $body = (string)$app->handle($this->createRequest('/v2/event/obrok37/admin/programmes/import'))->getBody();
+
+        self::assertStringContainsString('<code>orange</code> Oranžový', $body);
+        self::assertStringContainsString('<code>white</code> Bílý', $body);
+        self::assertStringContainsString($this->translate($app, 'programme.admin.import.subcampsLegend'), $body);
+    }
+
+    public function testImportPageHasNoSubcampLegendOnAnEventWithoutSubcamps(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app), UserRole::ProgrammeAdmin);
+
+        $body = (string)$app->handle($this->createRequest(self::BASE_URL . '/admin/programmes/import'))->getBody();
+
+        self::assertStringNotContainsString('<code>orange</code>', $body);
+        self::assertStringNotContainsString($this->translate($app, 'programme.admin.import.subcampsLegend'), $body);
     }
 
     public function testOverviewLinksToImport(): void
@@ -117,7 +141,7 @@ class ProgrammeImportPageTest extends AppTestCase
 
         $body = $this->postImport(
             $app,
-            self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t0\t0\tpl",
+            self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t0\t0\tpl\t",
             'preview',
         );
 
@@ -142,8 +166,8 @@ class ProgrammeImportPageTest extends AppTestCase
             ->createProgramme($event, $this->data('Lezení', 'popis', $section));
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
         $csv = self::HEADER
-            . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t25\t0\tpl"
-            . "\n\tPlavání\tpopis\tHry\tNové místo\t2027-05-20 12:00\t2027-05-20 14:00\t5\t0\tpl";
+            . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t25\t0\tpl\t"
+            . "\n\tPlavání\tpopis\tHry\tNové místo\t2027-05-20 12:00\t2027-05-20 14:00\t5\t0\tpl\t";
 
         $body = $this->postImport($app, $csv, 'preview');
 
@@ -179,7 +203,7 @@ class ProgrammeImportPageTest extends AppTestCase
         $event = $this->getEvent($app);
         $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
-        $csv = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
+        $csv = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
 
         $response = $this->postImportResponse($app, $csv, 'apply', $this->fingerprintOf($app, $event, $csv));
 
@@ -214,8 +238,8 @@ class ProgrammeImportPageTest extends AppTestCase
         $event = $this->getEvent($app);
         $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
-        $previewed = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
-        $edited = self::HEADER . "\n\tPlavání\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
+        $previewed = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
+        $edited = self::HEADER . "\n\tPlavání\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
 
         $response = $this->postImportResponse($app, $edited, 'apply', $this->fingerprintOf($app, $event, $previewed));
         $body = (string)$response->getBody();
@@ -239,7 +263,7 @@ class ProgrammeImportPageTest extends AppTestCase
             ->createProgramme($event, $this->data('Lezení', 'popis', $section));
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
         $csv = self::HEADER
-            . "\n" . $programme->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
+            . "\n" . $programme->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
         $oldFingerprint = $this->fingerprintOf($app, $event, $csv);
 
         $programme->capacity = 30;
@@ -261,7 +285,7 @@ class ProgrammeImportPageTest extends AppTestCase
         $event = $this->getEvent($app);
         $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
-        $csv = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
+        $csv = self::HEADER . "\n\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
         $browserText = "\r\n" . str_replace("\n", "\r\n", $csv);
 
         $response = $this->postImportResponse(
@@ -284,7 +308,7 @@ class ProgrammeImportPageTest extends AppTestCase
 
         $body = $this->postImport(
             $app,
-            self::HEADER . "\n\tLezení\tpopis\tNeexistuje\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl",
+            self::HEADER . "\n\tLezení\tpopis\tNeexistuje\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t",
             'apply',
         );
 
@@ -304,7 +328,7 @@ class ProgrammeImportPageTest extends AppTestCase
             ->createProgramme($event, $this->data('Lezení', 'popis', $section));
         $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
         $unchanged = self::HEADER
-            . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl";
+            . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
         $queries = $this->attachQueryCounter($app);
 
         $headerOnlyBody = $this->postImport($app, self::HEADER, 'preview');
@@ -342,7 +366,7 @@ class ProgrammeImportPageTest extends AppTestCase
         $body = $this->postImport(
             $app,
             self::HEADER
-                . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl",
+                . "\n" . $existing->id . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t",
             'apply',
         );
 
@@ -469,6 +493,7 @@ class ProgrammeImportPageTest extends AppTestCase
             10,
             false,
             $roles,
+            [],
             $section,
             $place,
         );

@@ -749,6 +749,8 @@ class Route
             $app->group('/participant', function (RouteCollectorProxy $app) {
                 $app->get('/roles', ParticipantApiController::class . '::roles')
                     ->setName('participant-api-roles');
+                $app->get('/subcamps', ParticipantApiController::class . '::subcamps')
+                    ->setName('participant-api-subcamps');
             })->add(EventApiKeyMiddleware::class);
 
             $app->group('/device', function (RouteCollectorProxy $app) {

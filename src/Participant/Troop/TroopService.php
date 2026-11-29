@@ -178,6 +178,7 @@ readonly class TroopService
         $troopLeaderId = $troopLeader->id;
 
         $patrolName = $troopLeader->patrolName;
+        $subcamp = $troopLeader->subcamp;
 
         $troopParticipant->troopLeader = null;
         $troopParticipant->role = ParticipantRole::TroopLeader;
@@ -185,6 +186,7 @@ readonly class TroopService
 
         $troopLeader->role = ParticipantRole::TroopParticipant;
         $troopLeader->patrolName = null;
+        $troopLeader->subcamp = null;
         $this->troopLeaderRepository->persist($troopLeader);
 
         // refetch to get correct entity types and avoid fail ORM typecheck
@@ -193,6 +195,7 @@ readonly class TroopService
             throw new LogicException('refetched entity is not TroopLeader after role mutation');
         }
         $newLeader->patrolName = $patrolName;
+        $newLeader->subcamp = $subcamp;
         $this->troopLeaderRepository->persist($newLeader);
 
         $demotedParticipant = $this->troopParticipantRepository->get($troopLeaderId);
