@@ -31,10 +31,13 @@ class AdminRouteAccessTest extends AppTestCase
         'admin-badges-form',
         'admin-export-blank-badges',
         'admin-export-full-badges',
+        'admin-export-subcamp-assignment',
         'admin-organizing-team',
         'admin-organizing-team-regenerate-token',
         'admin-role-management',
         'admin-save-role-management',
+        'admin-subcamp-assignment',
+        'admin-subcamp-assignment-run',
         'admin-technical-teams',
         'admin-technical-teams-regenerate-token',
     ];

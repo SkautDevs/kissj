@@ -38,6 +38,7 @@ use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\ParticipantOwnerOrAdminMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
 use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
+use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Middleware\TicketTransferCsrfMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
@@ -484,6 +485,14 @@ class Route
                             ->setName('admin-troop-untie');
                     });
 
+                    $app->group('/subcampAssignment', function (RouteCollectorProxy $app) {
+                        $app->get('', AdminParticipantController::class . '::showSubcampAssignment')
+                            ->setName('admin-subcamp-assignment');
+
+                        $app->post('', AdminParticipantController::class . '::assignSubcamps')
+                            ->setName('admin-subcamp-assignment-run');
+                    })->add(SubcampAssignmentAllowedOnlyMiddleware::class);
+
                     $app->group('/foodStats', function (RouteCollectorProxy $app) {
                         $app->get('', AdminEventController::class . '::showDetailedFoodStats')
                              ->setName('admin-food-stats');
@@ -513,6 +522,10 @@ class Route
                             $app->get('/generate-blank', ExportController::class . '::exportBlankBadges')
                                 ->setName('admin-export-blank-badges');
                         })->add(BadgesAllowedOnlyMiddleware::class);
+
+                        $app->get('/subcampAssignment', ExportController::class . '::exportSubcampAssignment')
+                            ->setName('admin-export-subcamp-assignment')
+                            ->add(SubcampAssignmentAllowedOnlyMiddleware::class);
 
                         $app->group('/food', function (RouteCollectorProxy $app) {
                             $app->get('/summary', ExportController::class . '::exportFoodSummary')
