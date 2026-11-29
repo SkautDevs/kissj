@@ -191,10 +191,6 @@
                     <a href="{{ url_for('admin-role-management', {'eventSlug': event.slug}) }}"
                        class="btn">{{ 'dashboard-admin.roleManagement' | trans }}</a><br/>
                 {% endif %}
-                {% if event.eventType.getSubcamps() is not empty and canAccessRoute('admin-values-import') %}
-                    <a href="{{ url_for('admin-values-import', {'eventSlug': event.slug}) }}"
-                       class="btn">{{ 'adminValues.import.headline' | trans }}</a><br/>
-                {% endif %}
                 {% if canAccessRoute('admin-export-health') %}
                     <a href="{{ url_for('admin-export-health', {'eventSlug': event.slug}) }}"
                        class="btn">{{ 'dashboard-admin.exportMedData' | trans }}</a><br/>
