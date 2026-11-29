@@ -27,6 +27,7 @@ use kissj\User\User;
 use kissj\User\UserRole;
 use kissj\User\UserStatus;
 use LeanMapper\Fluent;
+use LogicException;
 use RuntimeException;
 
 /**
@@ -119,6 +120,47 @@ class ParticipantRepository extends Repository
         }
 
         return $participants;
+    }
+
+    /**
+     * Roles without own user (patrol and technical team participants) are left out on purpose:
+     * the programme API contract's role read lists only roles whose participants register themselves.
+     *
+     * @return array<string, list<int>> role code => ascending participant ids
+     */
+    public function findParticipantIdsByRole(Event $event): array
+    {
+        $rolesWithOwnUser = array_values(array_filter(
+            ParticipantRole::all(),
+            static fn (ParticipantRole $role): bool => $role->hasOwnUser(),
+        ));
+
+        $qb = $this->connection->select('participant.role, participant.id')->from($this->getTable());
+        $qb->join('user')->as('u')->on('u.id = participant.user_id');
+
+        $qb->where('participant.role IN %in', $rolesWithOwnUser);
+        $qb->where('u.role = %s', UserRole::Participant);
+        $qb->where('u.status IN %in', [
+            UserStatus::Open,
+            UserStatus::Closed,
+            UserStatus::Approved,
+            UserStatus::Paid,
+        ]);
+        $qb->where('u.event_id = %i', $event->id);
+        $qb->orderBy('participant.id')->asc();
+
+        $idsByRole = [];
+        foreach ($qb->fetchAll() as $row) {
+            $role = $row['role'];
+            $id = $row['id'];
+            if (is_string($role) === false || is_numeric($id) === false) {
+                throw new LogicException('participant role row carries an unexpected role or id type');
+            }
+
+            $idsByRole[$role][] = (int)$id;
+        }
+
+        return $idsByRole;
     }
 
     /**
