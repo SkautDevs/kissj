@@ -57,6 +57,7 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
+        self::assertSame(['participant', 'programmes'], array_keys($body));
         self::assertSame(
             ['id' => $participant->id, 'nickname' => 'Session Jana', 'role' => 'ist', 'subcamp' => null],
             $body['participant'],

@@ -20,16 +20,20 @@ use kissj\Programme\DTO\ProgrammeApiParticipantProgrammesDTO;
 use kissj\Programme\DTO\ProgrammeApiPlaceDTO;
 use kissj\Programme\DTO\ProgrammeApiProgrammeDTO;
 use kissj\Programme\DTO\ProgrammeApiSectionDTO;
+use kissj\Programme\DTO\ProgrammeApiSubcampDTO;
 use kissj\Programme\Image\ProgrammeImage;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
+use kissj\Translation\TranslatorFactory;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UriInterface;
 
 class ProgrammeApiController extends AbstractController
 {
+    private const string SUBCAMP_LOCALE = 'cs';
+
     public function __construct(
         private readonly ProgrammeSectionRepository $programmeSectionRepository,
         private readonly ProgrammeRepository $programmeRepository,
@@ -37,6 +41,7 @@ class ProgrammeApiController extends AbstractController
         private readonly ProgrammeEnrolmentService $programmeEnrolmentService,
         private readonly ProgrammePlaceRepository $programmePlaceRepository,
         private readonly ProgrammeImageRepository $programmeImageRepository,
+        private readonly TranslatorFactory $translatorFactory,
     ) {
     }
 
@@ -51,6 +56,7 @@ class ProgrammeApiController extends AbstractController
                 $this->presentPlace(...),
                 $this->programmePlaceRepository->findForEvent($authorizedEvent),
             ),
+            $this->presentSubcamps($authorizedEvent),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForEvent($authorizedEvent)),
             $this->presentEnrolmentWindow($authorizedEvent),
         ));
@@ -111,6 +117,32 @@ class ProgrammeApiController extends AbstractController
             ),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForParticipant($participant)),
         );
+    }
+
+    /**
+     * Names are Czech whatever the request's language, and come from a translator built for the event type,
+     * because API routes carry no event scope and the current translator knows only the base translations.
+     *
+     * @return list<ProgrammeApiSubcampDTO>
+     */
+    private function presentSubcamps(Event $event): array
+    {
+        $eventType = $event->getEventType();
+        $options = $eventType->getSubcampOptions();
+        if ($options === []) {
+            return [];
+        }
+
+        $catalogue = $this->translatorFactory->createForEventType($eventType)->getCatalogue(self::SUBCAMP_LOCALE);
+        $subcamps = [];
+        foreach ($options as $code => $labelKey) {
+            $subcamps[] = new ProgrammeApiSubcampDTO(
+                $code,
+                $catalogue->defines($labelKey) ? $catalogue->get($labelKey) : $code,
+            );
+        }
+
+        return $subcamps;
     }
 
     /**
