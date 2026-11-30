@@ -41,6 +41,13 @@ class ProgrammeApiTest extends AppTestCase
     private const string QUERY_COUNT_EVENT_API_KEY = 'programme-api-query-count-event-key';
     private const string PLACES_EVENT_SLUG = 'programme-api-places-event';
     private const string PLACES_EVENT_API_KEY = 'programme-api-places-event-key';
+    private const string OBROK_EVENT_API_KEY = 'programme-api-obrok-event-key';
+    private const array OBROK_SUBCAMPS = [
+        ['code' => 'orange', 'name' => 'Oranžový'],
+        ['code' => 'green', 'name' => 'Zelený'],
+        ['code' => 'purple', 'name' => 'Fialový'],
+        ['code' => 'white', 'name' => 'Bílý'],
+    ];
 
     public function testListIsEmptyForEventWithoutProgrammes(): void
     {
@@ -53,7 +60,7 @@ class ProgrammeApiTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertSame(
-            '{"sections":[],"places":[],"programmes":[],"enrolment":{"start":null,"end":null}}',
+            '{"sections":[],"places":[],"subcamps":[],"programmes":[],"enrolment":{"start":null,"end":null}}',
             (string)$response->getBody(),
         );
     }
@@ -205,6 +212,44 @@ class ProgrammeApiTest extends AppTestCase
             ['id' => $beta->id, 'name' => 'beta', 'lat' => 50.340847, 'lng' => 15.935361],
             ['id' => $gamma->id, 'name' => 'gamma', 'lat' => null, 'lng' => null],
         ], $body['places']);
+    }
+
+    public function testListCarriesTheEventsSubcampsWithCzechNames(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::OBROK_EVENT_API_KEY]);
+
+        $response = $app->handle($this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY));
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = $this->decodeJson($response);
+        self::assertSame(['sections', 'places', 'subcamps', 'programmes', 'enrolment'], array_keys($body));
+        self::assertSame(self::OBROK_SUBCAMPS, $body['subcamps']);
+    }
+
+    public function testListSubcampsAreCzechWhateverTheRequestLanguage(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::OBROK_EVENT_API_KEY]);
+
+        $request = $this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY)
+            ->withQueryParams(['locale' => 'en'])
+            ->withHeader('Accept-Language', 'en');
+        $body = $this->decodeJson($app->handle($request));
+
+        self::assertSame(self::OBROK_SUBCAMPS, $body['subcamps']);
+    }
+
+    public function testListOfAnEventWithoutSubcampsCarriesAnEmptyList(): void
+    {
+        $app = $this->getTestApp();
+        $this->getAuthorizedEvent($app);
+
+        $body = $this->decodeJson($app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY)));
+
+        self::assertSame([], $body['subcamps']);
     }
 
     public function testProgrammeCarriesPlaceIdAndPlaceName(): void
