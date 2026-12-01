@@ -66,6 +66,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
+use Whoops\Run;
 
 class AppTestCase extends TestCase
 {
@@ -138,6 +139,9 @@ class AppTestCase extends TestCase
             restore_error_handler();
             if ($current === $this->originalErrorHandler || $current === null) {
                 break;
+            }
+            if (is_array($current) && $current[0] instanceof Run) {
+                $current[0]->clearHandlers();
             }
             restore_error_handler();
         }
