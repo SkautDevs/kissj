@@ -73,7 +73,7 @@ class ObrokChangeDetailsRenderTest extends AppTestCase
             '<meta name="theme-color" content="#15133F" media="(prefers-color-scheme: dark)">',
             $body,
         );
-        self::assertStringContainsString('<div class="help-text">', $body);
+        self::assertStringContainsString('<div id="parentalConsent-help" class="help-text">', $body);
         self::assertStringNotContainsString('<div>PDF nebo obrázek, max 10 MB', $body);
     }
 }
