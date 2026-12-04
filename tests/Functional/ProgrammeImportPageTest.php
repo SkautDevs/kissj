@@ -313,10 +313,46 @@ class ProgrammeImportPageTest extends AppTestCase
         );
 
         self::assertStringContainsString(
-            $this->translated($app, 'programme.admin.import.problem.unknownSection', ['%value%' => 'Neexistuje']),
+            $this->translated($app, 'programme.admin.import.missingSection', ['%section%' => 'Neexistuje']),
             $body,
         );
         self::assertSame([], $this->getService($app, ProgrammeRepository::class)->findActiveForEvent($event));
+    }
+
+    public function testMissingSectionIsShownOnceAndBackLinkIsAtTheTop(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
+        $row = "\tLezení\tpopis\tŽivly\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
+
+        $body = $this->postImport($app, self::HEADER . "\n" . $row . "\n" . $row, 'preview');
+
+        self::assertSame(
+            1,
+            substr_count(
+                $body,
+                $this->translated($app, 'programme.admin.import.missingSection', ['%section%' => 'Živly']),
+            ),
+        );
+        self::assertSame(1, substr_count($body, 'href="' . self::BASE_URL . '/admin/programmes"'));
+        self::assertLessThan(
+            strpos($body, '<textarea'),
+            strpos($body, 'href="' . self::BASE_URL . '/admin/programmes"'),
+        );
+    }
+
+    public function testMissingSectionRowWithoutProgrammeNameShowsOnlyTheRowLabel(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
+        $row = "\t\tpopis\tŽivly\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tpl\t";
+
+        $body = $this->postImport($app, self::HEADER . "\n" . $row, 'preview');
+
+        $rowLabel = $this->translated($app, 'programme.admin.import.row', ['%row%' => '2']);
+        self::assertMatchesRegularExpression('/<li>\s*' . preg_quote($rowLabel, '/') . '<\/li>/', $body);
     }
 
     public function testPasteWithoutChangesOffersNoApply(): void
