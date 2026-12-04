@@ -88,7 +88,7 @@ readonly class ProgrammeImportService
 
             $rowProblems = [
                 ...$this->findIdProblems($rowNumber, $cells[0], $storedRows, $seenIds),
-                ...$this->findValueProblems($rowNumber, $cells, $sections, $storedRows, $subcampCodes),
+                ...$this->findValueProblems($rowNumber, $cells, $sections, $subcampCodes),
             ];
             if (preg_match(self::ID_PATTERN, $cells[0]) === 1) {
                 $seenIds[(int)$cells[0]] = true;
@@ -99,7 +99,7 @@ readonly class ProgrammeImportService
                 continue;
             }
 
-            $values = $this->buildListRow($cells, $sections, $storedRows, $subcampCodes);
+            $values = $this->buildListRow($cells, $sections, $subcampCodes);
             $id = $values->id;
             if ($id === null) {
                 $pendingCreates[] = new ProgrammeImportRow($rowNumber, $values, null, []);
@@ -297,7 +297,6 @@ readonly class ProgrammeImportService
     /**
      * @param list<string> $cells
      * @param list<ProgrammeSection> $sections
-     * @param array<int, ProgrammeListRow> $storedRows
      * @param list<string> $subcampCodes
      * @return list<ProgrammeImportProblem>
      */
@@ -305,7 +304,6 @@ readonly class ProgrammeImportService
         int $rowNumber,
         array $cells,
         array $sections,
-        array $storedRows,
         array $subcampCodes,
     ): array {
         $problems = [];
@@ -313,16 +311,8 @@ readonly class ProgrammeImportService
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::MissingName, '');
         }
 
-        $matchingSectionCount = count($this->findSectionsForRow($sections, $cells, $storedRows));
-        if ($matchingSectionCount === 0) {
+        if ($this->findSections($sections, $cells[3]) === []) {
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::UnknownSection, $cells[3]);
-        }
-        if ($matchingSectionCount > 1) {
-            $problems[] = new ProgrammeImportProblem(
-                $rowNumber,
-                ProgrammeImportProblemType::AmbiguousSection,
-                $cells[3],
-            );
         }
 
         $start = $this->parseDateTime($cells[5]);
@@ -367,20 +357,18 @@ readonly class ProgrammeImportService
     /**
      * @param list<string> $cells
      * @param list<ProgrammeSection> $sections
-     * @param array<int, ProgrammeListRow> $storedRows
      * @param list<string> $subcampCodes
      */
     private function buildListRow(
         array $cells,
         array $sections,
-        array $storedRows,
         array $subcampCodes,
     ): ProgrammeListRow {
         return new ProgrammeListRow(
             $cells[0] === '' ? null : (int)$cells[0],
             $cells[1],
             $cells[2],
-            $this->findSectionsForRow($sections, $cells, $storedRows)[0]
+            $this->findSections($sections, $cells[3])[0]
             ?? throw new LogicException('Validated section is missing'),
             $cells[4],
             $this->parseDateTime($cells[5]) ?? throw new LogicException('Validated start is missing'),
@@ -390,29 +378,6 @@ readonly class ProgrammeImportService
             ProgrammeListRow::canonicalRoles($this->parseKnownRoles($cells[9])),
             ProgrammeListRow::canonicalSubcamps($this->splitCodes($cells[10]), $subcampCodes),
         );
-    }
-
-    /**
-     * @param list<ProgrammeSection> $sections
-     * @param list<string> $cells
-     * @param array<int, ProgrammeListRow> $storedRows
-     * @return list<ProgrammeSection>
-     */
-    private function findSectionsForRow(array $sections, array $cells, array $storedRows): array
-    {
-        $matching = $this->findSections($sections, $cells[3]);
-        if (count($matching) < 2 || preg_match(self::ID_PATTERN, $cells[0]) !== 1) {
-            return $matching;
-        }
-
-        $storedSectionId = ($storedRows[(int)$cells[0]] ?? null)?->section->id;
-
-        $storedSectionMatches = array_values(array_filter(
-            $matching,
-            static fn (ProgrammeSection $section): bool => $section->id === $storedSectionId,
-        ));
-
-        return $storedSectionMatches === [] ? $matching : $storedSectionMatches;
     }
 
     /**
