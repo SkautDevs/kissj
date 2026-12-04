@@ -90,7 +90,7 @@
             {{ 'programme.admin.colTime'|trans }}:
             <b>{{ programme.start|date('j. n. Y H:i') }} – {{ programme.end|date('j. n. H:i') }}</b><br/>
             {{ 'programme.admin.colPlace'|trans }}: <b>{{ programme.getPlaceName() }}</b><br/>
-            {{ 'programme.admin.colSection'|trans }}: <b>{{ programme.section.getLabel() }}</b><br/>
+            {{ 'programme.admin.colSection'|trans }}: <b>{{ programme.section.name }}</b><br/>
             {{ 'programme.admin.colOccupancy'|trans }}:
             {% if programme.isAutoenrolled %}
                 <b>{{ 'programme.admin.autoenrolled'|trans }}</b><br/>

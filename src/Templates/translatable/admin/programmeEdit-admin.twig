@@ -81,7 +81,7 @@
                         {% for section in sections %}
                             <option value="{{ section.id }}"
                                     {{ programme and programme.section.id == section.id ? 'selected' : '' }}>
-                                {{- section.getLabel() -}}
+                                {{- section.name -}}
                             </option>
                         {% endfor %}
                     </select>

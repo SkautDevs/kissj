@@ -12,8 +12,8 @@
         <form method="post" action="{{ url_for('admin-programme-section-create', {eventSlug: event.slug}) }}">
             <input class="form-control" type="text" name="name" required
                    placeholder="{{ 'programme.admin.sections.colName'|trans }}">
-            <input class="form-control" type="text" name="subtitle"
-                   placeholder="{{ 'programme.admin.sections.colSubtitle'|trans }}">
+            <textarea class="form-control" name="description"
+                      placeholder="{{ 'programme.admin.sections.colDescription'|trans }}"></textarea>
             <label>
                 <input type="checkbox" name="isExclusive" value="1">
                 {{ 'programme.admin.sections.exclusive'|trans }}
@@ -28,8 +28,9 @@
             <form method="post" action="{{ url_for('admin-programme-section-update', routeParams) }}">
                 <input class="form-control" type="text" name="name" required value="{{ section.name }}"
                        placeholder="{{ 'programme.admin.sections.colName'|trans }}">
-                <input class="form-control" type="text" name="subtitle" value="{{ section.getSubtitle() }}"
-                       placeholder="{{ 'programme.admin.sections.colSubtitle'|trans }}">
+                <textarea class="form-control" name="description"
+                          placeholder="{{ 'programme.admin.sections.colDescription'|trans }}"
+                          >{{ section.getDescription() }}</textarea>
                 <label>
                     <input type="checkbox" name="isExclusive" value="1" {{ section.isExclusive ? 'checked' : '' }}>
                     {{ 'programme.admin.sections.exclusive'|trans }}

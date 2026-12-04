@@ -30,6 +30,22 @@ class ProgrammeSectionAdminTest extends AppTestCase
 {
     private const string SECTIONS_URL = '/v2/event/test-event-slug/admin/programmes/sections';
 
+    public function testDescriptionKeepsLineBreaks(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-linebreaks@example.com');
+        $name = 'multiline ' . bin2hex(random_bytes(4));
+
+        $app->handle($this->createRequest(
+            self::SECTIONS_URL,
+            'POST',
+            ['name' => $name, 'description' => "line one\nline two"],
+        ));
+
+        $section = $this->findSectionByName($app, $name);
+        self::assertNotNull($section);
+        self::assertSame("line one\nline two", $section->description);
+    }
+
     public function testCreatesEditsAndListsSections(): void
     {
         $app = $this->createLoggedAdmin('section-admin-create@example.com');
@@ -40,23 +56,23 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $responseFirst = $app->handle($this->createRequest(
             self::SECTIONS_URL,
             'POST',
-            ['name' => $firstName, 'subtitle' => '', 'isExclusive' => '1'],
+            ['name' => $firstName, 'description' => '', 'isExclusive' => '1'],
         ));
         self::assertSame(302, $responseFirst->getStatusCode());
         self::assertContains($this->translate($app, 'flash.success.programmeSectionSaved'), $this->flashed($app));
         $app->handle($this->createRequest(
             self::SECTIONS_URL,
             'POST',
-            ['name' => $secondName, 'subtitle' => 'sub ' . $suffix],
+            ['name' => $secondName, 'description' => 'sub ' . $suffix],
         ));
 
         $first = $this->findSectionByName($app, $firstName);
         $second = $this->findSectionByName($app, $secondName);
         self::assertNotNull($first);
         self::assertNotNull($second);
-        self::assertNull($first->subtitle);
+        self::assertNull($first->description);
         self::assertTrue($first->isExclusive);
-        self::assertSame('sub ' . $suffix, $second->subtitle);
+        self::assertSame('sub ' . $suffix, $second->description);
         self::assertFalse($second->isExclusive);
 
         $responseList = $app->handle($this->createRequest(self::SECTIONS_URL));
@@ -69,14 +85,14 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $responseEdit = $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $second->id . '/edit',
             'POST',
-            ['name' => $secondName . ' renamed', 'subtitle' => '', 'isExclusive' => '1'],
+            ['name' => $secondName . ' renamed', 'description' => '', 'isExclusive' => '1'],
         ));
         self::assertSame(302, $responseEdit->getStatusCode());
         $reloaded = $this->findSectionByName($app, $secondName . ' renamed');
         self::assertNotNull($reloaded);
         self::assertSame($second->id, $reloaded->id);
         self::assertTrue($reloaded->isExclusive);
-        self::assertNull($reloaded->subtitle);
+        self::assertNull($reloaded->description);
     }
 
     public function testEnablingExclusivityWarnsAboutOverlappingEnrolments(): void
@@ -116,7 +132,7 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $response = $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $section->id . '/edit',
             'POST',
-            ['name' => 'becomes exclusive', 'subtitle' => '', 'isExclusive' => '1'],
+            ['name' => 'becomes exclusive', 'description' => '', 'isExclusive' => '1'],
         ));
 
         self::assertSame(302, $response->getStatusCode());
@@ -141,7 +157,7 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $section->id . '/edit',
             'POST',
-            ['name' => 'clean exclusive', 'subtitle' => '', 'isExclusive' => '1'],
+            ['name' => 'clean exclusive', 'description' => '', 'isExclusive' => '1'],
         ));
 
         self::assertSame([$this->translate($app, 'flash.success.programmeSectionSaved')], $this->flashed($app));
@@ -217,12 +233,12 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $responseCreate = $app->handle($this->createRequest(
             self::SECTIONS_URL,
             'POST',
-            ['name' => '   ', 'subtitle' => ''],
+            ['name' => '   ', 'description' => ''],
         ));
         $responseEdit = $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $section->id . '/edit',
             'POST',
-            ['name' => '', 'subtitle' => 'new subtitle', 'isExclusive' => '1'],
+            ['name' => '', 'description' => 'new description', 'isExclusive' => '1'],
         ));
 
         self::assertSame(302, $responseCreate->getStatusCode());
@@ -237,7 +253,7 @@ class ProgrammeSectionAdminTest extends AppTestCase
         );
         $reloaded = $this->reloadSection($app, $section);
         self::assertSame('keeps its name', $reloaded->name);
-        self::assertNull($reloaded->subtitle);
+        self::assertNull($reloaded->description);
         self::assertFalse($reloaded->isExclusive);
     }
 
@@ -319,7 +335,7 @@ class ProgrammeSectionAdminTest extends AppTestCase
         $response = $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $foreign->id . $routeSuffix,
             'POST',
-            ['name' => 'hijacked', 'subtitle' => 'hijacked', 'isExclusive' => '1'],
+            ['name' => 'hijacked', 'description' => 'hijacked', 'isExclusive' => '1'],
         ));
 
         self::assertSame(404, $response->getStatusCode());

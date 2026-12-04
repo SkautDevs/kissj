@@ -7,42 +7,42 @@ namespace kissj\Application\migrations\seeds\programmes;
 class Obrok3027Programmes
 {
     /**
-     * @var list<array{name: string, subtitle: string|null, isExclusive: bool}>
+     * @var list<array{name: string, description: string|null, isExclusive: bool}>
      */
     public const array SECTIONS = [
         [
             'name' => 'Účastníci',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => false,
         ],
         [
             'name' => 'V areálu',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => false,
         ],
         [
             'name' => 'VaPro',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'VýRo',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'Semináře',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'RoPro',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'Inspiromat',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
     ];

@@ -7,32 +7,32 @@ namespace kissj\Application\migrations\seeds\programmes;
 class Miquik3026Programmes
 {
     /**
-     * @var list<array{name: string, subtitle: string|null, isExclusive: bool}>
+     * @var list<array{name: string, description: string|null, isExclusive: bool}>
      */
     public const array SECTIONS = [
         [
             'name' => 'Úvodní přednáška',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => false,
         ],
         [
             'name' => '1. sekce',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => '2. sekce',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => '3. sekce',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'Závěrečná přednáška',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => false,
         ],
     ];

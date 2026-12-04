@@ -348,7 +348,7 @@ readonly class ExportService
                 $rows[] = array_merge(
                     [
                         $programme->name,
-                        $programme->section->getLabel(),
+                        $programme->section->name,
                         $programme->start->format('Y-m-d H:i'),
                         $programme->end->format('Y-m-d H:i'),
                         $programme->getPlaceName(),
