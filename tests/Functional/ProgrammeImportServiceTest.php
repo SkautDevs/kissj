@@ -12,6 +12,8 @@ use kissj\Event\EventRepository;
 use kissj\Export\ExportService;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\Import\ProgrammeImportChange;
+use kissj\Programme\Import\ProgrammeImportMissingSection;
+use kissj\Programme\Import\ProgrammeImportMissingSectionRow;
 use kissj\Programme\Import\ProgrammeImportPreview;
 use kissj\Programme\Import\ProgrammeImportProblem;
 use kissj\Programme\Import\ProgrammeImportRow;
@@ -542,7 +544,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         );
     }
 
-    public function testSectionIsMatchedByLabelAndNeverCreated(): void
+    public function testSectionIsMatchedByNameAndNeverCreated(): void
     {
         $app = $this->getTestApp();
         $event = $this->getEvent($app);
@@ -560,12 +562,10 @@ class ProgrammeImportServiceTest extends AppTestCase
         );
 
         self::assertSame($vapro->id, $preview->creates[0]->values->section->id);
+        self::assertSame([], $this->problemsOf($preview));
         self::assertSame(
-            [
-                [3, 'unknownSection', 'Vapro (1. blok)'],
-                [4, 'unknownSection', 'Neexistuje'],
-            ],
-            $this->problemsOf($preview),
+            [['Vapro (1. blok)', [[3, 'B']]], ['Neexistuje', [[4, 'C']]]],
+            $this->missingSectionsOf($preview),
         );
         self::assertCount(2, $this->getService($app, ProgrammeSectionRepository::class)->findForEvent($event));
     }
@@ -964,10 +964,98 @@ class ProgrammeImportServiceTest extends AppTestCase
 
         $preview = $this->preview($app, $this->validRow([3 => 'Neexistuje', 5 => 'zítra']));
 
-        self::assertSame(
-            [[2, 'unknownSection', 'Neexistuje'], [2, 'invalidStart', 'zítra']],
-            $this->problemsOf($preview),
+        self::assertSame([[2, 'invalidStart', 'zítra']], $this->problemsOf($preview));
+        self::assertSame([['Neexistuje', [[2, 'Lezení']]]], $this->missingSectionsOf($preview));
+    }
+
+    public function testMissingSectionIsListedOnceWithEveryRowUsingIt(): void
+    {
+        $app = $this->getTestApp();
+
+        $preview = $this->preview(
+            $app,
+            $this->validRow([1 => 'Oheň', 3 => 'Živly']),
+            $this->validRow([1 => 'Země', 3 => 'Živly']),
+            $this->validRow([1 => 'Ráno', 3 => 'Neděle ráno']),
+            $this->validRow([1 => 'Voda', 3 => 'Živly']),
+            $this->validRow([1 => 'Dvojka', 3 => '2']),
         );
+
+        self::assertSame(
+            [
+                ['Živly', [[2, 'Oheň'], [3, 'Země'], [5, 'Voda']]],
+                ['Neděle ráno', [[4, 'Ráno']]],
+                ['2', [[6, 'Dvojka']]],
+            ],
+            $this->missingSectionsOf($preview),
+        );
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertFalse($preview->canApply());
+        self::assertSame([], $preview->creates);
+    }
+
+    public function testStoredSectionNameWithTrailingSpaceIsNotMatchedByTheTrimmedCell(): void
+    {
+        $app = $this->getTestApp();
+        $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Živly ');
+
+        $preview = $this->preview($app, $this->validRow([3 => 'Živly']));
+
+        self::assertSame([['Živly', [[2, 'Lezení']]]], $this->missingSectionsOf($preview));
+        self::assertSame([], $preview->creates);
+    }
+
+    public function testEmptySectionCellIsARowProblem(): void
+    {
+        $app = $this->getTestApp();
+
+        $preview = $this->preview($app, $this->validRow([3 => '']));
+
+        self::assertSame([[2, 'emptySection', '']], $this->problemsOf($preview));
+        self::assertSame([], $preview->missingSections);
+        self::assertSame([], $preview->creates);
+    }
+
+    public function testRowWithMissingSectionAndBadDateIsInBoth(): void
+    {
+        $app = $this->getTestApp();
+
+        $preview = $this->preview($app, $this->validRow([1 => 'Oheň', 3 => 'Živly', 5 => 'nope']));
+
+        self::assertSame([['Živly', [[2, 'Oheň']]]], $this->missingSectionsOf($preview));
+        self::assertSame([[2, 'invalidStart', 'nope']], $this->problemsOf($preview));
+    }
+
+    public function testSectionCellIsTrimmedButCaseSensitive(): void
+    {
+        $app = $this->getTestApp();
+        $section = $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Živly');
+
+        $preview = $this->preview(
+            $app,
+            $this->validRow([1 => 'A', 3 => ' Živly ']),
+            $this->validRow([1 => 'B', 3 => 'živly']),
+        );
+
+        self::assertSame($section->id, $preview->creates[0]->values->section->id);
+        self::assertSame([['živly', [[3, 'B']]]], $this->missingSectionsOf($preview));
+    }
+
+    public function testSectionDescriptionDoesNotTakePartInMatching(): void
+    {
+        $app = $this->getTestApp();
+        $section = $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Živly');
+        $section->description = 'odpoledne';
+        $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
+
+        $preview = $this->preview(
+            $app,
+            $this->validRow([1 => 'A', 3 => 'Živly']),
+            $this->validRow([1 => 'B', 3 => 'Živly (odpoledne)']),
+        );
+
+        self::assertSame($section->id, $preview->creates[0]->values->section->id);
+        self::assertSame([['Živly (odpoledne)', [[3, 'B']]]], $this->missingSectionsOf($preview));
     }
 
     public function testApplyWritesUpdatesCreatesAndNewPlaceOnceAndSkipsUnchanged(): void
@@ -1238,6 +1326,23 @@ class ProgrammeImportServiceTest extends AppTestCase
                 $problem->value,
             ],
             $preview->problems,
+        );
+    }
+
+    /**
+     * @return list<array{string, list<array{int, string}>}>
+     */
+    private function missingSectionsOf(ProgrammeImportPreview $preview): array
+    {
+        return array_map(
+            static fn (ProgrammeImportMissingSection $missing): array => [
+                $missing->name,
+                array_map(
+                    static fn (ProgrammeImportMissingSectionRow $row): array => [$row->rowNumber, $row->programmeName],
+                    $missing->rows,
+                ),
+            ],
+            $preview->missingSections,
         );
     }
 
