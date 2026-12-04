@@ -8,12 +8,14 @@ readonly class ProgrammeImportPreview
 {
     /**
      * @param list<ProgrammeImportProblem> $problems
+     * @param list<ProgrammeImportMissingSection> $missingSections
      * @param list<ProgrammeImportRow> $creates
      * @param list<ProgrammeImportRow> $updates
      * @param list<string> $newPlaceNames
      */
     public function __construct(
         public array $problems,
+        public array $missingSections,
         public array $creates,
         public array $updates,
         public int $unchangedCount,
@@ -24,7 +26,7 @@ readonly class ProgrammeImportPreview
 
     public function hasProblems(): bool
     {
-        return $this->problems !== [];
+        return $this->problems !== [] || $this->missingSections !== [];
     }
 
     public function canApply(): bool

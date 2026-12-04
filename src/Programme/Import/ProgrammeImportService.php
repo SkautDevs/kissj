@@ -49,6 +49,7 @@ readonly class ProgrammeImportService
                 [new ProgrammeImportProblem(1, ProgrammeImportProblemType::InvalidHeader, $sheet->headerLine)],
                 [],
                 [],
+                [],
                 0,
                 [],
                 $this->fingerprintOf([], [], []),
@@ -66,6 +67,7 @@ readonly class ProgrammeImportService
         $sections = $this->programmeSectionRepository->findForEvent($event);
 
         $problems = [];
+        $missingSectionRows = [];
         $pendingCreates = [];
         $updates = [];
         $unchangedCount = 0;
@@ -88,18 +90,22 @@ readonly class ProgrammeImportService
 
             $rowProblems = [
                 ...$this->findIdProblems($rowNumber, $cells[0], $storedRows, $seenIds),
-                ...$this->findValueProblems($rowNumber, $cells, $sections, $subcampCodes),
+                ...$this->findValueProblems($rowNumber, $cells, $subcampCodes),
             ];
             if (preg_match(self::ID_PATTERN, $cells[0]) === 1) {
                 $seenIds[(int)$cells[0]] = true;
             }
-            if ($rowProblems !== []) {
+            $section = $this->findSection($sections, $cells[3]);
+            if ($section === null && $cells[3] !== '') {
+                $missingSectionRows[$cells[3]][] = new ProgrammeImportMissingSectionRow($rowNumber, $cells[1]);
+            }
+            if ($rowProblems !== [] || $section === null) {
                 array_push($problems, ...$rowProblems);
 
                 continue;
             }
 
-            $values = $this->buildListRow($cells, $sections, $subcampCodes);
+            $values = $this->buildListRow($cells, $section, $subcampCodes);
             $id = $values->id;
             if ($id === null) {
                 $pendingCreates[] = new ProgrammeImportRow($rowNumber, $values, null, []);
@@ -146,11 +152,26 @@ readonly class ProgrammeImportService
 
         return new ProgrammeImportPreview(
             $problems,
+            $this->toMissingSections($missingSectionRows),
             $creates,
             $updates,
             $unchangedCount,
             $newPlaceNames,
             $this->fingerprintOf($creates, $updates, $newPlaceNames),
+        );
+    }
+
+    /**
+     * @param array<string, list<ProgrammeImportMissingSectionRow>> $missingSectionRows
+     * @return list<ProgrammeImportMissingSection>
+     */
+    private function toMissingSections(array $missingSectionRows): array
+    {
+        return array_map(
+            static fn (string|int $name, array $rows): ProgrammeImportMissingSection =>
+                new ProgrammeImportMissingSection((string)$name, $rows),
+            array_keys($missingSectionRows),
+            array_values($missingSectionRows),
         );
     }
 
@@ -296,14 +317,12 @@ readonly class ProgrammeImportService
 
     /**
      * @param list<string> $cells
-     * @param list<ProgrammeSection> $sections
      * @param list<string> $subcampCodes
      * @return list<ProgrammeImportProblem>
      */
     private function findValueProblems(
         int $rowNumber,
         array $cells,
-        array $sections,
         array $subcampCodes,
     ): array {
         $problems = [];
@@ -311,8 +330,8 @@ readonly class ProgrammeImportService
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::MissingName, '');
         }
 
-        if ($this->findSections($sections, $cells[3]) === []) {
-            $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::UnknownSection, $cells[3]);
+        if ($cells[3] === '') {
+            $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::EmptySection, '');
         }
 
         $start = $this->parseDateTime($cells[5]);
@@ -356,20 +375,18 @@ readonly class ProgrammeImportService
 
     /**
      * @param list<string> $cells
-     * @param list<ProgrammeSection> $sections
      * @param list<string> $subcampCodes
      */
     private function buildListRow(
         array $cells,
-        array $sections,
+        ProgrammeSection $section,
         array $subcampCodes,
     ): ProgrammeListRow {
         return new ProgrammeListRow(
             $cells[0] === '' ? null : (int)$cells[0],
             $cells[1],
             $cells[2],
-            $this->findSections($sections, $cells[3])[0]
-            ?? throw new LogicException('Validated section is missing'),
+            $section,
             $cells[4],
             $this->parseDateTime($cells[5]) ?? throw new LogicException('Validated start is missing'),
             $this->parseDateTime($cells[6]) ?? throw new LogicException('Validated end is missing'),
@@ -382,14 +399,13 @@ readonly class ProgrammeImportService
 
     /**
      * @param list<ProgrammeSection> $sections
-     * @return list<ProgrammeSection>
      */
-    private function findSections(array $sections, string $label): array
+    private function findSection(array $sections, string $name): ?ProgrammeSection
     {
-        return array_values(array_filter(
+        return array_find(
             $sections,
-            static fn (ProgrammeSection $section): bool => trim($section->name) === $label,
-        ));
+            static fn (ProgrammeSection $section): bool => $section->name === $name,
+        );
     }
 
     private function parseDateTime(string $cell): ?DateTimeImmutable
