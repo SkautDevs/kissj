@@ -40,6 +40,7 @@ detail:
     emergencyContact-placeholder: "Jana Nováková, +420 603 123 456"
     printedHandbook-detail: "I prefer a printed handbook instead of a digital one"
     issues-placeholder: "allergies, long-term health problems"
+    psychicalIssues: "Mental health and needs"
     foodLactoseFree: "lactose free (may contain traces)"
     foodGlutenFree: "gluten free (may contain traces)"
     arrivalDate-ist-helptext: "You can change your arrival date even after sending your registration. Service team members who stay at the event from Monday until Sunday 17:00 will get part of the fee refunded."

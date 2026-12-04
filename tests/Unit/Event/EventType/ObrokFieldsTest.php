@@ -91,15 +91,13 @@ class ObrokFieldsTest extends TestCase
         );
     }
 
-    public function testTroopRolesHaveArrivalDateWithGeneralHelpText(): void
+    public function testTroopRolesHaveNoArrivalOrDepartureDate(): void
     {
         $eventType = new EventTypeObrok();
 
         foreach ([$eventType->getContentArbiterTroopLeader(), $eventType->getContentArbiterTroopParticipant()] as $ca) {
-            self::assertTrue($ca->arrivalDate->allowed);
-            self::assertTrue($ca->arrivalDate->required);
-            self::assertTrue($ca->arrivalDate->editableAfterLock);
-            self::assertSame('detail.arrivalDate-helptext', $ca->arrivalDate->helpText);
+            self::assertFalse($ca->arrivalDate->allowed);
+            self::assertFalse($ca->departureDate->allowed);
             self::assertFalse($ca->food->allowed);
         }
     }
@@ -235,6 +233,19 @@ class ObrokFieldsTest extends TestCase
             'Kontakt na zákonného zástupce (jméno + telefon)',
             $translations['detail']['emergencyContact'],
         );
+    }
+
+    public function testMentalHealthIsRelabelled(): void
+    {
+        $czech = Yaml::parseFile(__DIR__ . '/../../../../src/Event/EventType/Obrok/cs_obrok.yaml');
+        self::assertIsArray($czech);
+        self::assertIsArray($czech['detail']);
+        $english = Yaml::parseFile(__DIR__ . '/../../../../src/Event/EventType/Obrok/en_obrok.yaml');
+        self::assertIsArray($english);
+        self::assertIsArray($english['detail']);
+
+        self::assertSame('Duševní zdraví a potřeby', $czech['detail']['psychicalIssues']);
+        self::assertSame('Mental health and needs', $english['detail']['psychicalIssues']);
     }
 
     public function testOffersNoDeals(): void

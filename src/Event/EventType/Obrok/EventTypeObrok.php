@@ -94,7 +94,6 @@ class EventTypeObrok extends EventType
         $ca->emergencyContact->allowed = true;
         $ca->emergencyContact->ageGroup = AgeGroup::Under18;
         $ca->emergencyContact->editableAfterLock = true;
-        $ca->arrivalDate->allowed = true;
 
         return $ca;
     }
@@ -113,7 +112,6 @@ class EventTypeObrok extends EventType
         $ca->emergencyContact->allowed = true;
         $ca->emergencyContact->ageGroup = AgeGroup::Under18;
         $ca->emergencyContact->editableAfterLock = true;
-        $ca->arrivalDate->allowed = true;
 
         return $ca;
     }
