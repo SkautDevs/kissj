@@ -104,7 +104,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
         $placeService = $this->getService($app, ProgrammePlaceService::class);
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $referenced = $placeService->findOrCreateByName($event, 'Referenced');
         $empty = $placeService->findOrCreateByName($event, 'Empty');
         $active = $this->createProgramme($app, 'place active', $section, [ParticipantRole::Ist]);
@@ -377,7 +377,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         $programme->isAutoenrolled = $isAutoenrolled;
         $programme->event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programme->section = $section
-            ?? $this->createProgrammeSection($app->getContainer(), $programme->event, 'Program');
+            ?? $this->createProgrammeSection($app->getContainer(), $programme->event);
         $programme->roles = $roles;
         $programmeRepository->persist($programme);
 

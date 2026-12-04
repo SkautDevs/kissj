@@ -31,8 +31,8 @@ class ProgrammePlaceMigrationTest extends AppTestCase
         $eventRepository = $this->getService($app, EventRepository::class);
         $eventA = $this->getTestSlugEvent($eventRepository);
         $eventB = $this->getSmallTestEvent($eventRepository);
-        $sectionA = $this->createProgrammeSection($container, $eventA, 'Program');
-        $sectionB = $this->createProgrammeSection($container, $eventB, 'Program');
+        $sectionA = $this->createProgrammeSection($container, $eventA);
+        $sectionB = $this->createProgrammeSection($container, $eventB);
 
         $this->runPhinx(['command' => 'rollback', '--target' => self::PREVIOUS_MIGRATION_VERSION]);
 
@@ -75,7 +75,7 @@ class ProgrammePlaceMigrationTest extends AppTestCase
         $app = $this->getTestApp();
         $connection = $this->getService($app, Connection::class);
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
 
         $this->runPhinx(['command' => 'rollback', '--target' => self::PREVIOUS_MIGRATION_VERSION]);
 
@@ -106,7 +106,7 @@ class ProgrammePlaceMigrationTest extends AppTestCase
         $connection = $this->getService($app, Connection::class);
         $eventRepository = $this->getService($app, EventRepository::class);
         $event = $this->getTestSlugEvent($eventRepository);
-        $section = $this->createProgrammeSection($container, $event, 'Program');
+        $section = $this->createProgrammeSection($container, $event);
         $place = $this->getService($app, ProgrammePlaceService::class)->findOrCreateByName($event, 'Žlutý les');
         $programme = $this->persistProgramme($app, $event, $section, $place);
         $placeless = $this->persistProgramme($app, $event, $section, null);
@@ -134,7 +134,7 @@ class ProgrammePlaceMigrationTest extends AppTestCase
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
         $event = $this->getTestSlugEvent($eventRepository);
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $place = $this->getService($app, ProgrammePlaceService::class)->findOrCreateByName($event, 'Žlutý les');
 
         $programme = $this->persistProgramme($app, $event, $section, $place);
