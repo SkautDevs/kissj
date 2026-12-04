@@ -4,6 +4,8 @@
     <script src="{{ base_path() }}/js/submit-once.js" defer></script>
     <div class="card">
         <h2>{{ 'programme.admin.import.title'|trans }}</h2>
+        <a href="{{ url_for('admin-programmes', {eventSlug: event.slug}) }}"
+           class="btn btn-grey btn-small">{{ 'programme.admin.back'|trans }}</a>
         <p>{{ 'programme.admin.import.instructions'|trans }}</p>
         <p>{{ 'programme.admin.import.header'|trans }} <code>{{ expectedHeader }}</code></p>
         <p>{{ 'programme.admin.import.formats'|trans }}</p>
@@ -40,6 +42,19 @@
             {% if preview.hasProblems() %}
                 <h3>{{ 'programme.admin.import.problemsTitle'|trans }}</h3>
                 <ul>
+                    {% for missingSection in preview.missingSections %}
+                        <li>
+                            {{ 'programme.admin.import.missingSection'|trans({'%section%': missingSection.name}) }}
+                            <ul>
+                                {% for row in missingSection.rows %}
+                                    <li>
+                                        {{ 'programme.admin.import.row'|trans({'%row%': row.rowNumber}) }}
+                                        {%- if row.programmeName is not empty %}: {{ row.programmeName }}{% endif -%}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </li>
+                    {% endfor %}
                     {% for problem in preview.problems %}
                         <li>
                             {{ 'programme.admin.import.row'|trans({'%row%': problem.rowNumber}) }}:
@@ -104,9 +119,5 @@
                 </button>
             {% endif %}
         </form>
-
-        <br/>
-        <a href="{{ url_for('admin-programmes', {eventSlug: event.slug}) }}"
-           class="btn btn-grey btn-small">{{ 'programme.admin.back'|trans }}</a>
     </div>
 {% endblock %}

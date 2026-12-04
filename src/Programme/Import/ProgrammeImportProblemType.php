@@ -12,7 +12,7 @@ enum ProgrammeImportProblemType: string
     case UnknownId = 'unknownId';
     case DuplicateId = 'duplicateId';
     case MissingName = 'missingName';
-    case UnknownSection = 'unknownSection';
+    case EmptySection = 'emptySection';
     case InvalidStart = 'invalidStart';
     case InvalidEnd = 'invalidEnd';
     case EndNotAfterStart = 'endNotAfterStart';
