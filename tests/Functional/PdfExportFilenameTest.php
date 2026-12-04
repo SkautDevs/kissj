@@ -90,13 +90,13 @@ class PdfExportFilenameTest extends AppTestCase
         $programme->event = $event;
         $programme->name = 'PDF filename test';
         $programme->description = '';
-        $programme->place = 'Hall';
         $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
         $programme->end = DateTimeUtils::getDateTime('2027-06-05 11:00');
         $programme->capacity = 10;
-        $programme->isPreregistered = false;
+        $programme->isAutoenrolled = false;
         $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
-        $programme->setTargetRoles([ParticipantRole::Ist]);
+        $programme->roles = [ParticipantRole::Ist];
+        $programme->subcamps = [];
         $programmeRepository->persist($programme);
 
         $app = $this->loginAdminForEvent($app, $event, UserRole::Admin);
