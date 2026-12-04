@@ -81,6 +81,7 @@ class AppTestCase extends TestCase
     // a process leading with getTestApp(false) migrates before the wipe, so its first
     // fresh init re-migrates once - accepted waste, semantics unharmed
     private static bool $runDirInitialized = false;
+    private static int $programmeSectionCounter = 0;
 
     /** @var callable|null */
     private $originalErrorHandler = null;
@@ -980,7 +981,7 @@ class AppTestCase extends TestCase
     protected function createProgrammeSection(
         ContainerInterface $container,
         Event $event,
-        string $name,
+        ?string $name = null,
         bool $isExclusive = false,
     ): ProgrammeSection {
         $sectionRepository = $container->get(ProgrammeSectionRepository::class);
@@ -990,7 +991,7 @@ class AppTestCase extends TestCase
 
         $section = new ProgrammeSection();
         $section->event = $event;
-        $section->name = $name;
+        $section->name = $name ?? 'section ' . ++self::$programmeSectionCounter;
         $section->description = null;
         $section->isExclusive = $isExclusive;
         $section->sortOrder = count($sectionRepository->findForEvent($event));
