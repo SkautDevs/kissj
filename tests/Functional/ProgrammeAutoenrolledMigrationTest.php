@@ -56,7 +56,7 @@ class ProgrammeAutoenrolledMigrationTest extends AppTestCase
         $programme->capacity = 5;
         $programme->isAutoenrolled = $isAutoenrolled;
         $programme->event = $event;
-        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme->roles = [ParticipantRole::Ist];
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
 

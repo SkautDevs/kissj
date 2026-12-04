@@ -27,7 +27,7 @@ class ProgrammeImageMigrationTest extends AppTestCase
         $app = $this->getTestApp();
         $connection = $this->getService($app, Connection::class);
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $withHexName = $this->persistProgramme($app, $event, $section);
         $withoutImage = $this->persistProgramme($app, $event, $section);
         $withLegacyName = $this->persistProgramme($app, $event, $section);
@@ -63,7 +63,7 @@ class ProgrammeImageMigrationTest extends AppTestCase
         $app = $this->getTestApp();
         $connection = $this->getService($app, Connection::class);
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme = $this->persistProgramme($app, $event, $section);
         $first = str_repeat('a', 32);
         $imageRepository = $this->getService($app, ProgrammeImageRepository::class);
