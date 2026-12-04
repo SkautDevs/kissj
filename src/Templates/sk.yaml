@@ -821,7 +821,7 @@ programme:
             colCount: "Počet programov"
             deletedCount: "(vymazané: %count%)"
             colName: "Názov"
-            colSubtitle: "Podtitul"
+            colDescription: "Popis"
             delete: "Vymazať"
             exclusive: "Výlučná (účastník nemôže byť prihlásený na dva časovo sa prekrývajúce programy sekcie)"
             moveDown: "Nižšie"

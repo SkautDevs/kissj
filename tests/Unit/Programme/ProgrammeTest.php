@@ -7,23 +7,11 @@ namespace Tests\Unit\Programme;
 use kissj\Application\DateTimeUtils;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\Programme;
-use kissj\Programme\ProgrammeSection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ProgrammeTest extends TestCase
 {
-    public function testSectionLabelAppendsSubtitleOnlyWhenSet(): void
-    {
-        $section = new ProgrammeSection();
-        $section->name = 'Vapro';
-        $section->subtitle = null;
-        self::assertSame('Vapro', $section->getLabel());
-
-        $section->subtitle = '1. blok';
-        self::assertSame('Vapro (1. blok)', $section->getLabel());
-    }
-
     #[DataProvider('overlapProvider')]
     public function testOverlap(string $startA, string $endA, string $startB, string $endB, bool $expected): void
     {

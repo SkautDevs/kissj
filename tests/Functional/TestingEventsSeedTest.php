@@ -658,7 +658,7 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertCount(8, $programmeRepository->findActiveForEvent($navigamus));
     }
 
-    public function testReseedRestoresSectionExclusivityOrderAndSubtitle(): void
+    public function testReseedRestoresSectionExclusivityOrderAndDescription(): void
     {
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
@@ -672,7 +672,7 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertSame('Doprovodný program', $section->name);
         $section->isExclusive = false;
         $section->sortOrder = 9;
-        $section->subtitle = 'manual subtitle';
+        $section->description = 'manual description';
         $sectionRepository->persist($section);
 
         $this->runSeed();
@@ -681,7 +681,7 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertInstanceOf(ProgrammeSection::class, $restored);
         self::assertTrue($restored->isExclusive);
         self::assertSame(0, $restored->sortOrder);
-        self::assertNull($restored->subtitle);
+        self::assertNull($restored->description);
     }
 
     public function testReseedFillsMissingApiKeyAndKeepsManualOne(): void
