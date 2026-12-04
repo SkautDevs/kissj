@@ -821,7 +821,7 @@ programme:
             colCount: "Programmes"
             deletedCount: "(deleted: %count%)"
             colName: "Name"
-            colSubtitle: "Subtitle"
+            colDescription: "Description"
             delete: "Delete"
             exclusive: "Exclusive (a participant cannot enrol in two overlapping programmes of the section)"
             moveDown: "Down"

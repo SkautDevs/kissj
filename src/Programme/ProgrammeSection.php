@@ -10,19 +10,11 @@ use kissj\Orm\EntityDatetime;
 /**
  * @property int         $id
  * @property string      $name
- * @property string|null $subtitle
+ * @property string|null $description
  * @property bool        $isExclusive
  * @property int         $sortOrder
  * @property Event       $event m:hasOne
  */
 class ProgrammeSection extends EntityDatetime
 {
-    public function getLabel(): string
-    {
-        if ($this->subtitle === null) {
-            return $this->name;
-        }
-
-        return $this->name . ' (' . $this->subtitle . ')';
-    }
 }

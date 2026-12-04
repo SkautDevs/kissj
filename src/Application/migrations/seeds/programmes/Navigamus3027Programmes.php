@@ -7,17 +7,17 @@ namespace kissj\Application\migrations\seeds\programmes;
 class Navigamus3027Programmes
 {
     /**
-     * @var list<array{name: string, subtitle: string|null, isExclusive: bool}>
+     * @var list<array{name: string, description: string|null, isExclusive: bool}>
      */
     public const array SECTIONS = [
         [
             'name' => 'Doprovodný program',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => true,
         ],
         [
             'name' => 'Ceremoniály',
-            'subtitle' => null,
+            'description' => null,
             'isExclusive' => false,
         ],
     ];

@@ -86,7 +86,7 @@ readonly class ProgrammeListRow
             $this->id === null ? '' : (string)$this->id,
             $this->name,
             $this->description,
-            trim($this->section->getLabel()),
+            trim($this->section->name),
             $this->placeName,
             $this->formatInEventTimezone($this->start),
             $this->formatInEventTimezone($this->end),

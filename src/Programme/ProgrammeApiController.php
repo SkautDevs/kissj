@@ -254,6 +254,6 @@ class ProgrammeApiController extends AbstractController
 
     private function presentSection(ProgrammeSection $section): ProgrammeApiSectionDTO
     {
-        return new ProgrammeApiSectionDTO($section->id, $section->name, $section->subtitle);
+        return new ProgrammeApiSectionDTO($section->id, $section->name, $section->description);
     }
 }

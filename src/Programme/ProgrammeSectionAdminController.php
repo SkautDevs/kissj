@@ -46,7 +46,7 @@ class ProgrammeSectionAdminController extends AbstractController
         $this->programmeService->createSection(
             $event,
             $name,
-            $this->subtitleFromRequest($request),
+            $this->descriptionFromRequest($request),
             $this->isCheckboxCheckedInBody($request, 'isExclusive'),
         );
         $this->flashMessages->success('flash.success.programmeSectionSaved');
@@ -66,7 +66,7 @@ class ProgrammeSectionAdminController extends AbstractController
         $this->programmeService->updateSection(
             $section,
             $name,
-            $this->subtitleFromRequest($request),
+            $this->descriptionFromRequest($request),
             $this->isCheckboxCheckedInBody($request, 'isExclusive'),
         );
 
@@ -122,11 +122,11 @@ class ProgrammeSectionAdminController extends AbstractController
         return trim($this->getParameterFromBody($request, 'name'));
     }
 
-    private function subtitleFromRequest(Request $request): ?string
+    private function descriptionFromRequest(Request $request): ?string
     {
-        $subtitle = trim($this->getParameterFromBody($request, 'subtitle'));
+        $description = trim($this->getParameterFromBody($request, 'description'));
 
-        return $subtitle === '' ? null : $subtitle;
+        return $description === '' ? null : $description;
     }
 
     private function redirectNameRequired(Request $request, Response $response): Response
