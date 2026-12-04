@@ -118,7 +118,7 @@ class SeedProgrammesTest extends TestCase
     #[DataProvider('sectionProvider')]
     public function testSectionsAndAssignmentsMatchTheSpec(string $class, array $expectedSections): void
     {
-        /** @var list<array{name: string, subtitle: string|null, isExclusive: bool}> $sections */
+        /** @var list<array{name: string, description: string|null, isExclusive: bool}> $sections */
         $sections = $class::SECTIONS;
         /** @var list<array{name: string, section: string}> $programmes */
         $programmes = $class::PROGRAMMES;
@@ -126,7 +126,7 @@ class SeedProgrammesTest extends TestCase
         $expectedDefinitions = [];
         $expectedCounts = [];
         foreach ($expectedSections as [$name, $isExclusive, $count]) {
-            $expectedDefinitions[] = ['name' => $name, 'subtitle' => null, 'isExclusive' => $isExclusive];
+            $expectedDefinitions[] = ['name' => $name, 'description' => null, 'isExclusive' => $isExclusive];
             $expectedCounts[$name] = $count;
         }
         self::assertSame($expectedDefinitions, $sections);

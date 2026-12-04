@@ -92,7 +92,7 @@ class ProgrammeApiTest extends AppTestCase
         $secondCreated = $this->createProgrammeSection($container, $event, 'api list second created');
         $firstCreated->sortOrder = 1001;
         $secondCreated->sortOrder = 1000;
-        $secondCreated->subtitle = '1. blok';
+        $secondCreated->description = '1. blok';
         $sectionRepository->persist($firstCreated);
         $sectionRepository->persist($secondCreated);
 
@@ -137,8 +137,9 @@ class ProgrammeApiTest extends AppTestCase
         self::assertSame([
             'id' => $secondCreated->id,
             'name' => 'api list second created',
-            'subtitle' => '1. blok',
+            'description' => '1. blok',
         ], $body['sections'][$sectionKey]);
+        self::assertArrayNotHasKey('subtitle', $body['sections'][$sectionKey]);
 
         $programmeIds = array_column($body['programmes'], 'id');
         self::assertNotContains($deleted->id, $programmeIds);
