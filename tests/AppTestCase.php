@@ -991,7 +991,7 @@ class AppTestCase extends TestCase
         $section = new ProgrammeSection();
         $section->event = $event;
         $section->name = $name;
-        $section->subtitle = null;
+        $section->description = null;
         $section->isExclusive = $isExclusive;
         $section->sortOrder = count($sectionRepository->findForEvent($event));
         $sectionRepository->persist($section);

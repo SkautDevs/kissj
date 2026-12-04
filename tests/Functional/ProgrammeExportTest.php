@@ -142,7 +142,7 @@ class ProgrammeExportTest extends AppTestCase
         $eventRepository = $this->getService($app, EventRepository::class);
         $event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $section = $this->createProgrammeSection($app->getContainer(), $event, 'Vapro');
-        $section->subtitle = '1. blok';
+        $section->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
         $programmeService = $this->getService($app, ProgrammeService::class);
         $concert = $programmeService->createProgramme($event, new ProgrammeData(
@@ -188,11 +188,11 @@ class ProgrammeExportTest extends AppTestCase
             [
                 ProgrammeListRow::HEADER,
                 [
-                    (string)$concert->id, 'Koncert', "první\ndruhý", 'Vapro (1. blok)', 'Skála',
+                    (string)$concert->id, 'Koncert', "první\ndruhý", 'Vapro', 'Skála',
                     '2027-05-19 12:00', '2027-05-19 14:00', '10', '1', 'pl,pp', 'orange,green',
                 ],
                 [
-                    (string)$plain->id, 'Bez místa', '', 'Vapro (1. blok)', '',
+                    (string)$plain->id, 'Bez místa', '', 'Vapro', '',
                     '2027-05-20 08:00', '2027-05-20 09:30', '1', '0', '', '',
                 ],
             ],
@@ -231,16 +231,16 @@ class ProgrammeExportTest extends AppTestCase
         self::assertSame('csv-shown@example.com', $rows[1][7]);
     }
 
-    public function testSectionSubtitleIsShownInCsvAndAttendance(): void
+    public function testSectionDescriptionIsNotPartOfTheSectionNameInCsvAndAttendance(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $section = $this->createProgrammeSection($app->getContainer(), $event, 'Vapro');
-        $section->subtitle = '1. blok';
+        $section->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
-        $programme = $this->createProgramme($app, 'subtitled workshop', $section, 5);
+        $programme = $this->createProgramme($app, 'described workshop', $section, 5);
         self::assertNull($service->enrol($this->createPaidIstWithEmail($app, 'csv-sub@example.com'), $programme->id)
             ->error);
 
@@ -254,8 +254,9 @@ class ProgrammeExportTest extends AppTestCase
                 ->findActiveForProgramme($programme),
         ]]);
 
-        self::assertSame(['subtitled workshop', 'Vapro (1. blok)'], array_slice($rows[1], 0, 2));
-        self::assertStringContainsString('(Vapro (1. blok))', $html);
+        self::assertSame(['described workshop', 'Vapro'], array_slice($rows[1], 0, 2));
+        self::assertStringContainsString('(Vapro)', $html);
+        self::assertStringNotContainsString('1. blok', $html);
     }
 
     public function testAttendanceHeadingShowsSubcampLimit(): void

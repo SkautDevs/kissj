@@ -167,7 +167,7 @@ class ProgrammeServiceTest extends AppTestCase
         self::assertSame([$section->id], array_slice($this->sectionIds($app, $event), -1));
         $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->getForEventById($section->id, $event);
         self::assertSame('Last', $reloaded->name);
-        self::assertSame('evening', $reloaded->subtitle);
+        self::assertSame('evening', $reloaded->description);
         self::assertTrue($reloaded->isExclusive);
     }
 
@@ -176,14 +176,14 @@ class ProgrammeServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $event = $this->getEvent($app);
         $section = $this->createProgrammeSection($app->getContainer(), $event, 'Before', true);
-        $section->subtitle = 'old subtitle';
+        $section->description = 'old description';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
 
         $this->getService($app, ProgrammeService::class)->updateSection($section, 'After', null, false);
 
         $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->getForEventById($section->id, $event);
         self::assertSame('After', $reloaded->name);
-        self::assertNull($reloaded->subtitle);
+        self::assertNull($reloaded->description);
         self::assertFalse($reloaded->isExclusive);
     }
 
