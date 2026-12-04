@@ -228,7 +228,7 @@ class ProgrammeJsonTest extends AppTestCase
         $programme->isAutoenrolled = $isAutoenrolled;
         $programme->event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programme->section = $section
-            ?? $this->createProgrammeSection($app->getContainer(), $programme->event, 'Program');
+            ?? $this->createProgrammeSection($app->getContainer(), $programme->event);
         $programme->roles = $roles
             ?? [ParticipantRole::Ist, ParticipantRole::TroopLeader, ParticipantRole::TroopParticipant];
         $programmeRepository->persist($programme);

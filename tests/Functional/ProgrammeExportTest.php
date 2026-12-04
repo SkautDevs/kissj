@@ -273,7 +273,7 @@ class ProgrammeExportTest extends AppTestCase
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
-        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme->roles = [ParticipantRole::Ist];
         $programme->subcamps = ['orange'];
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
@@ -304,7 +304,7 @@ class ProgrammeExportTest extends AppTestCase
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
-        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme->roles = [ParticipantRole::TroopParticipant];
         $programme->subcamps = ['orange', 'green'];
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
@@ -430,7 +430,7 @@ class ProgrammeExportTest extends AppTestCase
         $programme->isAutoenrolled = $isAutoenrolled;
         $programme->event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programme->section = $section
-            ?? $this->createProgrammeSection($app->getContainer(), $programme->event, 'Program');
+            ?? $this->createProgrammeSection($app->getContainer(), $programme->event);
         $programme->roles = $roles
             ?? [ParticipantRole::Ist, ParticipantRole::TroopLeader, ParticipantRole::TroopParticipant];
         $programme->subcamps = [];

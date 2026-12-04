@@ -30,7 +30,7 @@ class ProgrammeServiceTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getEvent($app);
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $place = $this->createPlace($app, $event);
 
         $programme = $this->getService($app, ProgrammeService::class)->createProgramme(
@@ -162,10 +162,12 @@ class ProgrammeServiceTest extends AppTestCase
         $event = $this->getEvent($app);
         $this->createProgrammeSection($app->getContainer(), $event, 'Earlier');
 
-        $section = $this->getService($app, ProgrammeService::class)->createSection($event, 'Last', 'evening', true);
+        $created = $this->getService($app, ProgrammeService::class)->createSection($event, 'Last', 'evening', true);
 
-        self::assertSame([$section->id], array_slice($this->sectionIds($app, $event), -1));
-        $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->getForEventById($section->id, $event);
+        self::assertTrue($created);
+        $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->findForEventByName($event, 'Last');
+        self::assertNotNull($reloaded);
+        self::assertSame([$reloaded->id], array_slice($this->sectionIds($app, $event), -1));
         self::assertSame('Last', $reloaded->name);
         self::assertSame('evening', $reloaded->description);
         self::assertTrue($reloaded->isExclusive);
@@ -179,7 +181,9 @@ class ProgrammeServiceTest extends AppTestCase
         $section->description = 'old description';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
 
-        $this->getService($app, ProgrammeService::class)->updateSection($section, 'After', null, false);
+        $updated = $this->getService($app, ProgrammeService::class)->updateSection($section, 'After', null, false);
+
+        self::assertTrue($updated);
 
         $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->getForEventById($section->id, $event);
         self::assertSame('After', $reloaded->name);
@@ -314,7 +318,7 @@ class ProgrammeServiceTest extends AppTestCase
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
-        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme->programmePlace = $place;
         $programme->roles = [ParticipantRole::Ist];
         $this->getService($app, ProgrammeRepository::class)->persist($programme);

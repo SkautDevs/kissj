@@ -308,7 +308,7 @@ class ProgrammePlaceAdminTest extends AppTestCase
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
-        $programme->section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme->programmePlace = $place;
         if ($softDeleted) {
             $programme->deletedAt = DateTimeUtils::getDateTime('2027-01-01 10:00');

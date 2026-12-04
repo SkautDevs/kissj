@@ -89,7 +89,7 @@ class ProgrammePlaceRepositoryTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $placeService = $this->getService($app, ProgrammePlaceService::class);
         $placeRepository = $this->getService($app, ProgrammePlaceRepository::class);
         $referenced = $placeService->findOrCreateByName($event, 'Referenced');
@@ -107,7 +107,7 @@ class ProgrammePlaceRepositoryTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $placeService = $this->getService($app, ProgrammePlaceService::class);
         $place = $placeService->findOrCreateByName($event, 'Old name');
         $other = $placeService->findOrCreateByName($event, 'Taken');

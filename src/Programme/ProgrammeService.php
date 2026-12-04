@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Programme;
 
 use DateTimeImmutable;
+use Dibi\UniqueConstraintViolationException;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
@@ -81,15 +82,23 @@ readonly class ProgrammeService
         $this->eventRepository->persist($event);
     }
 
-    public function createSection(Event $event, string $name, ?string $description, bool $isExclusive): ProgrammeSection
+    public function createSection(Event $event, string $name, ?string $description, bool $isExclusive): bool
     {
+        if ($this->programmeSectionRepository->findForEventByName($event, $name) !== null) {
+            return false;
+        }
+
         $section = new ProgrammeSection();
         $section->event = $event;
         $section->sortOrder = $this->programmeSectionRepository->getNextSortOrder($event);
         $this->fillSection($section, $name, $description, $isExclusive);
-        $this->programmeSectionRepository->persist($section);
+        try {
+            $this->programmeSectionRepository->persist($section);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
 
-        return $section;
+        return true;
     }
 
     public function updateSection(
@@ -97,9 +106,25 @@ readonly class ProgrammeService
         string $name,
         ?string $description,
         bool $isExclusive,
-    ): void {
+    ): bool {
+        $namesake = $this->programmeSectionRepository->findForEventByName($section->event, $name);
+        if ($namesake !== null && $namesake->id !== $section->id) {
+            return false;
+        }
+
+        $previousName = $section->name;
+        $previousDescription = $section->description;
+        $previousIsExclusive = $section->isExclusive;
         $this->fillSection($section, $name, $description, $isExclusive);
-        $this->programmeSectionRepository->persist($section);
+        try {
+            $this->programmeSectionRepository->persist($section);
+        } catch (UniqueConstraintViolationException) {
+            $this->fillSection($section, $previousName, $previousDescription, $previousIsExclusive);
+
+            return false;
+        }
+
+        return true;
     }
 
     public function moveSection(ProgrammeSection $section, string $direction): void
