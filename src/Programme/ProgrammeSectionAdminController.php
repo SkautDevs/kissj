@@ -43,12 +43,15 @@ class ProgrammeSectionAdminController extends AbstractController
             return $this->redirectNameRequired($request, $response);
         }
 
-        $this->programmeService->createSection(
+        $created = $this->programmeService->createSection(
             $event,
             $name,
             $this->descriptionFromRequest($request),
             $this->isCheckboxCheckedInBody($request, 'isExclusive'),
         );
+        if ($created === false) {
+            return $this->redirectNameTaken($request, $response);
+        }
         $this->flashMessages->success('flash.success.programmeSectionSaved');
 
         return $this->redirectToOverview($request, $response);
@@ -63,12 +66,15 @@ class ProgrammeSectionAdminController extends AbstractController
         if ($name === '') {
             return $this->redirectNameRequired($request, $response);
         }
-        $this->programmeService->updateSection(
+        $updated = $this->programmeService->updateSection(
             $section,
             $name,
             $this->descriptionFromRequest($request),
             $this->isCheckboxCheckedInBody($request, 'isExclusive'),
         );
+        if ($updated === false) {
+            return $this->redirectNameTaken($request, $response);
+        }
 
         if ($wasExclusive === false && $section->isExclusive) {
             $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithOverlappingInSection($section);
@@ -132,6 +138,13 @@ class ProgrammeSectionAdminController extends AbstractController
     private function redirectNameRequired(Request $request, Response $response): Response
     {
         $this->flashMessages->error('flash.error.programmeSectionNameRequired');
+
+        return $this->redirectToOverview($request, $response);
+    }
+
+    private function redirectNameTaken(Request $request, Response $response): Response
+    {
+        $this->flashMessages->error('flash.error.programmeSectionNameTaken');
 
         return $this->redirectToOverview($request, $response);
     }

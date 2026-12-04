@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Dibi\UniqueConstraintViolationException;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\ParticipantRole;
@@ -43,6 +44,16 @@ class ProgrammeSectionRepositoryTest extends AppTestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Programme section not found for event');
         $sectionRepository->getForEventById($foreign->id, $event);
+    }
+
+    public function testUniqueIndexRejectsADuplicateInsert(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $this->createProgrammeSection($app->getContainer(), $event, 'Živly');
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Živly');
     }
 
     public function testNextSortOrderFollowsTheHighestSectionOfTheEvent(): void

@@ -336,33 +336,6 @@ class ProgrammeImportServiceTest extends AppTestCase
         self::assertNotSame($before->fingerprint, $after->fingerprint);
     }
 
-    public function testUnchangedRoundTripWithTwoSameLabelSectionsPreviewsCleanly(): void
-    {
-        $app = $this->getTestApp();
-        $event = $this->getEvent($app);
-        $this->createProgrammeSection($app->getContainer(), $event, 'Dvojče');
-        $second = $this->createProgrammeSection($app->getContainer(), $event, 'Dvojče');
-        $programme = $this->createProgramme($app, 'Lezení', $second, 'Skála');
-
-        $preview = $this->preview($app, $this->validRow([0 => (string)$programme->id, 3 => 'Dvojče']));
-
-        self::assertSame([], $this->problemsOf($preview));
-        self::assertSame([], $preview->updates);
-        self::assertSame(1, $preview->unchangedCount);
-    }
-
-    public function testRowWithoutIdInTwoSameLabelSectionsIsStillAmbiguous(): void
-    {
-        $app = $this->getTestApp();
-        $event = $this->getEvent($app);
-        $this->createProgrammeSection($app->getContainer(), $event, 'Dvojče');
-        $this->createProgrammeSection($app->getContainer(), $event, 'Dvojče');
-
-        $preview = $this->preview($app, $this->validRow([3 => 'Dvojče']));
-
-        self::assertSame([[2, 'ambiguousSection', 'Dvojče']], $this->problemsOf($preview));
-    }
-
     public function testCapacityOnlyUpdateKeepsStoredTimesFromBothOccurrencesOfTheRepeatedAutumnHour(): void
     {
         $app = $this->getTestApp();
@@ -578,15 +551,12 @@ class ProgrammeImportServiceTest extends AppTestCase
         $vapro = $this->createProgrammeSection($container, $event, 'Vapro');
         $vapro->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($vapro);
-        $this->createProgrammeSection($container, $event, 'Dvojče');
-        $this->createProgrammeSection($container, $event, 'Dvojče');
 
         $preview = $this->preview(
             $app,
             $this->validRow([1 => 'A', 3 => 'Vapro']),
             $this->validRow([1 => 'B', 3 => 'Vapro (1. blok)']),
             $this->validRow([1 => 'C', 3 => 'Neexistuje']),
-            $this->validRow([1 => 'D', 3 => 'Dvojče']),
         );
 
         self::assertSame($vapro->id, $preview->creates[0]->values->section->id);
@@ -594,11 +564,10 @@ class ProgrammeImportServiceTest extends AppTestCase
             [
                 [3, 'unknownSection', 'Vapro (1. blok)'],
                 [4, 'unknownSection', 'Neexistuje'],
-                [5, 'ambiguousSection', 'Dvojče'],
             ],
             $this->problemsOf($preview),
         );
-        self::assertCount(4, $this->getService($app, ProgrammeSectionRepository::class)->findForEvent($event));
+        self::assertCount(2, $this->getService($app, ProgrammeSectionRepository::class)->findForEvent($event));
     }
 
     #[DataProvider('invalidCellProvider')]

@@ -24,7 +24,7 @@ class ProgrammeImageRepositoryTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $first = $this->persistProgramme($app, $event, $section);
         $second = $this->persistProgramme($app, $event, $section);
         $withoutImages = $this->persistProgramme($app, $event, $section);
@@ -53,7 +53,7 @@ class ProgrammeImageRepositoryTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $owner = $this->persistProgramme($app, $event, $section);
         $other = $this->persistProgramme($app, $event, $section);
         $repository = $this->getService($app, ProgrammeImageRepository::class);
@@ -72,8 +72,8 @@ class ProgrammeImageRepositoryTest extends AppTestCase
         $apiEvent = $this->getTestSlugEvent($eventRepository);
         $this->mutateEventForTest($app->getContainer(), $apiEvent, ['apiKeyEvent' => 'image-test-key']);
         $plainEvent = $this->getSmallTestEvent($eventRepository);
-        $apiSection = $this->createProgrammeSection($app->getContainer(), $apiEvent, 'Program');
-        $plainSection = $this->createProgrammeSection($app->getContainer(), $plainEvent, 'Program');
+        $apiSection = $this->createProgrammeSection($app->getContainer(), $apiEvent);
+        $plainSection = $this->createProgrammeSection($app->getContainer(), $plainEvent);
         $live = $this->persistProgramme($app, $apiEvent, $apiSection);
         $deleted = $this->persistProgramme($app, $apiEvent, $apiSection);
         $deleted->deletedAt = DateTimeUtils::getDateTime();
@@ -96,7 +96,7 @@ class ProgrammeImageRepositoryTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Program');
+        $section = $this->createProgrammeSection($app->getContainer(), $event);
         $programme = $this->persistProgramme($app, $event, $section);
         $repository = $this->getService($app, ProgrammeImageRepository::class);
         $image = $this->persistImage($repository, $programme, 'a', 0);

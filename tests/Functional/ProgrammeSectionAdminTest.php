@@ -313,6 +313,86 @@ class ProgrammeSectionAdminTest extends AppTestCase
         self::assertSame($idsBefore, $idsAfter);
     }
 
+    public function testCreateRefusesANameTakenInTheSameEvent(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-name-taken@example.com');
+        $event = $this->getEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Živly');
+
+        $response = $app->handle(
+            $this->createRequest(self::SECTIONS_URL, 'POST', ['name' => 'Živly', 'description' => '']),
+        );
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame([$this->translate($app, 'flash.error.programmeSectionNameTaken')], $this->flashed($app));
+        self::assertNotNull($this->getService($app, ProgrammeSectionRepository::class)
+            ->findForEventByName($event, 'Živly'));
+    }
+
+    public function testCreateAllowsTheSameNameInAnotherEvent(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-name-other-event@example.com');
+        $otherEvent = $this->getSmallTestEvent($this->getService($app, EventRepository::class));
+        $this->createProgrammeSection($app->getContainer(), $otherEvent, 'Živly');
+
+        $app->handle($this->createRequest(self::SECTIONS_URL, 'POST', ['name' => 'Živly', 'description' => '']));
+
+        self::assertNotNull($this->getService($app, ProgrammeSectionRepository::class)
+            ->findForEventByName($this->getEvent($app), 'Živly'));
+        self::assertNotNull($this->getService($app, ProgrammeSectionRepository::class)
+            ->findForEventByName($otherEvent, 'Živly'));
+    }
+
+    public function testCreateTreatsOtherCaseAsAnotherName(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-name-case@example.com');
+        $event = $this->getEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Živly');
+
+        $app->handle($this->createRequest(self::SECTIONS_URL, 'POST', ['name' => 'živly', 'description' => '']));
+
+        self::assertNotNull($this->getService($app, ProgrammeSectionRepository::class)
+            ->findForEventByName($event, 'Živly'));
+        self::assertNotNull($this->getService($app, ProgrammeSectionRepository::class)
+            ->findForEventByName($event, 'živly'));
+    }
+
+    public function testUpdateRefusesRenamingToATakenName(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-rename-taken@example.com');
+        $event = $this->getEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'A');
+        $second = $this->createProgrammeSection($app->getContainer(), $event, 'B');
+
+        $response = $app->handle($this->createRequest(
+            self::SECTIONS_URL . '/' . $second->id . '/edit',
+            'POST',
+            ['name' => 'A', 'description' => 'changed', 'isExclusive' => '1'],
+        ));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame([$this->translate($app, 'flash.error.programmeSectionNameTaken')], $this->flashed($app));
+        $reloaded = $this->reloadSection($app, $second);
+        self::assertSame('B', $reloaded->name);
+        self::assertNull($reloaded->description);
+        self::assertFalse($reloaded->isExclusive);
+    }
+
+    public function testUpdateKeepingItsOwnNameSaves(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-keep-name@example.com');
+        $section = $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'A');
+
+        $app->handle($this->createRequest(
+            self::SECTIONS_URL . '/' . $section->id . '/edit',
+            'POST',
+            ['name' => 'A', 'description' => '', 'isExclusive' => '1'],
+        ));
+
+        self::assertSame([$this->translate($app, 'flash.success.programmeSectionSaved')], $this->flashed($app));
+        self::assertTrue($this->reloadSection($app, $section)->isExclusive);
+    }
+
     /**
      * @return array<string, array{string}>
      */

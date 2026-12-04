@@ -50,6 +50,11 @@ class ProgrammeSectionRepository extends Repository
         return $section;
     }
 
+    public function findForEventByName(Event $event, string $name): ?ProgrammeSection
+    {
+        return $this->findOneBy(['event' => $event, 'name' => $name]);
+    }
+
     public function getNextSortOrder(Event $event): int
     {
         /** @var int $nextSortOrder */
