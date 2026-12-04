@@ -707,3 +707,33 @@ tr:nth-child(even) {
 .copy-btn:focus-visible {
 	opacity: 1;
 }
+
+.btn[aria-busy="true"] {
+	opacity: 0.7;
+	cursor: progress;
+}
+
+.btn[aria-busy="true"]::after {
+	animation: btn-busy-spin 0.8s linear infinite;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	content: "";
+	display: inline-block;
+	height: 0.9em;
+	margin-left: 0.4em;
+	vertical-align: -0.1em;
+	width: 0.9em;
+}
+
+@keyframes btn-busy-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.btn[aria-busy="true"]::after {
+		animation: none;
+	}
+}

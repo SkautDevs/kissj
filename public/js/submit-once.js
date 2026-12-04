@@ -14,7 +14,15 @@ document.addEventListener('submit', function (event) {
     }
 
     form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+        if (button.disabled) {
+            return;
+        }
+
         button.disabled = true;
+        button.dataset.submitOnceDisabled = '';
+        if (button === event.submitter) {
+            button.setAttribute('aria-busy', 'true');
+        }
     });
 });
 
@@ -27,8 +35,10 @@ window.addEventListener('pageshow', function (event) {
         form.querySelectorAll('input[type="hidden"][data-submit-once-copy]').forEach(function (hidden) {
             hidden.remove();
         });
-        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+        form.querySelectorAll('[data-submit-once-disabled]').forEach(function (button) {
             button.disabled = false;
+            button.removeAttribute('aria-busy');
+            delete button.dataset.submitOnceDisabled;
         });
     });
 });
