@@ -829,7 +829,7 @@ programme:
             colCount: "Počet programů"
             deletedCount: "(smazané: %count%)"
             colName: "Název"
-            colSubtitle: "Podtitul"
+            colDescription: "Popis"
             delete: "Smazat"
             exclusive: "Výlučná (účastník nemůže být přihlášen na dva časově se překrývající programy sekce)"
             moveDown: "Níže"

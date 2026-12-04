@@ -81,20 +81,24 @@ readonly class ProgrammeService
         $this->eventRepository->persist($event);
     }
 
-    public function createSection(Event $event, string $name, ?string $subtitle, bool $isExclusive): ProgrammeSection
+    public function createSection(Event $event, string $name, ?string $description, bool $isExclusive): ProgrammeSection
     {
         $section = new ProgrammeSection();
         $section->event = $event;
         $section->sortOrder = $this->programmeSectionRepository->getNextSortOrder($event);
-        $this->fillSection($section, $name, $subtitle, $isExclusive);
+        $this->fillSection($section, $name, $description, $isExclusive);
         $this->programmeSectionRepository->persist($section);
 
         return $section;
     }
 
-    public function updateSection(ProgrammeSection $section, string $name, ?string $subtitle, bool $isExclusive): void
-    {
-        $this->fillSection($section, $name, $subtitle, $isExclusive);
+    public function updateSection(
+        ProgrammeSection $section,
+        string $name,
+        ?string $description,
+        bool $isExclusive,
+    ): void {
+        $this->fillSection($section, $name, $description, $isExclusive);
         $this->programmeSectionRepository->persist($section);
     }
 
@@ -135,10 +139,10 @@ readonly class ProgrammeService
         $programme->programmePlace = $data->place;
     }
 
-    private function fillSection(ProgrammeSection $section, string $name, ?string $subtitle, bool $isExclusive): void
+    private function fillSection(ProgrammeSection $section, string $name, ?string $description, bool $isExclusive): void
     {
         $section->name = $name;
-        $section->subtitle = $subtitle;
+        $section->description = $description;
         $section->isExclusive = $isExclusive;
     }
 

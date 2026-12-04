@@ -576,22 +576,26 @@ class ProgrammeImportServiceTest extends AppTestCase
         $container = $app->getContainer();
         $this->createProgrammeSection($container, $event, 'Hry');
         $vapro = $this->createProgrammeSection($container, $event, 'Vapro');
-        $vapro->subtitle = '1. blok';
+        $vapro->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($vapro);
         $this->createProgrammeSection($container, $event, 'Dvojče');
         $this->createProgrammeSection($container, $event, 'Dvojče');
 
         $preview = $this->preview(
             $app,
-            $this->validRow([1 => 'A', 3 => 'Vapro (1. blok)']),
-            $this->validRow([1 => 'B', 3 => 'Vapro']),
+            $this->validRow([1 => 'A', 3 => 'Vapro']),
+            $this->validRow([1 => 'B', 3 => 'Vapro (1. blok)']),
             $this->validRow([1 => 'C', 3 => 'Neexistuje']),
             $this->validRow([1 => 'D', 3 => 'Dvojče']),
         );
 
         self::assertSame($vapro->id, $preview->creates[0]->values->section->id);
         self::assertSame(
-            [[3, 'unknownSection', 'Vapro'], [4, 'unknownSection', 'Neexistuje'], [5, 'ambiguousSection', 'Dvojče']],
+            [
+                [3, 'unknownSection', 'Vapro (1. blok)'],
+                [4, 'unknownSection', 'Neexistuje'],
+                [5, 'ambiguousSection', 'Dvojče'],
+            ],
             $this->problemsOf($preview),
         );
         self::assertCount(4, $this->getService($app, ProgrammeSectionRepository::class)->findForEvent($event));
@@ -960,7 +964,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $event = $this->getEvent($app);
         $section = $this->createProgrammeSection($app->getContainer(), $event, 'Vapro');
-        $section->subtitle = '1. blok';
+        $section->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
         $this->createProgramme(
             $app,

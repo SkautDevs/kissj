@@ -8,7 +8,7 @@
         <p>
             {{ sheet.programme.start|date('j. n. Y H:i') }} – {{ sheet.programme.end|date('j. n. Y H:i') }},
             {{ sheet.programme.getPlaceName() }}
-            ({{ sheet.programme.section.getLabel() }})
+            ({{ sheet.programme.section.name }})
         </p>
         <p>{{ sheet.enrolments|length }}/{{ sheet.programme.capacity }}</p>
 

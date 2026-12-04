@@ -423,7 +423,7 @@ readonly class ProgrammeImportService
     {
         return array_values(array_filter(
             $sections,
-            static fn (ProgrammeSection $section): bool => trim($section->getLabel()) === $label,
+            static fn (ProgrammeSection $section): bool => trim($section->name) === $label,
         ));
     }
 
