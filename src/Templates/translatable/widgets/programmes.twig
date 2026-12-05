@@ -1,5 +1,5 @@
 {% set hasProgrammes = enrolledProgrammes is not empty or autoenrolledProgrammes is not empty %}
-{% if userStatus == 'paid' and (hasProgrammes or event.isProgrammeEnrolmentOpen) %}
+{% if hasProgrammes or programmeSelfEnrolmentOpen %}
     <div class="card">
         <h2>{{ 'programme.widget.title'|trans }}</h2>
 
@@ -16,7 +16,7 @@
             {% endfor %}
         </ul>
 
-        {% if event.isProgrammeEnrolmentOpen %}
+        {% if programmeSelfEnrolmentOpen %}
             <p class="programme-eventapp-hint">{{ 'programme.widget.eventAppHint'|trans }}</p>
         {% endif %}
 

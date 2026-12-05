@@ -142,6 +142,58 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         self::assertStringNotContainsString('programme-eventapp-hint', (string)$response->getBody());
     }
 
+    public function testDashboardWidgetShowsAutoenrolledProgrammesToUnpaidParticipant(): void
+    {
+        $app = $this->getTestApp();
+        $this->createProgramme(
+            $app,
+            'widget unpaid ceremony',
+            null,
+            3,
+            roles: [ParticipantRole::Ist],
+            isAutoenrolled: true,
+        );
+        $user = $this->registerUser($app, 'widget-unpaid-auto-ist@example.com');
+        $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
+        $this->setProgrammeWindow($app, '-1 day', '+1 day');
+        $app = $this->loginAs($app, $user);
+
+        $response = $app->handle($this->createRequest(self::DASHBOARD_PATH));
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string)$response->getBody();
+        self::assertStringContainsString('widget unpaid ceremony', $body);
+        self::assertStringNotContainsString('programme-eventapp-hint', $body);
+    }
+
+    public function testDashboardWidgetHiddenForCancelledParticipant(): void
+    {
+        $app = $this->getTestApp();
+        $this->createProgramme(
+            $app,
+            'widget cancelled ceremony',
+            null,
+            3,
+            roles: [ParticipantRole::Ist],
+            isAutoenrolled: true,
+        );
+        $ist = $this->createPaidIstWithEmail($app, 'widget-cancelled-ist@example.com');
+        $userRepository = $this->getService($app, UserRepository::class);
+        $user = $userRepository->get($ist->getUserButNotNull()->id);
+        $user->status = UserStatus::Cancelled;
+        $userRepository->persist($user);
+        $this->setProgrammeWindow($app, '-1 day', '+1 day');
+        $app = $this->loginAs($app, $user);
+
+        $response = $app->handle($this->createRequest(self::DASHBOARD_PATH));
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string)$response->getBody();
+        self::assertStringNotContainsString('widget cancelled ceremony', $body);
+        self::assertStringNotContainsString('My programmes', $body);
+        self::assertStringNotContainsString('Moje programy', $body);
+    }
+
     /**
      * @param App<ContainerInterface> $app
      */
