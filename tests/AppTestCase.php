@@ -1117,6 +1117,41 @@ class AppTestCase extends TestCase
         $this->getService($app, ParticipantRepository::class)->persist($freshMember);
     }
 
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function createSubcampParticipant(
+        App $app,
+        Event $event,
+        string $role,
+        ?string $subcamp,
+        UserStatus $status,
+    ): Participant {
+        $participant = $this->createParticipantWithRole($app->getContainer(), $role, $event);
+        $participant->subcamp = $subcamp;
+        $this->getService($app, ParticipantRepository::class)->persist($participant);
+        $user = $participant->getUserButNotNull();
+        $user->status = $status;
+        $this->getService($app, UserRepository::class)->persist($user);
+
+        return $participant;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function createTroopMember(
+        App $app,
+        Event $event,
+        Participant $leader,
+        ?string $ownSubcamp = null,
+    ): Participant {
+        $member = $this->createSubcampParticipant($app, $event, 'tp', $ownSubcamp, UserStatus::Paid);
+        $this->tieToTroop($app, $member, $leader);
+
+        return $member;
+    }
+
     private function createIst(
         ContainerInterface $container,
         string $firstName,
