@@ -8,6 +8,7 @@ use kissj\AbstractController;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentWindowDTO;
 use kissj\Programme\DTO\ProgrammeApiErrorDTO;
@@ -42,6 +43,7 @@ class ProgrammeApiController extends AbstractController
         private readonly ProgrammePlaceRepository $programmePlaceRepository,
         private readonly ProgrammeImageRepository $programmeImageRepository,
         private readonly TranslatorFactory $translatorFactory,
+        private readonly ParticipantRepository $participantRepository,
     ) {
     }
 
@@ -96,12 +98,25 @@ class ProgrammeApiController extends AbstractController
             return $response->withStatus(404);
         }
 
-        return $this->getResponseWithJson($response, new ProgrammeApiParticipantIdsDTO(
-            array_map(
-                static fn (ProgrammeEnrolment $enrolment): int => $enrolment->participant->id,
-                $this->programmeEnrolmentRepository->findActiveNotCancelledForProgramme($programme),
-            ),
-        ));
+        return $this->getResponseWithJson(
+            $response,
+            new ProgrammeApiParticipantIdsDTO($this->findParticipantIds($programme)),
+        );
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function findParticipantIds(Programme $programme): array
+    {
+        if ($programme->isAutoenrolled) {
+            return $this->participantRepository->findParticipantIdsForAutoenrolledProgramme($programme);
+        }
+
+        return array_map(
+            static fn (ProgrammeEnrolment $enrolment): int => $enrolment->participant->id,
+            $this->programmeEnrolmentRepository->findActiveNotCancelledForProgramme($programme),
+        );
     }
 
     private function presentParticipantProgrammes(
