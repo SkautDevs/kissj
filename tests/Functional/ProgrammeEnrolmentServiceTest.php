@@ -70,16 +70,36 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
     }
 
-    public function testDashboardProgrammesAreHiddenFromUnpaidParticipant(): void
+    public function testUnpaidParticipantSeesAutoenrolledProgrammesButNoEnrolments(): void
     {
         $app = $this->getTestApp();
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $this->createProgramme($app, 'hidden ceremony', null, 3, isAutoenrolled: true);
+        $autoenrolled = $this->createProgramme($app, 'open ceremony', null, 3, isAutoenrolled: true);
         $user = $this->registerUser($app, 'dashboard-unpaid-ist@example.com');
         $ist = $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
 
+        self::assertSame(UserStatus::Open, $ist->getUserButNotNull()->status);
         self::assertSame([], $service->getDashboardEnrolments($ist));
-        self::assertSame([], $service->getDashboardAutoenrolledProgrammes($ist));
+        self::assertSame(
+            [$autoenrolled->id],
+            array_map(fn (Programme $p): int => $p->id, $service->getDashboardAutoenrolledProgrammes($ist)),
+        );
+    }
+
+    public function testCancelledParticipantSeesNoAutoenrolledProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $this->createProgramme($app, 'cancelled ceremony', null, 3, isAutoenrolled: true);
+        $ist = $this->createPaidIstWithEmail($app, 'dashboard-cancelled-ist@example.com');
+        $userRepository = $this->getService($app, UserRepository::class);
+        $user = $userRepository->get($ist->getUserButNotNull()->id);
+        $user->status = UserStatus::Cancelled;
+        $userRepository->persist($user);
+        $cancelledIst = $this->getService($app, ParticipantRepository::class)->getParticipantFromUser($user);
+
+        self::assertSame(UserStatus::Cancelled, $cancelledIst->getUserButNotNull()->status);
+        self::assertSame([], $service->getDashboardAutoenrolledProgrammes($cancelledIst));
     }
 
     public function testWithdrawFreesSpotAndReEnrolWorks(): void
