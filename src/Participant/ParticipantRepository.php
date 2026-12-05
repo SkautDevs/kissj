@@ -23,6 +23,7 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
+use kissj\Programme\Programme;
 use kissj\User\User;
 use kissj\User\UserRole;
 use kissj\User\UserStatus;
@@ -147,18 +148,38 @@ class ParticipantRepository extends Repository
     }
 
     /**
+     * @return list<int> ascending participant ids
+     */
+    public function findParticipantIdsForAutoenrolledProgramme(Programme $programme): array
+    {
+        $qb = $this->createParticipantIdsQuery($programme->event, 'participant.id');
+        $qb->where('participant.role IN %in', $programme->roles);
+        if ($programme->subcamps !== []) {
+            $this->joinLeader($qb);
+            $qb->where('%sql IN %in', $this->groupSubcampSql(), $programme->subcamps);
+        }
+
+        return array_map(static function (Row $row): int {
+            $id = $row['id'];
+            if (is_numeric($id) === false) {
+                throw new LogicException('participant id row carries an unexpected id type');
+            }
+
+            return (int)$id;
+        }, $qb->fetchAll());
+    }
+
+    /**
      * @return array<string, list<int>> subcamp code => ascending participant ids
      */
     public function findParticipantIdsBySubcamp(Event $event): array
     {
         $qb = $this->createParticipantIdsQuery(
             $event,
-            'participant.id, CASE WHEN participant.role IN %in THEN participant.subcamp'
-            . ' WHEN participant.role = %s THEN leader.subcamp END AS group_subcamp',
-            [ParticipantRole::PatrolLeader, ParticipantRole::TroopLeader],
-            ParticipantRole::TroopParticipant,
+            'participant.id, %sql AS group_subcamp',
+            $this->groupSubcampSql(),
         );
-        $qb->leftJoin($this->getTable())->as('leader')->on('leader.id = participant.patrol_leader_id');
+        $this->joinLeader($qb);
 
         $idsBySubcamp = [];
         foreach ($qb->fetchAll() as $row) {
@@ -176,6 +197,21 @@ class ParticipantRepository extends Repository
         }
 
         return $idsBySubcamp;
+    }
+
+    private function groupSubcampSql(): string
+    {
+        return $this->connection->translate(
+            'CASE WHEN participant.role IN %in THEN participant.subcamp'
+            . ' WHEN participant.role = %s THEN leader.subcamp END',
+            [ParticipantRole::PatrolLeader, ParticipantRole::TroopLeader],
+            ParticipantRole::TroopParticipant,
+        );
+    }
+
+    private function joinLeader(DibiFluent $qb): void
+    {
+        $qb->leftJoin($this->getTable())->as('leader')->on('leader.id = participant.patrol_leader_id');
     }
 
     private function createParticipantIdsQuery(Event $event, string $select, mixed ...$selectArguments): DibiFluent
