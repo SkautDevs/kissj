@@ -235,7 +235,7 @@ readonly class ProgrammeEnrolmentService
     public function getDashboardAutoenrolledProgrammes(Participant $participant): array
     {
         $user = $participant->getUserButNotNull();
-        if ($user->status !== UserStatus::Paid) {
+        if ($user->status === UserStatus::Cancelled) {
             return [];
         }
 
@@ -244,6 +244,11 @@ readonly class ProgrammeEnrolmentService
             $participant->getRoleOrFail(),
             $participant->getGroupSubcamp(),
         );
+    }
+
+    public function isSelfEnrolmentOpenFor(Participant $participant): bool
+    {
+        return $this->findSelfServiceRefusal($participant->getUserButNotNull()) === null;
     }
 
     private function findSelfServiceRefusal(User $user): ?ProgrammeEnrolmentResult

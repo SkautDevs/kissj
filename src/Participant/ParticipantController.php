@@ -378,6 +378,7 @@ class ParticipantController extends AbstractController
             'enrolledProgrammes' => $this->programmeEnrolmentService->getDashboardEnrolments($participant),
             'autoenrolledProgrammes' => $this->programmeEnrolmentService
                 ->getDashboardAutoenrolledProgrammes($participant),
+            'programmeSelfEnrolmentOpen' => $this->programmeEnrolmentService->isSelfEnrolmentOpenFor($participant),
         ];
     }
 
