@@ -27,6 +27,13 @@ class CssContrastTest extends TestCase
             $css,
             'public/styles.css must respect prefers-reduced-motion: reduce',
         );
+
+        $js = $this->readCss('public/js/admin-ajax-submit.js');
+        self::assertStringContainsString(
+            'prefers-reduced-motion: reduce',
+            $js,
+            'admin-ajax-submit.js must remove cards immediately when reduced motion is enabled',
+        );
     }
 
     /**

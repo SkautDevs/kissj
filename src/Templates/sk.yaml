@@ -27,6 +27,7 @@ dashboard:
     editDetails: "Vyplniť svoje údaje"
     editDetailsAfterLock: "Upraviť údaje po uzamknutí"
     editParticipant: "Upraviť účastníka %name%"
+    editParticipantAfterLock: "Upraviť údaje po uzamknutí pre %name%"
     deleteParticipant: "Zmazať účastníka %name%"
     showParticipant: "Zobraziť účastníka %name%"
     untieParticipant: "Odopnúť účastníka %name%"

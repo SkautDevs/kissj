@@ -94,7 +94,7 @@
 		--color-main: #6B96CA;
 		--color-accent: #F9B200;
 		--color-fading: #294885;
-		--color-light: #4a8ecc;
+		--color-light: #6B96CA;
 		--color-dark: #BDD4DF;
 		--color-grey: #888888;
 		--color-stripe: #0b1426;
@@ -138,17 +138,6 @@
 
 .language-nav {
 	display: inline;
-}
-
-fieldset.form-group {
-	border: none;
-	padding: 0;
-	margin: 0 0 1rem 0;
-}
-
-fieldset.form-group > legend {
-	padding: 0;
-	margin-bottom: 0.25rem;
 }
 
 footer {

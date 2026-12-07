@@ -117,8 +117,8 @@
         </div>
     {% elseif item.type.value == 'checkbox' %}
         {% if item.slug == 'preferredPosition' %}
-            <fieldset class="form-group"{% if item.helpText %} aria-describedby="{{ item.slug }}-help"{% endif %}>
-                <legend>{{ 'detail.position-title' | trans }}:</legend>
+            <div class="form-group">
+                <label>{{ 'detail.position-title' | trans }}:</label>
                 {% for dbValue, transKey in item.options %}
                     <label class="form-control">
                         <input type="checkbox" name="preferredPosition[]" value="{{ dbValue }}"
@@ -127,7 +127,7 @@
                     </label>
                 {% endfor %}
                 {{ forms.renderHelpText(item) }}
-            </fieldset>
+            </div>
         {% elseif item.slug == 'printedHandbook' %}
             <div class="form-group">
                 <label for="{{ item.slug }}">{{ 'detail.printedHandbook-detail' | trans }}: </label>

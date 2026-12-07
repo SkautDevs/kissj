@@ -27,6 +27,7 @@ dashboard:
     editDetails: "Fill in details"
     editDetailsAfterLock: "Edit details after lock"
     editParticipant: "Edit participant %name%"
+    editParticipantAfterLock: "Edit details after lock for %name%"
     deleteParticipant: "Delete participant %name%"
     showParticipant: "Show participant %name%"
     untieParticipant: "Untie participant %name%"

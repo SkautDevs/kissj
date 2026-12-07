@@ -21,8 +21,16 @@ if (!window._adminAjaxSubmitInitialized) {
         }
 
         const collapseAndRemove = (el) => {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                el.remove();
+                return;
+            }
             el.style.setProperty('--collapse-height', el.offsetHeight + 'px');
             el.classList.add('js-collapsing');
+            if (getComputedStyle(el).transitionDuration === '0s') {
+                el.remove();
+                return;
+            }
             void el.offsetHeight;
             el.classList.add('is-collapsed');
             el.addEventListener('transitionend', () => el.remove(), { once: true });

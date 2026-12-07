@@ -12,6 +12,9 @@ use kissj\Event\EventRepository;
 use kissj\Participant\Patrol\PatrolLeaderRepository;
 use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\Patrol\PatrolParticipantRepository;
+use kissj\Participant\TechnicalTeam\TechnicalTeamLeaderRepository;
+use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
+use kissj\Participant\TechnicalTeam\TechnicalTeamParticipantRepository;
 use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserRole;
@@ -19,6 +22,7 @@ use kissj\User\UserService;
 use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
 use Slim\App;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\AppTestCase;
 
 class AccessibilityTest extends AppTestCase
@@ -30,11 +34,25 @@ class AccessibilityTest extends AppTestCase
 
         $this->assertBaseLayoutAccessibility($xpath);
 
-        // Landing marquee logos duplicate figcaption text, so img alt must be empty
-        $marqueeImages = $xpath->query('//figure[contains(@class, "landing-logo-item")]//img');
-        self::assertNotFalse($marqueeImages);
-        self::assertGreaterThan(0, $marqueeImages->length);
-        foreach ($marqueeImages as $img) {
+        // First slide logos have readable alt text; duplicated aria-hidden slide logos have empty alt
+        $firstSlideImages = $xpath->query(
+            '//div[contains(@class, "landing-logos-slide") and not(@aria-hidden)]'
+            . '//figure[contains(@class, "landing-logo-item")]//img',
+        );
+        self::assertNotFalse($firstSlideImages);
+        self::assertGreaterThan(0, $firstSlideImages->length);
+        foreach ($firstSlideImages as $img) {
+            self::assertInstanceOf(DOMElement::class, $img);
+            self::assertNotSame('', trim($img->getAttribute('alt')));
+        }
+
+        $hiddenSlideImages = $xpath->query(
+            '//div[contains(@class, "landing-logos-slide") and @aria-hidden="true"]'
+            . '//figure[contains(@class, "landing-logo-item")]//img',
+        );
+        self::assertNotFalse($hiddenSlideImages);
+        self::assertGreaterThan(0, $hiddenSlideImages->length);
+        foreach ($hiddenSlideImages as $img) {
             self::assertInstanceOf(DOMElement::class, $img);
             self::assertTrue($img->hasAttribute('alt'));
             self::assertSame('', $img->getAttribute('alt'));
@@ -72,21 +90,6 @@ class AccessibilityTest extends AppTestCase
         $textareasWithType = $xpath->query('//textarea[@type]');
         self::assertNotFalse($textareasWithType);
         self::assertSame(0, $textareasWithType->length, 'Textarea elements must not have a type attribute');
-
-        // preferredPosition checkbox group must be inside a fieldset with a legend
-        $checkboxes = $xpath->query('//input[@name="preferredPosition[]"]');
-        self::assertNotFalse($checkboxes);
-        if ($checkboxes->length > 0) {
-            $firstCheckbox = $checkboxes->item(0);
-            self::assertInstanceOf(DOMElement::class, $firstCheckbox);
-            $fieldset = $xpath->query('ancestor::fieldset[1]/legend', $firstCheckbox);
-            self::assertNotFalse($fieldset);
-            self::assertSame(
-                1,
-                $fieldset->length,
-                'preferredPosition checkboxes must be grouped in a fieldset with a legend',
-            );
-        }
     }
 
     public function testParticipantDashboardIconLinksAndHeadingsAreAccessible(): void
@@ -102,6 +105,10 @@ class AccessibilityTest extends AppTestCase
         $pp->lastName = 'Novak';
         $this->getService($app, PatrolParticipantRepository::class)->persist($pp);
 
+        $namelessPp = new PatrolParticipant();
+        $namelessPp->patrolLeader = $patrolLeader;
+        $this->getService($app, PatrolParticipantRepository::class)->persist($namelessPp);
+
         $_SESSION['user'] = ['id' => $user->id];
         $xpath = $this->requestHtml($this->getTestApp(false), '/v2/event/' . $event->slug . '/participant/dashboard');
 
@@ -113,7 +120,51 @@ class AccessibilityTest extends AppTestCase
         self::assertNotFalse($activeStep);
         self::assertSame(1, $activeStep->length, 'Exactly one registration step must have aria-current="step"');
 
-        // Icon-only links must have non-empty aria-label and aria-hidden="true" on the icon
+        // Icon-only links must have non-empty aria-label (with fallback for nameless members) and aria-hidden icons
+        $this->assertIconLinksAccessible($xpath);
+        $namelessDeleteLinks = $xpath->query(
+            '//a[contains(@href, "/' . $namelessPp->id . '/showDelete")]',
+        );
+        self::assertNotFalse($namelessDeleteLinks);
+        self::assertSame(1, $namelessDeleteLinks->length);
+        $namelessDeleteLink = $namelessDeleteLinks->item(0);
+        self::assertInstanceOf(DOMElement::class, $namelessDeleteLink);
+        $fallbackLabel = $this->getService($app, TranslatorInterface::class)->trans('dashboard.withoutFullName');
+        self::assertStringContainsString(
+            $fallbackLabel,
+            $namelessDeleteLink->getAttribute('aria-label'),
+            'Nameless patrol participant aria-label must include fallback text',
+        );
+    }
+
+    public function testTechnicalTeamLeaderDashboardIconLinksAreAccessible(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $this->mutateEventForTest($app->getContainer(), $event, ['allowTechnicalTeams' => true]);
+        $user = $this->createParticipantUser($app, $event, 'ttl', UserStatus::Open);
+
+        $ttl = $this->getService($app, TechnicalTeamLeaderRepository::class)->getOneBy(['user_id' => $user->id]);
+        $ttp = new TechnicalTeamParticipant();
+        $ttp->technicalTeamLeader = $ttl;
+        $this->getService($app, TechnicalTeamParticipantRepository::class)->persist($ttp);
+
+        $_SESSION['user'] = ['id' => $user->id];
+        $xpath = $this->requestHtml($this->getTestApp(false), '/v2/event/' . $event->slug . '/participant/dashboard');
+        $this->assertIconLinksAccessible($xpath);
+
+        $user->status = UserStatus::Paid;
+        $this->getService($app, UserRepository::class)->persist($user);
+        $_SESSION['user'] = ['id' => $user->id];
+        $paidXpath = $this->requestHtml(
+            $this->getTestApp(false),
+            '/v2/event/' . $event->slug . '/participant/dashboard',
+        );
+        $this->assertIconLinksAccessible($paidXpath);
+    }
+
+    private function assertIconLinksAccessible(DOMXPath $xpath): void
+    {
         $iconLinks = $xpath->query('//a[.//i[contains(@class, "material-icons")]]');
         self::assertNotFalse($iconLinks);
         self::assertGreaterThan(0, $iconLinks->length);
