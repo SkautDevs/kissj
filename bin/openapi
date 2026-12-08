@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use kissj\Api\OpenApiGenerator;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+file_put_contents(OpenApiGenerator::FILE, (new OpenApiGenerator())->generate());
