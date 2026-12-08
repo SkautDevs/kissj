@@ -11,6 +11,7 @@ use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\User\UserStatus;
+use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -52,6 +53,28 @@ class EventController extends AbstractController
         return $this->redirect($request, $response, 'getDashboard', ['eventSlug' => $event->slug]);
     }
 
+    #[OA\Operation\Get(
+        path: '/v3/event/{eventSlug}/stats',
+        operationId: 'event-stats-api',
+        summary: 'Gets the public capacity and entry counts of the event.',
+        tags: ['public'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'eventSlug',
+                description: 'Slug of the event.',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Counts of participants of the event, cacheable for 60 seconds.',
+                content: new OA\Schema(ref: EventStatsDTO::class),
+            ),
+            new OA\Response(response: 404, description: 'No event has this slug, the body is empty.'),
+        ],
+        security: [],
+    )]
     public function stats(Response $response, Event $event): Response
     {
         $total = new EventStatsCapacityDTO(
