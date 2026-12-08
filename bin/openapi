@@ -7,4 +7,7 @@ use kissj\Api\OpenApiGenerator;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-file_put_contents(OpenApiGenerator::FILE, (new OpenApiGenerator())->generate());
+if (file_put_contents(OpenApiGenerator::FILE, (new OpenApiGenerator())->generate()) === false) {
+    fwrite(STDERR, 'Cannot write ' . OpenApiGenerator::FILE . PHP_EOL);
+    exit(1);
+}
