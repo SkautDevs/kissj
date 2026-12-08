@@ -61,11 +61,49 @@ class OpenApiResponseValidationTest extends TestCase
         self::assertSame($response, $this->validate('OPTIONS', '/v3/kissj/health', $response));
     }
 
-    private function expectRejection(string $reason): void
+    public function testEntryListWithoutParticipantsPasses(): void
+    {
+        $response = $this->entryListResponse([]);
+
+        self::assertSame($response, $this->validate('GET', '/v3/entry/list', $response));
+    }
+
+    public function testEntryListLeaderWithOneMemberPasses(): void
+    {
+        $response = $this->entryListResponse([
+            'tl' => [7 => $this->entryParticipant(7, [8 => $this->entryParticipant(8)])],
+        ]);
+
+        self::assertSame($response, $this->validate('GET', '/v3/entry/list', $response));
+    }
+
+    public function testEntryListRolesAsStringIsRejected(): void
+    {
+        $this->expectRejection('Data must match at least one schema', '/v3/entry/list');
+
+        $this->validate('GET', '/v3/entry/list', $this->entryListResponse('garbage'));
+    }
+
+    public function testEntryListParticipantWithoutTieCodeIsRejected(): void
+    {
+        $member = $this->entryParticipant(8);
+        unset($member['tieCode']);
+
+        $this->expectRejection('Data must match at least one schema', '/v3/entry/list');
+
+        $this->validate(
+            'GET',
+            '/v3/entry/list',
+            $this->entryListResponse(['tl' => [7 => $this->entryParticipant(7, [8 => $member])]]),
+        );
+    }
+
+    private function expectRejection(string $reason, string $path = '/v3/kissj/health'): void
     {
         $this->expectException(ExpectationFailedException::class);
         $this->expectExceptionMessageMatches(
-            '~^GET /v3/kissj/health does not match api/openapi\.yaml: .*' . preg_quote($reason, '~') . '~s',
+            '~^GET ' . preg_quote($path, '~') . ' does not match api/openapi\.yaml: .*'
+                . preg_quote($reason, '~') . '~s',
         );
     }
 
@@ -86,6 +124,40 @@ class OpenApiResponseValidationTest extends TestCase
             (new ServerRequestFactory())->createServerRequest($method, $path),
             $handler,
         );
+    }
+
+    private function entryListResponse(mixed $roles): ResponseInterface
+    {
+        return $this->jsonResponse(200, json_encode(
+            ['eventName' => 'Obrok 2027', 'eventSlug' => 'obrok27', 'roles' => $roles],
+            JSON_THROW_ON_ERROR,
+        ));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $participants
+     * @return array<string, mixed>
+     */
+    private function entryParticipant(int $id, array $participants = []): array
+    {
+        return [
+            'participants' => $participants,
+            'id' => $id,
+            'firstname' => 'Jana',
+            'lastname' => 'Nováková',
+            'nickname' => 'Veverka',
+            'patrolName' => '',
+            'tieCode' => 'ABC123',
+            'birthDate' => [
+                'date' => '2008-05-17 00:00:00.000000',
+                'timezone_type' => 3,
+                'timezone' => 'Europe/Prague',
+            ],
+            'entryStatus' => 'valid',
+            'sfh' => false,
+            'tshirtShape' => null,
+            'tshirtSize' => null,
+        ];
     }
 
     private function jsonResponse(int $status, string $body): ResponseInterface

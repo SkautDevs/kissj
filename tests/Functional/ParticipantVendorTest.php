@@ -111,6 +111,19 @@ class ParticipantVendorTest extends AppTestCase
         self::assertSame(401, $response->getStatusCode());
     }
 
+    public function testBearerCheckWithValidKeyReturnsEmptyOk(): void
+    {
+        $app = $this->getTestApp();
+        $this->setupEventApiKeys($app->getContainer());
+
+        $request = $this->createBearerRequest(self::TEST_PREFIX_URL . '/vendor/bearercheck', self::PLAIN_VENDOR_KEY)
+            ->withMethod('POST');
+        $response = $app->handle($request);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('', (string)$response->getBody());
+    }
+
     private function setupEventApiKeys(ContainerInterface $container): void
     {
         /** @var EventRepository $eventRepository */
