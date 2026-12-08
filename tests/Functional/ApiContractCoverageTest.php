@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use FastRoute\RouteParser\Std;
 use kissj\Api\OpenApiGenerator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Slim\Interfaces\RouteInterface;
 use Symfony\Component\Yaml\Yaml;
 use Tests\AppTestCase;
@@ -15,37 +17,12 @@ class ApiContractCoverageTest extends AppTestCase
 
     private const array HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
-    public const array FIRST_PARTY_ROUTES = [
+    private const array FIRST_PARTY_ROUTES = [
         'admin-change-note',
         'admin-approve-json',
         'admin-confirm-payment-json',
         'admin-programme-assign-json',
         'admin-programme-remove-json',
-    ];
-
-    public const array PENDING_ROUTES = [
-        'deal-catch-data-from-google-form',
-        'entry-list',
-        'entry',
-        'entry-participant-from-web-app',
-        'entry-group-from-web-app',
-        'leave-participant-from-web-app',
-        'leave-group-from-web-app',
-        'vendor-bearer-check',
-        'vendor-participant-by-tie-code',
-        'programme-api-list',
-        'programme-api-programme-participants',
-        'programme-api-participant-by-session',
-        'programme-api-enrol',
-        'programme-api-withdraw',
-        'participant-api-roles',
-        'participant-api-subcamps',
-        'device-api-pairing-start',
-        'device-api-pairing-poll',
-        'device-api-session-revoke',
-        'programme-api-image',
-        'programme-api-image-thumb',
-        'event-stats-api',
     ];
 
     public function testEveryAppRouteIsAnOperation(): void
@@ -78,7 +55,7 @@ class ApiContractCoverageTest extends AppTestCase
 
         $stale = [];
         foreach ($this->readContract()['paths'] as $path => $operations) {
-            foreach (array_intersect(array_keys($operations), self::HTTP_METHODS) as $method) {
+            foreach (array_keys($this->getOperations($operations)) as $method) {
                 $label = strtoupper((string)$method) . ' ' . $path;
                 if (in_array($label, $known, true) === false) {
                     $stale[] = $label;
@@ -89,17 +66,47 @@ class ApiContractCoverageTest extends AppTestCase
         self::assertSame([], $stale, 'operations in api/openapi.yaml without an app route');
     }
 
+    #[DataProvider('routePatterns')]
+    public function testRoutePatternIsReducedToItsPlaceholderNames(string $pattern, string $expected): void
+    {
+        self::assertSame($expected, $this->reducePattern($pattern));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function routePatterns(): array
+    {
+        return [
+            'plain placeholder' => ['/v3/entry/code/{entryCode}', '/v3/entry/code/{entryCode}'],
+            'placeholder with a regex' => [
+                '/v3/programme/{programmeId:[0-9]+}/participants',
+                '/v3/programme/{programmeId}/participants',
+            ],
+            'regex with braces' => [
+                '/v3/programme/image/{filename:[a-f0-9]{32}}/thumb',
+                '/v3/programme/image/{filename}/thumb',
+            ],
+        ];
+    }
+
     public function testListedRoutesExistAndAreNotOperations(): void
     {
         $routeNames = array_map(
             static fn (RouteInterface $route): ?string => $route->getName(),
             $this->getApiRoutes(),
         );
-        $listed = [...self::FIRST_PARTY_ROUTES, ...self::PENDING_ROUTES];
 
-        self::assertSame($listed, array_values(array_unique($listed)), 'a route name is listed twice');
-        self::assertSame([], array_values(array_diff($listed, $routeNames)), 'listed names are no /v3 route');
-        self::assertSame([], array_values(array_intersect($listed, $this->getOperationIds())), 'listed but documented');
+        self::assertSame(
+            [],
+            array_values(array_diff(self::FIRST_PARTY_ROUTES, $routeNames)),
+            'listed names are no /v3 route',
+        );
+        self::assertSame(
+            [],
+            array_values(array_intersect(self::FIRST_PARTY_ROUTES, $this->getOperationIds())),
+            'listed but documented',
+        );
     }
 
     /**
@@ -122,7 +129,7 @@ class ApiContractCoverageTest extends AppTestCase
             $this->getApiRoutes(),
             static fn (RouteInterface $route): bool => in_array(
                 $route->getName(),
-                [...self::FIRST_PARTY_ROUTES, ...self::PENDING_ROUTES],
+                self::FIRST_PARTY_ROUTES,
                 true,
             ) === false,
         ));
@@ -141,7 +148,16 @@ class ApiContractCoverageTest extends AppTestCase
 
     private function reducePattern(string $pattern): string
     {
-        return preg_replace('/\{(\w+):[^}]+\}/', '{$1}', $pattern) ?? $pattern;
+        return preg_replace('~' . Std::VARIABLE_REGEX . '~x', '{$1}', $pattern) ?? $pattern;
+    }
+
+    /**
+     * @param array<string, array{operationId?: string}> $pathItem
+     * @return array<string, array{operationId?: string}>
+     */
+    private function getOperations(array $pathItem): array
+    {
+        return array_intersect_key($pathItem, array_flip(self::HTTP_METHODS));
     }
 
     /**
@@ -151,7 +167,7 @@ class ApiContractCoverageTest extends AppTestCase
     {
         $ids = [];
         foreach ($this->readContract()['paths'] as $operations) {
-            foreach (array_intersect_key($operations, array_flip(self::HTTP_METHODS)) as $operation) {
+            foreach ($this->getOperations($operations) as $operation) {
                 $ids[] = $operation['operationId'] ?? '';
             }
         }

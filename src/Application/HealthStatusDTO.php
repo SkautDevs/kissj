@@ -10,7 +10,12 @@ use OpenApi\Spec as OA;
 readonly class HealthStatusDTO
 {
     public function __construct(
-        #[OA\Property(schema: new OA\Schema(description: 'Either ok or error.', example: 'ok'))]
+        #[OA\Property(schema: new OA\Schema(
+            description: 'Health of the application.',
+            type: 'string',
+            enum: ['ok', 'error'],
+            example: 'ok',
+        ))]
         public string $status,
     ) {
     }

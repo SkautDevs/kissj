@@ -27,6 +27,7 @@ use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Translation\TranslatorFactory;
+use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UriInterface;
@@ -47,6 +48,21 @@ class ProgrammeApiController extends AbstractController
     ) {
     }
 
+    #[OA\Operation\Get(
+        path: '/v3/programme/list',
+        operationId: 'programme-api-list',
+        summary: 'Lists the sections, places, subcamps and programmes of the event, with its enrolment window.',
+        tags: ['event'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Sections, places, subcamps and programmes of the event.',
+                content: new OA\Schema(ref: ProgrammeApiListDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
     public function list(Request $request, Response $response, Event $authorizedEvent): Response
     {
         return $this->getResponseWithJson($response, new ProgrammeApiListDTO(
@@ -64,6 +80,21 @@ class ProgrammeApiController extends AbstractController
         ));
     }
 
+    #[OA\Operation\Get(
+        path: '/v3/programme/participant/session',
+        operationId: 'programme-api-participant-by-session',
+        summary: 'Gets the participant of the device session and the programmes they are enrolled in.',
+        tags: ['event'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant and the programmes they are enrolled in, autoenrolled ones excluded.',
+                content: new OA\Schema(ref: ProgrammeApiParticipantProgrammesDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
+    )]
     public function participantBySession(
         Request $request,
         Response $response,
@@ -75,6 +106,35 @@ class ProgrammeApiController extends AbstractController
         );
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/programme/{programmeId}/enrol',
+        operationId: 'programme-api-enrol',
+        summary: 'Enrols the participant of the device session in a programme.',
+        tags: ['event'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'programmeId',
+                description: 'Identifier of a programme of the event.',
+                schema: new OA\Schema(type: 'integer', minimum: 0),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant is enrolled in the programme.',
+                content: new OA\Schema(ref: ProgrammeApiOkDTO::class),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'The enrolment is refused. The error is the first that applies, in this order:'
+                    . ' notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled,'
+                    . ' conflict, full.',
+                content: new OA\Schema(ref: ProgrammeApiErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
+    )]
     public function enrol(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
         return $this->presentEnrolmentResult(
@@ -83,6 +143,34 @@ class ProgrammeApiController extends AbstractController
         );
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/programme/{programmeId}/withdraw',
+        operationId: 'programme-api-withdraw',
+        summary: 'Withdraws the participant of the device session from a programme.',
+        tags: ['event'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'programmeId',
+                description: 'Identifier of a programme of the event.',
+                schema: new OA\Schema(type: 'integer', minimum: 0),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant is withdrawn from the programme.',
+                content: new OA\Schema(ref: ProgrammeApiOkDTO::class),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'The withdrawal is refused. The error is the first that applies, in this order:'
+                    . ' notPaid, closed, notFound, notPossible, notEnrolled.',
+                content: new OA\Schema(ref: ProgrammeApiErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
+    )]
     public function withdraw(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
         return $this->presentEnrolmentResult(
@@ -91,6 +179,34 @@ class ProgrammeApiController extends AbstractController
         );
     }
 
+    #[OA\Operation\Get(
+        path: '/v3/programme/{programmeId}/participants',
+        operationId: 'programme-api-programme-participants',
+        summary: 'Lists the identifiers of the participants who attend a programme of the event.',
+        description: 'For an autoenrolled programme these are all participants it is meant for, for any other'
+            . ' programme the participants with an enrolment.',
+        tags: ['event'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'programmeId',
+                description: 'Identifier of a programme of the event.',
+                schema: new OA\Schema(type: 'integer', minimum: 0),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Identifiers of the participants who attend the programme.',
+                content: new OA\Schema(ref: ProgrammeApiParticipantIdsDTO::class),
+            ),
+            new OA\Response(
+                response: 404,
+                description: 'The event has no such programme or the programme is deleted, the body is empty.',
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
     public function programmeParticipants(Response $response, Event $authorizedEvent, int $programmeId): Response
     {
         $programme = $this->programmeRepository->findActiveById($programmeId, $authorizedEvent);

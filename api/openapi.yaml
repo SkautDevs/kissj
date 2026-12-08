@@ -23,6 +23,659 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthStatusDTO'
       security: []
+  /v3/deal:
+    post:
+      tags:
+        - deal
+      summary: 'Stores the answers of a Google Form submission as the data of a deal of a participant.'
+      operationId: deal-catch-data-from-google-form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                'TIE code':
+                  type: string
+                  description: 'TIE code of a participant of the event.'
+                slug:
+                  type: string
+                  description: 'Slug of the deal the form belongs to.'
+                enoughPoints:
+                  type: boolean
+                  description: 'Marks the deal done when true or missing, not done when false.'
+              required:
+                - 'TIE code'
+                - slug
+              additionalProperties: true
+        required: true
+      responses:
+        '201':
+          description: 'The deal was saved, the body is empty.'
+        '400':
+          description: 'The body is empty, not valid JSON, or an empty JSON object or array.'
+        '422':
+          description: 'TIE code or slug is missing, no such deal exists or it belongs to another event.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          dealKey: []
+  /v3/device/pairing/start:
+    post:
+      tags:
+        - event
+      summary: 'Starts pairing a device with a participant and returns the codes to show and to poll with.'
+      description: 'A new start for the same device replaces its pending pairing, whose device code then polls expired.'
+      operationId: device-api-pairing-start
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deviceId:
+                  type: string
+                  description: 'Identifier of the device, for example a hash of the session of the app.'
+                  pattern: '^[0-9a-f]{64}$'
+              required:
+                - deviceId
+        required: true
+      responses:
+        '200':
+          description: 'The pairing is started.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceApiPairingStartDTO'
+        '400':
+          description: 'The deviceId is missing or is not 64 lowercase hexadecimal characters.'
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: 'Invalid deviceId'
+        '429':
+          description: 'The event has too many pending pairings, try again later.'
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: 'Too many pending pairings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/device/pairing/poll:
+    post:
+      tags:
+        - event
+      summary: 'Reports the state of a pairing, with the device session token once a participant approved it.'
+      operationId: device-api-pairing-poll
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deviceCode:
+                  type: string
+                  description: 'Device code from the start of the pairing. A missing or unknown code polls expired.'
+              required:
+                - deviceCode
+        required: true
+      responses:
+        '200':
+          description: 'The state of the pairing; an approved pairing carries the device session token.'
+          content:
+            application/json:
+              schema:
+                type: object
+                oneOf:
+                  - { $ref: '#/components/schemas/DeviceApiPairingStatusDTO' }
+                  - { $ref: '#/components/schemas/DeviceApiPairingApprovedDTO' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/device/session/revoke:
+    post:
+      tags:
+        - event
+      summary: 'Ends the device session that the request carries.'
+      operationId: device-api-session-revoke
+      responses:
+        '200':
+          description: 'The session is ended, its token answers 401 from now on.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceApiOkDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+          deviceSession: []
+  /v3/entry/list:
+    get:
+      tags:
+        - entry
+      summary: 'Lists the participants for the entry app, grouped by role.'
+      operationId: entry-list
+      parameters:
+        -
+          name: paidOnly
+          in: query
+          description: '1 or a missing parameter lists only paid participants, 0 lists all; send 0 or 1.'
+          schema:
+            type: string
+            enum:
+              - '0'
+              - '1'
+      responses:
+        '200':
+          description: 'Participants of the event, group leaders carry their group members.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryListDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
+  '/v3/entry/code/{entryCode}':
+    post:
+      tags:
+        - entry
+      summary: 'Marks the participant with the ticket code as entered, or reports the earlier entry.'
+      operationId: entry
+      parameters:
+        -
+          name: entryCode
+          in: path
+          description: 'Entry code of the participant, printed on the ticket.'
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eventSecret:
+                  type: string
+                  description: 'Entry API key of the event of the participant.'
+              required:
+                - eventSecret
+        required: true
+      responses:
+        '200':
+          description: 'The participant ticket with the entry status and the time of the entry.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryTicketDTO'
+        '403':
+          description: 'The participant is unknown, has not paid, or the body lacks a valid eventSecret.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryErrorDTO'
+      security: []
+  '/v3/entry/participant/{participantId}':
+    post:
+      tags:
+        - entry
+      summary: 'Marks one participant as entered.'
+      operationId: entry-participant-from-web-app
+      parameters:
+        -
+          name: participantId
+          in: path
+          description: 'Identifier of a participant of the event.'
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 'The participant was marked as entered, or had already entered earlier.'
+          content:
+            application/json:
+              schema:
+                type: object
+                oneOf:
+                  - { $ref: '#/components/schemas/EntryAlteredParticipantDTO' }
+                  - { $ref: '#/components/schemas/EntryDateTimeDTO' }
+        '403':
+          description: 'The participant does not exist in the event.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
+  '/v3/leave/participant/{participantId}':
+    post:
+      tags:
+        - entry
+      summary: 'Marks one entered participant as left.'
+      operationId: leave-participant-from-web-app
+      parameters:
+        -
+          name: participantId
+          in: path
+          description: 'Identifier of a participant of the event.'
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 'The participant was marked as left, or had already left earlier.'
+          content:
+            application/json:
+              schema:
+                type: object
+                oneOf:
+                  - { $ref: '#/components/schemas/EntryAlteredParticipantDTO' }
+                  - { $ref: '#/components/schemas/EntryDateTimeDTO' }
+        '403':
+          description: 'The participant does not exist in the event or has not entered yet.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
+  '/v3/entry/group/{participantId}':
+    post:
+      tags:
+        - entry
+      summary: 'Marks the leader and the members of the group as entered.'
+      operationId: entry-group-from-web-app
+      parameters:
+        -
+          name: participantId
+          in: path
+          description: 'Identifier of a group leader of the event.'
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 'The group members that were not entered yet are marked as entered.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryAlteredParticipantsDTO'
+        '403':
+          description: 'The participant does not exist in the event or does not lead a group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
+  '/v3/leave/group/{participantId}':
+    post:
+      tags:
+        - entry
+      summary: 'Marks the entered leader and members of the group as left.'
+      operationId: leave-group-from-web-app
+      parameters:
+        -
+          name: participantId
+          in: path
+          description: 'Identifier of a group leader of the event.'
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 'The entered group members that had not left yet are marked as left.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryAlteredParticipantsDTO'
+        '403':
+          description: 'The participant does not exist in the event or does not lead a group.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
+  '/v3/event/{eventSlug}/stats':
+    get:
+      tags:
+        - public
+      summary: 'Gets the public capacity and entry counts of the event.'
+      operationId: event-stats-api
+      parameters:
+        -
+          name: eventSlug
+          in: path
+          description: 'Slug of the event.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Counts of participants of the event, cacheable for 60 seconds.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventStatsDTO'
+        '404':
+          description: 'No event has this slug, the body is empty.'
+      security: []
+  /v3/participant/roles:
+    get:
+      tags:
+        - event
+      summary: 'Lists the identifiers of the participants with their own login who are not cancelled, by role.'
+      description: 'Only participants whose user is open, closed, approved or paid are listed. Patrol participants and technical team participants have no own login and are left out. A role without participants is left out.'
+      operationId: participant-api-roles
+      responses:
+        '200':
+          description: 'Roles that have participants, each with the identifiers of its participants.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantApiRolesDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/participant/subcamps:
+    get:
+      tags:
+        - event
+      summary: 'Lists the identifiers of the participants with their own login who are not cancelled, by subcamp.'
+      description: 'Only participants whose user is open, closed, approved or paid are listed. Only patrol leaders, troop leaders and troop participants have a subcamp, a troop participant has the subcamp of its leader. Participants without a subcamp, subcamps the event does not offer and subcamps without participants are left out.'
+      operationId: participant-api-subcamps
+      responses:
+        '200':
+          description: 'Subcamps that have participants, each with the identifiers of its participants.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantApiSubcampsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/vendor/bearercheck:
+    post:
+      tags:
+        - vendor
+      summary: 'Checks that the vendor API key is valid.'
+      operationId: vendor-bearer-check
+      responses:
+        '200':
+          description: 'The key belongs to an event, the body is empty.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          vendorKey: []
+  '/v3/vendor/participant/{tieCode}':
+    get:
+      tags:
+        - vendor
+      summary: 'Gets the data of a participant of the event for a vendor, found by TIE code.'
+      description: 'Only the health key of the event adds the health fields to the participant.'
+      operationId: vendor-participant-by-tie-code
+      parameters:
+        -
+          name: tieCode
+          in: path
+          description: 'TIE code of a participant of the event.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The participant of the event.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VendoredParticipantResponseDTO'
+        '404':
+          description: 'No participant of the event has this TIE code.'
+        '500':
+          description: 'The participant data could not be encoded to JSON.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          vendorKey: []
+  '/v3/programme/image/{filename}':
+    get:
+      tags:
+        - event
+      summary: 'Gets the full image of a programme.'
+      description: 'Use the URL from the images of a programme. The random filename is the only credential, a found image may be cached for good.'
+      operationId: programme-api-image
+      parameters:
+        -
+          name: filename
+          in: path
+          description: 'Filename of the image, taken from the url of a programme image.'
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{32}$'
+      responses:
+        '200':
+          description: 'The image with the content type stored at its upload. Images uploaded since programmes have several images are WebP or JPEG. An older original keeps the type its upload stored: usually JPEG, PNG or GIF, but that upload did not always check the type, so any other type is possible.'
+          content:
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+            image/gif:
+              schema:
+                type: string
+                contentMediaType: image/gif
+            '*/*':
+              schema:
+                type: string
+        '404':
+          description: 'No image of a programme that is not deleted, of an event with eventApp, has this filename, or its file cannot be read. The body is empty.'
+      security: []
+  '/v3/programme/image/{filename}/thumb':
+    get:
+      tags:
+        - event
+      summary: 'Gets the thumbnail of an image of a programme, a square of 256 pixels.'
+      description: 'Use the URL from the images of a programme. The random filename is the only credential, a found thumbnail may be cached for good.'
+      operationId: programme-api-image-thumb
+      parameters:
+        -
+          name: filename
+          in: path
+          description: 'Filename of the full image, taken from the thumbUrl of a programme image.'
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{32}$'
+      responses:
+        '200':
+          description: 'The thumbnail, WebP or JPEG.'
+          content:
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+        '404':
+          description: 'No image of a programme that is not deleted, of an event with eventApp, has this filename, or no thumbnail can be made from it. The body is empty. When the image exists but has no thumbnail, the answer may be cached for an hour.'
+      security: []
+  /v3/programme/list:
+    get:
+      tags:
+        - event
+      summary: 'Lists the sections, places, subcamps and programmes of the event, with its enrolment window.'
+      operationId: programme-api-list
+      responses:
+        '200':
+          description: 'Sections, places, subcamps and programmes of the event.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiListDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/programme/participant/session:
+    get:
+      tags:
+        - event
+      summary: 'Gets the participant of the device session and the programmes they are enrolled in.'
+      operationId: programme-api-participant-by-session
+      responses:
+        '200':
+          description: 'The participant and the programmes they are enrolled in, autoenrolled ones excluded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiParticipantProgrammesDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+          deviceSession: []
+  '/v3/programme/{programmeId}/enrol':
+    post:
+      tags:
+        - event
+      summary: 'Enrols the participant of the device session in a programme.'
+      operationId: programme-api-enrol
+      parameters:
+        -
+          name: programmeId
+          in: path
+          description: 'Identifier of a programme of the event.'
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: 'The participant is enrolled in the programme.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiOkDTO'
+        '400':
+          description: 'The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+          deviceSession: []
+  '/v3/programme/{programmeId}/withdraw':
+    post:
+      tags:
+        - event
+      summary: 'Withdraws the participant of the device session from a programme.'
+      operationId: programme-api-withdraw
+      parameters:
+        -
+          name: programmeId
+          in: path
+          description: 'Identifier of a programme of the event.'
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: 'The participant is withdrawn from the programme.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiOkDTO'
+        '400':
+          description: 'The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, notEnrolled.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+          deviceSession: []
+  '/v3/programme/{programmeId}/participants':
+    get:
+      tags:
+        - event
+      summary: 'Lists the identifiers of the participants who attend a programme of the event.'
+      description: 'For an autoenrolled programme these are all participants it is meant for, for any other programme the participants with an enrolment.'
+      operationId: programme-api-programme-participants
+      parameters:
+        -
+          name: programmeId
+          in: path
+          description: 'Identifier of a programme of the event.'
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: 'Identifiers of the participants who attend the programme.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiParticipantIdsDTO'
+        '404':
+          description: 'The event has no such programme or the programme is deleted, the body is empty.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
 components:
   schemas:
     HealthStatusDTO:
@@ -30,11 +683,824 @@ components:
       properties:
         status:
           type: string
-          description: 'Either ok or error.'
+          description: 'Health of the application.'
+          enum:
+            - ok
+            - error
           example: ok
       required:
         - status
+    DeviceApiOkDTO:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: 'Always true.'
+          enum:
+            - true
+      required:
+        - ok
+    DeviceApiPairingApprovedDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'The participant approved the pairing.'
+          enum:
+            - approved
+        sessionToken:
+          type: string
+          description: 'Device session token, sent as the deviceSession credential. Stop polling after this answer: a repeat poll within a minute returns a new token and the earlier one stops working.'
+          pattern: '^[0-9a-f]{64}$'
+        expiresAt:
+          type: string
+          format: date-time
+          description: 'Time the device session expires as an ISO 8601 (Atom) timestamp.'
+      required:
+        - status
+        - sessionToken
+        - expiresAt
+    DeviceApiPairingStartDTO:
+      type: object
+      properties:
+        deviceCode:
+          type: string
+          description: 'Secret code to poll the pairing with, never shown to anyone.'
+          pattern: '^[0-9a-f]{32}$'
+        userCode:
+          type: string
+          description: 'Code the participant enters on the kissj dashboard, six digits without a separator.'
+          pattern: '^[0-9]{6}$'
+        verificationUrl:
+          type: string
+          format: uri
+          description: 'Absolute URL of the pairing card on the kissj dashboard of the event.'
+        expiresAt:
+          type: string
+          format: date-time
+          description: 'Time both codes expire as an ISO 8601 (Atom) timestamp, one hour after the start.'
+        interval:
+          type: integer
+          description: 'Seconds to wait between two polls.'
+      required:
+        - deviceCode
+        - userCode
+        - verificationUrl
+        - expiresAt
+        - interval
+    DeviceApiPairingStatusDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'pending: not approved yet. slowDown: polled sooner than the interval, poll again later. expired: the code is expired, used, unknown or replaced, start a new pairing.'
+          enum:
+            - pending
+            - slowDown
+            - expired
+      required:
+        - status
+    EntryAlteredParticipantDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'Entry status after the change, depends on whether the route made an entry or a leave.'
+          enum:
+            - valid
+            - left
+        alteredParticipantId:
+          type: integer
+          description: 'Identifier of the participant that was changed.'
+      required:
+        - status
+        - alteredParticipantId
+    EntryAlteredParticipantsDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'Entry status the group members were moved to, depends on whether the route made an entry or a leave.'
+          enum:
+            - valid
+            - left
+        alteredParticipantIds:
+          type: array
+          description: 'Identifiers of the group members that were changed, empty when nobody needed a change.'
+          items:
+            type: integer
+      required:
+        - status
+        - alteredParticipantIds
+    EntryDateTimeDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'Answered by entry-participant-from-web-app when an earlier entry exists and by leave-participant-from-web-app when a leave exists.'
+          enum:
+            - used
+            - valid
+        entryDateTime:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: 'Time the participant entered as an ISO 8601 (Atom) timestamp, null when answering a leave.'
+      required:
+        - status
+        - entryDateTime
+    EntryErrorDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'Status of a refused request.'
+          enum:
+            - invalid
+        reason:
+          type: string
+          description: 'English reason the request was refused, for humans and logs. The text can change, apps must check status.'
+          examples:
+            - 'participant not found'
+            - 'invalid event secret'
+            - 'participant not paid'
+      required:
+        - status
+        - reason
+    EntryListDTO:
+      type: object
+      properties:
+        eventName:
+          type: string
+          description: 'Human readable name of the event.'
+        eventSlug:
+          type: string
+          description: 'URL slug of the event.'
+        roles:
+          description: 'Participants keyed by role then by identifier, an empty array when there are none.'
+          anyOf:
+            -
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties:
+                  $ref: '#/components/schemas/EntryParticipant'
+                minProperties: 1
+              propertyNames:
+                enum:
+                  - pl
+                  - tl
+                  - ist
+                  - guest
+                  - ot
+                  - ttl
+            -
+              type: array
+              items: {  }
+              maxItems: 0
+      required:
+        - eventName
+        - eventSlug
+        - roles
+    EntryTicketDTO:
+      type: object
+      properties:
+        eventName:
+          type: string
+          description: 'Human readable name of the event of the participant.'
+        fullName:
+          type: string
+          description: 'Full name of the participant, plain text.'
+        email:
+          type:
+            - string
+            - 'null'
+          description: 'Email of the participant, null when none.'
+        ageAtEventStart:
+          type:
+            - integer
+            - 'null'
+          description: 'Age in whole years on the first day of the event, null when the birth date is unknown.'
+        tshirtShape:
+          type:
+            - string
+            - 'null'
+          description: 'Translated t-shirt shape, null when the participant has no t-shirt.'
+        tshirtSize:
+          type:
+            - string
+            - 'null'
+          description: 'Translated t-shirt size, null when the participant has no t-shirt.'
+        status:
+          type: string
+          description: 'Whether this scan is the first entry of the participant or a repeated one.'
+          enum:
+            - valid
+            - used
+        entryDateTime:
+          type: string
+          format: date-time
+          description: 'Time the participant entered as an ISO 8601 (Atom) timestamp.'
+      required:
+        - eventName
+        - fullName
+        - email
+        - ageAtEventStart
+        - tshirtShape
+        - tshirtSize
+        - status
+        - entryDateTime
+    EntryParticipant:
+      type: object
+      properties:
+        participants:
+          description: 'Group members keyed by identifier, an empty array when the participant leads no group.'
+          anyOf:
+            -
+              type: object
+              additionalProperties:
+                $ref: '#/components/schemas/EntryParticipant'
+            -
+              type: array
+              items: {  }
+              maxItems: 0
+          default: []
+        id:
+          type: integer
+          description: 'Participant identifier used by the entry and leave routes.'
+        firstname:
+          type: string
+          description: 'First name, empty when not filled in.'
+        lastname:
+          type: string
+          description: 'Last name, empty when not filled in.'
+        nickname:
+          type: string
+          description: 'Nickname, empty when none is set.'
+        patrolName:
+          type: string
+          description: 'Name of the patrol the participant belongs to, empty when there is none.'
+        tieCode:
+          type: string
+          description: 'TIE code printed on the participant ticket.'
+        birthDate:
+          type: object
+          description: 'Birth date as a serialized PHP DateTime, the current time when unknown.'
+          properties:
+            date:
+              type: string
+              description: 'Local date and time as Y-m-d H:i:s.u, midnight for a known birth date.'
+              example: '2008-05-17 00:00:00.000000'
+            timezone_type:
+              type: integer
+              description: '3 means timezone is a zone identifier.'
+            timezone:
+              type: string
+              description: 'Timezone identifier of the date.'
+          required:
+            - date
+            - timezone_type
+            - timezone
+        entryStatus:
+          $ref: '#/components/schemas/EntryStatus'
+          description: 'valid when not entered yet, used when entered, left when the participant has left.'
+        sfh:
+          type: boolean
+          description: 'True when the participant has signed the SFH deal.'
+        tshirtShape:
+          type:
+            - string
+            - 'null'
+          description: 'Translated t-shirt shape, null when the participant has no t-shirt.'
+        tshirtSize:
+          type:
+            - string
+            - 'null'
+          description: 'Translated t-shirt size, null when the participant has no t-shirt.'
+      required:
+        - participants
+        - id
+        - firstname
+        - lastname
+        - nickname
+        - patrolName
+        - tieCode
+        - birthDate
+        - entryStatus
+        - sfh
+        - tshirtShape
+        - tshirtSize
+    EventStatsCapacityDTO:
+      type: object
+      properties:
+        used:
+          type: integer
+          description: 'Number of closed, approved and paid participants of the role group. Under total: of all roles, without troop participants who are not in a troop.'
+        max:
+          type:
+            - integer
+            - 'null'
+          description: 'Sum of the role maximums of the role group, null when a role has no maximum or the capacity is counted per contingent. Under total: the maximum of closed participants of the event, null when not set.'
+      required:
+        - used
+        - max
+    EventStatsDTO:
+      type: object
+      properties:
+        event:
+          $ref: '#/components/schemas/EventStatsEventDTO'
+        capacity:
+          type: object
+          description: 'Capacity by key: total, plus one key per role group enabled for the event.'
+          additionalProperties:
+            $ref: '#/components/schemas/EventStatsCapacityDTO'
+        entered:
+          type: integer
+          description: 'Number of participants that have entered the event.'
+        generatedAt:
+          type: string
+          format: date-time
+          description: 'Time the statistics were computed as an ISO 8601 (Atom) timestamp.'
+      required:
+        - event
+        - capacity
+        - entered
+        - generatedAt
+    EventStatsEventDTO:
+      type: object
+      properties:
+        name:
+          type: string
+          description: 'Human readable name of the event.'
+      required:
+        - name
+    ParticipantApiRoleDTO:
+      type: object
+      properties:
+        role:
+          type: string
+          description: 'Participant role, one of the roles with an own login.'
+          enum:
+            - pl
+            - tl
+            - tp
+            - ist
+            - guest
+            - ot
+            - ttl
+        participantIds:
+          type: array
+          description: 'Identifiers of the participants with this role, ascending.'
+          items:
+            type: integer
+      required:
+        - role
+        - participantIds
+    ParticipantApiRolesDTO:
+      type: object
+      properties:
+        roles:
+          type: array
+          description: 'Roles that have participants, in the order pl, tl, tp, ist, guest, ot, ttl.'
+          items:
+            $ref: '#/components/schemas/ParticipantApiRoleDTO'
+      required:
+        - roles
+    ParticipantApiSubcampDTO:
+      type: object
+      properties:
+        subcamp:
+          type: string
+          description: 'Subcamp code.'
+        participantIds:
+          type: array
+          description: 'Identifiers of the participants in this subcamp, ascending.'
+          items:
+            type: integer
+      required:
+        - subcamp
+        - participantIds
+    ParticipantApiSubcampsDTO:
+      type: object
+      properties:
+        subcamps:
+          type: array
+          description: 'Subcamps that have participants, in the option order of the event.'
+          items:
+            $ref: '#/components/schemas/ParticipantApiSubcampDTO'
+      required:
+        - subcamps
+    VendoredParticipantResponseDTO:
+      type: object
+      properties:
+        participant:
+          type: string
+          description: 'The participant encoded as JSON text.'
+          contentMediaType: application/json
+          contentSchema:
+            $ref: '#/components/schemas/VendoredParticipantType'
+      required:
+        - participant
+    VendoredParticipantType:
+      type: object
+      properties:
+        role:
+          type:
+            - string
+            - 'null'
+          description: 'Role code such as pl or ist, norole when the participant has none.'
+        name:
+          type:
+            - string
+            - 'null'
+          description: 'First name.'
+        surname:
+          type:
+            - string
+            - 'null'
+          description: 'Last name.'
+        birthdate:
+          type:
+            - string
+            - 'null'
+          description: 'Birth date as Y-m-d.'
+        nickname:
+          type:
+            - string
+            - 'null'
+          description: 'Nickname, null when not set.'
+        leaderName:
+          type:
+            - string
+            - 'null'
+          description: 'Full name of the troop leader, null for participants outside a troop.'
+        leaderSurname:
+          type:
+            - string
+            - 'null'
+          description: 'Always null.'
+        leaderContact:
+          type:
+            - string
+            - 'null'
+          description: 'Phone number of the troop leader, null for participants outside a troop.'
+        psychicalHealth:
+          type:
+            - string
+            - 'null'
+          description: 'Psychical health problems, null without the health key.'
+        physicalHealth:
+          type:
+            - string
+            - 'null'
+          description: 'Physical health problems, null without the health key.'
+        medicaments:
+          type:
+            - string
+            - 'null'
+          description: 'Medicaments taken, null without the health key.'
+      required:
+        - role
+        - name
+        - surname
+        - birthdate
+        - nickname
+        - leaderName
+        - leaderSurname
+        - leaderContact
+        - psychicalHealth
+        - physicalHealth
+        - medicaments
+    ProgrammeApiEnrolmentWindowDTO:
+      type: object
+      properties:
+        start:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: 'Start of the enrolment window as an ISO 8601 (Atom) timestamp, null when not set.'
+        end:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: 'End of the enrolment window as an ISO 8601 (Atom) timestamp, null when not set.'
+      required:
+        - start
+        - end
+    ProgrammeApiErrorDTO:
+      type: object
+      properties:
+        error:
+          type: string
+          description: 'Code of the refusal. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant. alreadyEnrolled and notEnrolled: the participant already has, or does not have, the programme. conflict: it overlaps with a programme of the same exclusive section the participant has. full: no capacity is left.'
+          enum:
+            - notPaid
+            - closed
+            - notFound
+            - notPossible
+            - wrongRole
+            - wrongSubcamp
+            - alreadyEnrolled
+            - notEnrolled
+            - conflict
+            - full
+      required:
+        - error
+    ProgrammeApiImageDTO:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: 'Absolute URL of the full image.'
+        thumbUrl:
+          type: string
+          format: uri
+          description: 'Absolute URL of the thumbnail.'
+        alt:
+          type: string
+          description: 'Alternative text of the image, may be empty.'
+      required:
+        - url
+        - thumbUrl
+        - alt
+    ProgrammeApiListDTO:
+      type: object
+      properties:
+        sections:
+          type: array
+          description: 'Programme sections of the event, in their sort order.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiSectionDTO'
+        places:
+          type: array
+          description: 'Places of the event, used or not, by name then identifier.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiPlaceDTO'
+        subcamps:
+          type: array
+          description: 'Subcamp options of the event in their option order, empty when the event has none.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiSubcampDTO'
+        programmes:
+          type: array
+          description: 'Programmes of the event that are not deleted, autoenrolled ones included, by start.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiProgrammeDTO'
+        enrolment:
+          $ref: '#/components/schemas/ProgrammeApiEnrolmentWindowDTO'
+      required:
+        - sections
+        - places
+        - subcamps
+        - programmes
+        - enrolment
+    ProgrammeApiOkDTO:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          description: 'Always true.'
+          enum:
+            - true
+      required:
+        - ok
+    ProgrammeApiParticipantDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Participant identifier.'
+        nickname:
+          type:
+            - string
+            - 'null'
+          description: 'Nickname of the participant, null when none is set.'
+        role:
+          type:
+            - string
+            - 'null'
+          description: 'Role of the participant, null when it has none.'
+          enum:
+            - ist
+            - pl
+            - pp
+            - guest
+            - tl
+            - tp
+            - ot
+            - ttl
+            - ttp
+            - null
+        subcamp:
+          type:
+            - string
+            - 'null'
+          description: 'Subcamp code of the participant, of the leader for a troop participant, null when none.'
+      required:
+        - id
+        - nickname
+        - role
+        - subcamp
+    ProgrammeApiParticipantIdsDTO:
+      type: object
+      properties:
+        participantIds:
+          type: array
+          description: 'Identifiers of the participants who attend the programme.'
+          items:
+            type: integer
+      required:
+        - participantIds
+    ProgrammeApiParticipantProgrammesDTO:
+      type: object
+      properties:
+        participant:
+          $ref: '#/components/schemas/ProgrammeApiParticipantDTO'
+        programmes:
+          type: array
+          description: 'Programmes the participant is enrolled in, autoenrolled ones excluded, by start.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiProgrammeDTO'
+      required:
+        - participant
+        - programmes
+    ProgrammeApiPlaceDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Place identifier.'
+        name:
+          type: string
+          description: 'Place name, unique within the event.'
+        lat:
+          type:
+            - number
+            - 'null'
+          format: float
+          description: 'WGS84 latitude, null exactly when lng is null.'
+        lng:
+          type:
+            - number
+            - 'null'
+          format: float
+          description: 'WGS84 longitude, null exactly when lat is null.'
+      required:
+        - id
+        - name
+        - lat
+        - lng
+    ProgrammeApiProgrammeDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Programme identifier.'
+        name:
+          type: string
+          description: 'Programme title, plain text.'
+        sectionId:
+          type: integer
+          description: 'Identifier of the section the programme belongs to.'
+        description:
+          type: string
+          description: 'Programme description, plain text where line breaks are meaningful, may be empty.'
+        place:
+          type: string
+          description: 'Name of the place of the programme, an empty string when it has none.'
+        placeId:
+          type:
+            - integer
+            - 'null'
+          description: 'Identifier of the place of the programme, null when it has none.'
+        start:
+          type: string
+          format: date-time
+          description: 'Start of the programme as an ISO 8601 (Atom) timestamp.'
+        end:
+          type: string
+          format: date-time
+          description: 'End of the programme as an ISO 8601 (Atom) timestamp.'
+        isAutoenrolled:
+          type: boolean
+          description: 'True when the programme is fixed for every participant of its roles and subcamps and nobody enrols in it.'
+        targetRoles:
+          type: array
+          description: 'Participant roles the programme is meant for.'
+          items:
+            type: string
+            enum:
+              - ist
+              - pl
+              - pp
+              - guest
+              - tl
+              - tp
+              - ot
+              - ttl
+              - ttp
+        targetSubcamps:
+          type: array
+          description: 'Subcamp codes the programme is meant for, empty when it is meant for every subcamp.'
+          items:
+            type: string
+        images:
+          type: array
+          description: 'Images of the programme in display order.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiImageDTO'
+      required:
+        - id
+        - name
+        - sectionId
+        - description
+        - place
+        - placeId
+        - start
+        - end
+        - isAutoenrolled
+        - targetRoles
+        - targetSubcamps
+        - images
+    ProgrammeApiSectionDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Section identifier.'
+        name:
+          type: string
+          description: 'Section name.'
+        description:
+          type:
+            - string
+            - 'null'
+          description: 'Longer text about the section, null when none is set.'
+      required:
+        - id
+        - name
+        - description
+    ProgrammeApiSubcampDTO:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 'Subcamp code, as in targetSubcamps.'
+        name:
+          type: string
+          description: 'Czech name of the subcamp whatever the language of the request, the code when it has none.'
+      required:
+        - code
+        - name
+    EntryStatus:
+      type: string
+      enum:
+        - valid
+        - used
+        - invalid
+        - left
+  responses:
+    Unauthorized:
+      description: 'The API key or the device session is missing or wrong. The body is empty or a plain text reason whatever the Content-Type says.'
+  securitySchemes:
+    eventKey:
+      type: http
+      description: 'API key of eventApp.'
+      scheme: bearer
+    entryKey:
+      type: http
+      description: 'API key of the entry app.'
+      scheme: bearer
+    vendorKey:
+      type: http
+      description: 'API key of vendor terminals.'
+      scheme: bearer
+    dealKey:
+      type: http
+      description: 'API key of the deal Google Form.'
+      scheme: bearer
+    deviceSession:
+      type: apiKey
+      description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device: device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no eventKey any more.'
+      name: X-Kissj-Device-Session
+      in: header
 tags:
+  -
+    name: event
+    description: 'Used by eventApp, the self-service app of event participants.'
+  -
+    name: entry
+    description: 'Used by the entry app at the event gate.'
+  -
+    name: vendor
+    description: 'Used by vendor terminals.'
+  -
+    name: deal
+    description: 'Used by the deal Google Form.'
   -
     name: public
     description: 'Open to anyone, no key needed.'
