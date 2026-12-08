@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: 'KISSJ API'
+  version: 1.0.0
+paths:
+  /v3/kissj/health:
+    get:
+      tags:
+        - public
+      summary: 'Reports whether the application can reach its database.'
+      operationId: health
+      responses:
+        '200':
+          description: 'The database answers.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatusDTO'
+        '500':
+          description: 'The database ping failed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatusDTO'
+      security: []
+components:
+  schemas:
+    HealthStatusDTO:
+      type: object
+      properties:
+        status:
+          type: string
+          description: 'Either ok or error.'
+          example: ok
+      required:
+        - status
+tags:
+  -
+    name: public
+    description: 'Open to anyone, no key needed.'
