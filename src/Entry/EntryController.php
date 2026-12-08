@@ -24,6 +24,7 @@ use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\TshirtService;
 use kissj\User\UserStatus;
 use LogicException;
+use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -36,6 +37,28 @@ class EntryController extends AbstractController
     ) {
     }
 
+    #[OA\Operation\Get(
+        path: '/v3/entry/list',
+        operationId: 'entry-list',
+        summary: 'Lists the participants for the entry app, grouped by role.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Query(
+                name: 'paidOnly',
+                description: '1 or a missing parameter lists only paid participants, 0 lists all; send 0 or 1.',
+                schema: new OA\Schema(type: 'string', enum: ['0', '1']),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Participants of the event, group leaders carry their group members.',
+                content: new OA\Schema(ref: EntryListDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('entryKey')],
+    )]
     public function list(
         Request $request,
         Response $response,
@@ -63,6 +86,44 @@ class EntryController extends AbstractController
         );
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/entry/code/{entryCode}',
+        operationId: 'entry',
+        summary: 'Marks the participant with the ticket code as entered, or reports the earlier entry.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'entryCode',
+                description: 'Entry code of the participant, printed on the ticket.',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\Schema(
+                properties: [
+                    new OA\Property(property: 'eventSecret', schema: new OA\Schema(
+                        description: 'Entry API key of the event of the participant.',
+                        type: 'string',
+                    )),
+                ],
+                required: ['eventSecret'],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant ticket with the entry status and the time of the entry.',
+                content: new OA\Schema(ref: EntryTicketDTO::class),
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'The participant is unknown, has not paid, or the body lacks a valid eventSecret.',
+                content: new OA\Schema(ref: EntryErrorDTO::class),
+            ),
+        ],
+        security: [],
+    )]
     public function entry(
         Request $request,
         Response $response,
@@ -110,6 +171,36 @@ class EntryController extends AbstractController
         ));
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/entry/participant/{participantId}',
+        operationId: 'entry-participant-from-web-app',
+        summary: 'Marks one participant as entered.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'participantId',
+                description: 'Identifier of a participant of the event.',
+                schema: new OA\Schema(type: 'integer'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant was marked as entered, or had already entered earlier.',
+                content: new OA\Schema(type: 'object', oneOf: [
+                    new OA\Schema(ref: EntryAlteredParticipantDTO::class),
+                    new OA\Schema(ref: EntryDateTimeDTO::class),
+                ]),
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'The participant does not exist in the event.',
+                content: new OA\Schema(ref: EntryErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('entryKey')],
+    )]
     public function entryParticipantFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -138,6 +229,36 @@ class EntryController extends AbstractController
         );
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/leave/participant/{participantId}',
+        operationId: 'leave-participant-from-web-app',
+        summary: 'Marks one entered participant as left.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'participantId',
+                description: 'Identifier of a participant of the event.',
+                schema: new OA\Schema(type: 'integer'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant was marked as left, or had already left earlier.',
+                content: new OA\Schema(type: 'object', oneOf: [
+                    new OA\Schema(ref: EntryAlteredParticipantDTO::class),
+                    new OA\Schema(ref: EntryDateTimeDTO::class),
+                ]),
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'The participant does not exist in the event or has not entered yet.',
+                content: new OA\Schema(ref: EntryErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('entryKey')],
+    )]
     public function leaveParticipantFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -238,6 +359,33 @@ class EntryController extends AbstractController
 
         return array_merge([$leader], $groupParticipants);
     }
+    #[OA\Operation\Post(
+        path: '/v3/entry/group/{participantId}',
+        operationId: 'entry-group-from-web-app',
+        summary: 'Marks the leader and the members of the group as entered.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'participantId',
+                description: 'Identifier of a group leader of the event.',
+                schema: new OA\Schema(type: 'integer'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The group members that were not entered yet are marked as entered.',
+                content: new OA\Schema(ref: EntryAlteredParticipantsDTO::class),
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'The participant does not exist in the event or does not lead a group.',
+                content: new OA\Schema(ref: EntryErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('entryKey')],
+    )]
     public function entryGroupFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -265,6 +413,33 @@ class EntryController extends AbstractController
         );
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/leave/group/{participantId}',
+        operationId: 'leave-group-from-web-app',
+        summary: 'Marks the entered leader and members of the group as left.',
+        tags: ['entry'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'participantId',
+                description: 'Identifier of a group leader of the event.',
+                schema: new OA\Schema(type: 'integer'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The entered group members that had not left yet are marked as left.',
+                content: new OA\Schema(ref: EntryAlteredParticipantsDTO::class),
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'The participant does not exist in the event or does not lead a group.',
+                content: new OA\Schema(ref: EntryErrorDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('entryKey')],
+    )]
     public function leaveGroupFromWebApp(
         Response $response,
         Event $authorizedEvent,

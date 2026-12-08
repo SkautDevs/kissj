@@ -8,6 +8,7 @@ use kissj\AbstractController;
 use kissj\Event\Event;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Troop\TroopParticipant;
+use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 
 class ParticipantVendorController extends AbstractController
@@ -17,6 +18,47 @@ class ParticipantVendorController extends AbstractController
     ) {
     }
 
+    #[OA\Operation\Post(
+        path: '/v3/vendor/bearercheck',
+        operationId: 'vendor-bearer-check',
+        summary: 'Checks that the vendor API key is valid.',
+        tags: ['vendor'],
+        responses: [
+            new OA\Response(response: 200, description: 'The key belongs to an event, the body is empty.'),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('vendorKey')],
+    )]
+    public function bearerCheck(Response $response): Response
+    {
+        return $response->withStatus(200);
+    }
+
+    #[OA\Operation\Get(
+        path: '/v3/vendor/participant/{tieCode}',
+        operationId: 'vendor-participant-by-tie-code',
+        summary: 'Gets the data of a participant of the event for a vendor, found by TIE code.',
+        description: 'Only the health key of the event adds the health fields to the participant.',
+        tags: ['vendor'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'tieCode',
+                description: 'TIE code of a participant of the event.',
+                schema: new OA\Schema(type: 'string'),
+            ),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant of the event.',
+                content: new OA\Schema(ref: VendoredParticipantResponseDTO::class),
+            ),
+            new OA\Response(response: 404, description: 'No participant of the event has this TIE code.'),
+            new OA\Response(response: 500, description: 'The participant data could not be encoded to JSON.'),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('vendorKey')],
+    )]
     public function retrieveParticipantByTieCode(
         Response $response,
         Event $authorizedEvent,

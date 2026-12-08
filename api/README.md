@@ -1,0 +1,86 @@
+# KISSJ API contract
+
+`openapi.yaml` describes the `/v3` JSON API that apps use to talk to KISSJ. It is read by the people who write
+those apps. It is generated from attributes in the code: never edit it by hand, run `composer openapi`.
+The fields of requests and responses live only in the YAML.
+
+## Client types and credentials
+
+Every operation has one tag, the type of client that calls it.
+
+| Tag      | Client                                   | Credential                      |
+|----------|------------------------------------------|---------------------------------|
+| `event`  | eventApp, the self-service app           | `eventKey`, `deviceSession`     |
+| `entry`  | the entry app at the event gate          | `entryKey`, see below           |
+| `vendor` | vendor terminals                         | `vendorKey`                     |
+| `deal`   | the deal Google Form                     | `dealKey`                       |
+| `public` | anyone                                   | none                            |
+
+A key belongs to one event and is sent as `Authorization: Bearer <key>`. The event is found by the key.
+The route `entry` (`POST /v3/entry/code/{entryCode}`) is tagged `entry` but needs no header: it takes the entry
+key as `eventSecret` in the JSON body. Each event has a second vendor key, the health key; only with it are the
+health fields filled.
+
+Operations that act for one participant also need `deviceSession`: a device session token in the header
+`X-Kissj-Device-Session`, sent together with the `eventKey`. eventApp gets the token by pairing a device, see the
+flow below. The token belongs to one participant. It stays valid for six months after its last use, until it is
+revoked, the participant is cancelled or the event has no `eventKey` any more. The image routes of programmes are
+tagged `event` but need no credential: the random filename is the capability.
+
+## Conventions
+
+- Bodies are JSON when there is a body, except images and a few plain text errors; some statuses answer with an
+  empty body, see the YAML.
+- A wrong or missing key or device session gives 401. Its body is empty or a plain text reason whatever the
+  `Content-Type` says, it is not meant for parsing.
+- Clients must ignore properties they do not know. New properties can appear in any minor version.
+- There is no push. Apps poll.
+
+## Flows
+
+The entry app:
+
+1. Call `entry-list` to get the participants of the event, grouped by role. Group leaders carry their members.
+2. At the gate, call `entry` with the code from the ticket, or `entry-participant-from-web-app` or
+   `entry-group-from-web-app` with an identifier from the list.
+3. When someone leaves, call `leave-participant-from-web-app` or `leave-group-from-web-app`.
+
+Device pairing in eventApp:
+
+1. Call `device-api-pairing-start` with an identifier of the device. Show the participant the user code and the
+   verification URL.
+2. The participant logs in to KISSJ, opens the URL and enters the user code. This approves the pairing.
+3. Meanwhile call `device-api-pairing-poll` with the device code, no sooner than the interval. Once the answer is
+   `approved`, keep its session token on the server and send it as `deviceSession` from then on. Stop polling
+   after this answer: a repeat poll within a minute returns a new token and the earlier one stops working.
+4. If the answer is `expired`, start a new pairing.
+5. When the participant logs out, call `device-api-session-revoke`. A 401 on a session call with a valid
+   `eventKey` means the session has ended.
+
+Programme enrolment in eventApp:
+
+1. Call `programme-api-list` to show the sections, places and programmes and the enrolment window.
+2. Call `programme-api-participant-by-session` to show the participant and the programmes they are enrolled in.
+3. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. A refusal answers 400 with an error code.
+4. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
+   `participant-api-roles` or `participant-api-subcamps`.
+5. Load the images of programmes directly from the URLs in the list.
+
+## Versioning
+
+The whole API has one version, `info.version` in the YAML, and it follows semantic versioning.
+
+- Major: a breaking change. Removing or renaming a route, parameter or property, narrowing a type or an enum,
+  making an optional input required, changing the meaning of a value.
+- Minor: a compatible addition. A new route, an optional input, a new response property, a new enum value
+  in a response.
+- Patch: a change of documentation only.
+
+Expand first and contract later: add the new form, let the apps move, then remove the old one. Nothing is removed
+while an event that uses it is running. The history of the contract is `git log -p api/openapi.yaml`.
+
+## Not in the contract
+
+Five routes under `/v3` are used only by the first-party web client, not by apps: `admin-change-note`,
+`admin-approve-json`, `admin-confirm-payment-json`, `admin-programme-assign-json` and
+`admin-programme-remove-json`. They can change without a version.

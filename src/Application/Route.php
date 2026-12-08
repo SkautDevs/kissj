@@ -63,7 +63,6 @@ use kissj\Skautis\SkautisController;
 use kissj\User\UserController;
 use Psr\Container\ContainerInterface;
 use Slim\App;
-use Slim\Psr7\Response;
 use Slim\Routing\RouteCollectorProxy;
 
 class Route
@@ -723,9 +722,7 @@ class Route
             })->add(EntryApiKeyMiddleware::class)->add(AddCorsHeaderForAppDomainsMiddleware::class);
 
             $app->group('/vendor', function (RouteCollectorProxy $app) {
-                $app->map(['POST', 'OPTIONS'], '/bearercheck', function (Response $response) {
-                    return $response->withStatus(200);
-                })
+                $app->map(['POST', 'OPTIONS'], '/bearercheck', ParticipantVendorController::class . '::bearerCheck')
                     ->setName('vendor-bearer-check');
 
                 $app->map(
