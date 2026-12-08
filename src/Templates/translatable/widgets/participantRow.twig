@@ -1,4 +1,4 @@
-<b>{{ person.getFullName }}</b>
+<b>{{ person.getFullName }}</b> - {{ person.tieCode }}
 {% if person is PatrolLeader %}
     - {{ person.getPatrolParticipantsCount }} {{ 'stats-admin.numberPatrolParticipantsTotal' | trans }} <b>{{ person.getPatrolName }}</b>
 {% elseif person is TroopLeader %}

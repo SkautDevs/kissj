@@ -91,7 +91,12 @@ class AdminListingPagesTest extends AppTestCase
         $_SESSION['user'] = ['id' => $adminUser->id];
 
         $suffix = bin2hex(random_bytes(4));
-        $patrolLeader = $this->createClosedPatrolLeader($container, 'Leader' . $suffix, 'Parent' . $suffix);
+        $patrolLeader = $this->createPatrolLeaderWithStatus(
+            $container,
+            'Leader' . $suffix,
+            'Parent' . $suffix,
+            UserStatus::Closed,
+        );
         $this->addPatrolParticipantChild($container, $patrolLeader, 'Child' . $suffix, 'Member' . $suffix);
 
         $body = $this->fetchBody(self::BASE_URL . '/admin/approving');
@@ -100,6 +105,43 @@ class AdminListingPagesTest extends AppTestCase
         self::assertStringContainsString('Leader' . $suffix, $body);
         // ... and so is the child, proving the childContentArbiter include did not blow up
         self::assertStringContainsString('Child' . $suffix, $body);
+    }
+
+    public function testPaidPageShowsTieCodeOfLeaderAndNestedParticipant(): void
+    {
+        $app = $this->getTestApp();
+        $container = $app->getContainer();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $event = $this->getTestSlugEvent($eventRepository);
+        $this->mutateEventForTest($container, $event, ['allowPatrols' => true]);
+
+        $adminUser = $this->createEventAdmin($container);
+        $_SESSION['user'] = ['id' => $adminUser->id];
+
+        $suffix = bin2hex(random_bytes(4));
+        $patrolLeader = $this->createPatrolLeaderWithStatus(
+            $container,
+            'Leader' . $suffix,
+            'Parent' . $suffix,
+            UserStatus::Paid,
+        );
+        $patrolParticipant = $this->addPatrolParticipantChild(
+            $container,
+            $patrolLeader,
+            'Child' . $suffix,
+            'Member' . $suffix,
+        );
+
+        $body = $this->fetchBody(self::BASE_URL . '/admin/showPaid');
+
+        self::assertStringContainsString(
+            'Leader' . $suffix . ' Parent' . $suffix . '</b> - ' . $patrolLeader->tieCode,
+            $body,
+        );
+        self::assertStringContainsString(
+            'Child' . $suffix . ' Member' . $suffix . '</b> - ' . $patrolParticipant->tieCode,
+            $body,
+        );
     }
 
     public function testPaymentsPageListsApprovedParticipants(): void
@@ -279,10 +321,11 @@ class AdminListingPagesTest extends AppTestCase
         return $participant;
     }
 
-    private function createClosedPatrolLeader(
+    private function createPatrolLeaderWithStatus(
         ContainerInterface $container,
         string $firstName,
         string $lastName,
+        UserStatus $status,
     ): PatrolLeader {
         /** @var UserService $userService */
         $userService = $container->get(UserService::class);
@@ -302,7 +345,7 @@ class AdminListingPagesTest extends AppTestCase
         $participant->firstName = $firstName;
         $participant->lastName = $lastName;
         $participantRepository->persist($participant);
-        $user->status = UserStatus::Closed;
+        $user->status = $status;
         $userRepository->persist($user);
 
         return $patrolLeaderRepository->get($participant->id);
@@ -313,7 +356,7 @@ class AdminListingPagesTest extends AppTestCase
         PatrolLeader $patrolLeader,
         string $firstName,
         string $lastName,
-    ): void {
+    ): PatrolParticipant {
         /** @var PatrolParticipantRepository $patrolParticipantRepository */
         $patrolParticipantRepository = $container->get(PatrolParticipantRepository::class);
 
@@ -322,6 +365,8 @@ class AdminListingPagesTest extends AppTestCase
         $participant->firstName = $firstName;
         $participant->lastName = $lastName;
         $patrolParticipantRepository->persist($participant);
+
+        return $participant;
     }
 
     private function createEventAdmin(ContainerInterface $container): User
