@@ -65,6 +65,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Tests\Support\OpenApiResponseValidation;
 use Throwable;
 use Whoops\Run;
 
@@ -237,6 +238,7 @@ class AppTestCase extends TestCase
         $this->connectionsToClose[] = $connection;
 
         $this->getService($app, Logger::class)->setHandlers([$this->getTestLogHandler()]);
+        $app->add(new OpenApiResponseValidation());
 
         return $app;
     }
