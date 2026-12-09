@@ -163,18 +163,6 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                eventSecret:
-                  type: string
-                  description: 'Entry API key of the event of the participant.'
-              required:
-                - eventSecret
-        required: true
       responses:
         '200':
           description: 'The participant ticket with the entry status and the time of the entry.'
@@ -183,12 +171,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryTicketDTO'
         '403':
-          description: 'The participant is unknown, has not paid, or the body lacks a valid eventSecret.'
+          description: 'The participant is unknown in the event or has not paid.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/EntryErrorDTO'
-      security: []
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          entryKey: []
   '/v3/entry/participant/{participantId}':
     post:
       tags:

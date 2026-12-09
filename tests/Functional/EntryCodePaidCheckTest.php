@@ -49,14 +49,10 @@ class EntryCodePaidCheckTest extends AppTestCase
         self::assertStringContainsString('"valid"', (string)$response->getBody());
     }
 
-    private function entryCodeRequest(string $entryCode, string $eventSecret): ServerRequestInterface
+    private function entryCodeRequest(string $entryCode, string $entryKey): ServerRequestInterface
     {
-        $request = (new ServerRequestFactory())->createServerRequest('POST', '/v3/entry/code/' . $entryCode)
-            ->withHeader('Content-Type', 'application/json');
-        $request->getBody()->write((string)json_encode(['eventSecret' => $eventSecret]));
-        $request->getBody()->rewind();
-
-        return $request;
+        return (new ServerRequestFactory())->createServerRequest('POST', '/v3/entry/code/' . $entryCode)
+            ->withHeader('Authorization', 'Bearer ' . $entryKey);
     }
 
     /**

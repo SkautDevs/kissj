@@ -42,10 +42,10 @@ class ApiTest extends AppTestCase
         // Set up event with API keys
         $this->setupEventApiKeys($container);
 
-        $request = $this->createJsonRequest(
+        $request = $this->createBearerRequest(
             self::TEST_PREFIX_URL . '/entry/code/nonexistent-code',
             'POST',
-            ['eventSecret' => self::TEST_EVENT_SECRET],
+            self::TEST_EVENT_SECRET,
         );
         $response = $app->handle($request);
 
@@ -53,29 +53,6 @@ class ApiTest extends AppTestCase
         $body = json_decode((string)$response->getBody(), true);
         self::assertIsArray($body);
         self::assertSame(['status' => 'invalid', 'reason' => 'participant not found'], $body);
-    }
-
-    public function testEntryWithInvalidEventSecret(): void
-    {
-        $app = $this->getTestApp();
-        $container = $app->getContainer();
-
-        // Set up event and create a participant with entry code
-        $this->setupEventApiKeys($container);
-        $participant = $this->createPaidParticipant($container);
-
-        $request = $this->createJsonRequest(
-            self::TEST_PREFIX_URL . '/entry/code/' . $participant->entryCode,
-            'POST',
-            ['eventSecret' => 'wrong-secret'],
-        );
-        $response = $app->handle($request);
-
-        self::assertSame(403, $response->getStatusCode());
-        $body = json_decode((string)$response->getBody(), true);
-        self::assertIsArray($body);
-        self::assertEquals('invalid', $body['status']);
-        self::assertEquals('invalid event secret', $body['reason']);
     }
 
     public function testEntryFirstTime(): void
@@ -87,10 +64,10 @@ class ApiTest extends AppTestCase
         $this->setupEventApiKeys($container);
         $participant = $this->createPaidParticipant($container);
 
-        $request = $this->createJsonRequest(
+        $request = $this->createBearerRequest(
             self::TEST_PREFIX_URL . '/entry/code/' . $participant->entryCode,
             'POST',
-            ['eventSecret' => self::TEST_EVENT_SECRET],
+            self::TEST_EVENT_SECRET,
         );
         $response = $app->handle($request);
 
@@ -125,19 +102,19 @@ class ApiTest extends AppTestCase
         $participant = $this->createPaidParticipant($container);
 
         // First entry
-        $request1 = $this->createJsonRequest(
+        $request1 = $this->createBearerRequest(
             self::TEST_PREFIX_URL . '/entry/code/' . $participant->entryCode,
             'POST',
-            ['eventSecret' => self::TEST_EVENT_SECRET],
+            self::TEST_EVENT_SECRET,
         );
         $response1 = $app->handle($request1);
         self::assertSame(200, $response1->getStatusCode());
 
         // Second entry (same participant)
-        $request2 = $this->createJsonRequest(
+        $request2 = $this->createBearerRequest(
             self::TEST_PREFIX_URL . '/entry/code/' . $participant->entryCode,
             'POST',
-            ['eventSecret' => self::TEST_EVENT_SECRET],
+            self::TEST_EVENT_SECRET,
         );
         $response2 = $this->getTestApp(false)->handle($request2);
 
@@ -158,28 +135,6 @@ class ApiTest extends AppTestCase
             array_keys($body),
         );
         self::assertEquals('used', $body['status']);
-    }
-
-    /**
-     * Create a request with JSON body (for API endpoints that read from body stream)
-     * @param array<string, mixed> $jsonData
-     */
-    private function createJsonRequest(string $path, string $method, array $jsonData): Request
-    {
-        $uri = new Uri('', '', 80, $path);
-        $handle = fopen('php://temp', 'wb+');
-        if ($handle === false) {
-            throw new RuntimeException('opening php://temp failed');
-        }
-
-        // Write JSON to the stream
-        fwrite($handle, json_encode($jsonData, JSON_THROW_ON_ERROR));
-        rewind($handle);
-
-        $stream = (new StreamFactory())->createStreamFromResource($handle);
-        $headers = new Headers(['Content-Type' => 'application/json']);
-
-        return new Request($method, $uri, $headers, [], [], $stream);
     }
 
     private function setupEventApiKeys(ContainerInterface $container): void

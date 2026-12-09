@@ -14,10 +14,7 @@ use kissj\User\UserService;
 use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
-use Slim\Psr7\Factory\StreamFactory;
-use Slim\Psr7\Headers;
 use Slim\Psr7\Request;
-use Slim\Psr7\Uri;
 use Tests\AppTestCase;
 
 class EntryCodeCorsTest extends AppTestCase
@@ -40,15 +37,12 @@ class EntryCodeCorsTest extends AppTestCase
     public function testRejectedPostCarriesCorsHeader(): void
     {
         $app = $this->getTestApp();
-        $request = $this->createJsonRequest(
-            self::TEST_PREFIX_URL . '/entry/code/nonexistent-code',
-            'POST',
-            ['eventSecret' => 'wrong'],
-        )->withHeader('Origin', 'https://entry.example.org');
+        $request = $this->createEntryRequest(self::TEST_PREFIX_URL . '/entry/code/nonexistent-code', 'wrong')
+            ->withHeader('Origin', 'https://entry.example.org');
 
         $response = $app->handle($request);
 
-        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(401, $response->getStatusCode());
         self::assertSame('https://entry.example.org', $response->getHeaderLine('Access-Control-Allow-Origin'));
     }
 
@@ -58,10 +52,9 @@ class EntryCodeCorsTest extends AppTestCase
         $container = $app->getContainer();
         $participant = $this->makeEventWithParticipant($container, UserStatus::Paid);
 
-        $request = $this->createJsonRequest(
+        $request = $this->createEntryRequest(
             self::TEST_PREFIX_URL . '/entry/code/' . (string)$participant->entryCode,
-            'POST',
-            ['eventSecret' => self::TEST_EVENT_SECRET],
+            self::TEST_EVENT_SECRET,
         )->withHeader('Origin', 'https://entry.example.org');
 
         $response = $app->handle($request);
@@ -70,25 +63,9 @@ class EntryCodeCorsTest extends AppTestCase
         self::assertSame('https://entry.example.org', $response->getHeaderLine('Access-Control-Allow-Origin'));
     }
 
-    /**
-     * Create a request with JSON body (for API endpoints that read from body stream)
-     * @param array<string, mixed> $jsonData
-     */
-    private function createJsonRequest(string $path, string $method, array $jsonData): Request
+    private function createEntryRequest(string $path, string $entryKey): Request
     {
-        $uri = new Uri('', '', 80, $path);
-        $handle = fopen('php://temp', 'wb+');
-        if ($handle === false) {
-            throw new RuntimeException('opening php://temp failed');
-        }
-
-        fwrite($handle, json_encode($jsonData, JSON_THROW_ON_ERROR));
-        rewind($handle);
-
-        $stream = (new StreamFactory())->createStreamFromResource($handle);
-        $headers = new Headers(['Content-Type' => 'application/json']);
-
-        return new Request($method, $uri, $headers, [], [], $stream);
+        return $this->createRequest($path, 'POST')->withHeader('Authorization', 'Bearer ' . $entryKey);
     }
 
     /**

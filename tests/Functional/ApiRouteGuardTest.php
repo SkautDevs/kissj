@@ -50,7 +50,7 @@ class ApiRouteGuardTest extends AppTestCase
     private const array GUARD_BY_ROUTE_NAME = [
         'health' => 'public',
         'event-stats-api' => 'public',
-        'entry' => 'public',
+        'entry' => 'entry',
         'entry-list' => 'entry',
         'entry-participant-from-web-app' => 'entry',
         'entry-group-from-web-app' => 'entry',
