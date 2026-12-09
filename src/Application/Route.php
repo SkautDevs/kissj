@@ -676,6 +676,7 @@ class Route
                     ->setName('entry-list');
 
                 $app->map(['POST', 'OPTIONS'], '/code/{entryCode}', EntryController::class . '::entry')
+                    ->add(ApiClientMiddleware::class)
                     ->add(AddCorsHeaderForAppDomainsMiddleware::class)
                     ->setName('entry');
 
