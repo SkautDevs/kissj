@@ -75,7 +75,25 @@ controllers and DTOs. Never edit it by hand: change the attributes and run `comp
 by an app is an operation whose `operationId` is the route name. A change to the API raises the version in
 `ApiContract`. Rules for versions and breaking changes are in `api/README.md`.
 
+**API clients:** an app reaches `/v3` with the key of its `api_client` row (one row per client type and event,
+created by SQL). A controller method lists the client types it accepts with `#[AcceptsApiClients]`, and
+`ApiClientMiddleware` refuses every other key.
+
 **Authentication:** Passwordless — login via email token or Skautis OAuth. No traditional passwords.
+
+**Event isolation:** Information about a person is not shared between events. Each event has its own users, participants and related data. Never match, copy or carry over a person's data from one event to another.
+
+**Back end for apps:** KISSJ is the system of record. Separate apps (eventApp, the entry app and others) are front ends on the JSON API under `/v3`. The Twig web under `/v2` is a first-party client on the same services.
+
+**Domain placement:** A domain whose data more than one app needs lives in KISSJ. A domain used by a single app lives in that app, and KISSJ only tells it who the people are.
+
+**Services:**
+- Business rules and entity changes live in services. Controllers do not create, change or persist entities.
+- A service does not present. It never writes flash messages, redirects or builds a response. It returns a result or throws, and the controller presents the outcome.
+- A service method must be callable from both the web and the API.
+- `TroopService`, `PaymentTransferService`, `SkautisService` and `UploadFileHandler` write flash messages and predate this rule. Do not copy them.
+
+**API responses:** A JSON response is built from a readonly DTO in `src/<Domain>/DTO/`. An endpoint returns only the fields its app needs.
 
 ## Fragile Areas
 
