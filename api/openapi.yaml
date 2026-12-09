@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 1.0.0
+  version: 2.0.0
 paths:
   /v3/kissj/health:
     get:
@@ -23,44 +23,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthStatusDTO'
       security: []
-  /v3/deal:
-    post:
-      tags:
-        - deal
-      summary: 'Stores the answers of a Google Form submission as the data of a deal of a participant.'
-      operationId: deal-catch-data-from-google-form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                'TIE code':
-                  type: string
-                  description: 'TIE code of a participant of the event.'
-                slug:
-                  type: string
-                  description: 'Slug of the deal the form belongs to.'
-                enoughPoints:
-                  type: boolean
-                  description: 'Marks the deal done when true or missing, not done when false.'
-              required:
-                - 'TIE code'
-                - slug
-              additionalProperties: true
-        required: true
-      responses:
-        '201':
-          description: 'The deal was saved, the body is empty.'
-        '400':
-          description: 'The body is empty, not valid JSON, or an empty JSON object or array.'
-        '422':
-          description: 'TIE code or slug is missing, no such deal exists or it belongs to another event.'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-      security:
-        -
-          dealKey: []
   /v3/device/pairing/start:
     post:
       tags:
@@ -1479,10 +1441,6 @@ components:
       type: http
       description: 'API key of vendor terminals.'
       scheme: bearer
-    dealKey:
-      type: http
-      description: 'API key of the deal Google Form.'
-      scheme: bearer
     deviceSession:
       type: apiKey
       description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device: device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no eventKey any more.'
@@ -1498,9 +1456,6 @@ tags:
   -
     name: vendor
     description: 'Used by vendor terminals.'
-  -
-    name: deal
-    description: 'Used by the deal Google Form.'
   -
     name: public
     description: 'Open to anyone, no key needed.'
