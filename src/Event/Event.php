@@ -86,12 +86,6 @@ use kissj\Participant\ParticipantRole;
  * @property string            $emailFromName
  * @property string|null       $emailBccFrom
  *
- * @property string|null       $apiKeyDeals
- * @property string|null       $apiKeyEntry
- * @property string|null       $apiKeyVendor
- * @property string|null       $apiKeyVendorHealth
- * @property string|null       $apiKeyEvent
- *
  * @property string            $skautisAppId
  */
 class Event extends EntityDatetime
@@ -145,11 +139,6 @@ class Event extends EntityDatetime
         $now = DateTimeUtils::getDateTime();
 
         return $this->programmeEnrolmentStart <= $now && $now < $this->programmeEnrolmentEnd;
-    }
-
-    public function hasEventAppApi(): bool
-    {
-        return $this->apiKeyEvent !== null;
     }
 
     /**

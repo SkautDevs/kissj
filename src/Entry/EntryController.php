@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace kissj\Entry;
 
 use kissj\AbstractController;
+use kissj\ApiClient\AcceptsApiClients;
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
@@ -34,6 +37,7 @@ class EntryController extends AbstractController
         private readonly ParticipantRepository $participantRepository,
         private readonly ParticipantService $participantService,
         private readonly TshirtService $tshirtService,
+        private readonly ApiClientRepository $apiClientRepository,
     ) {
     }
 
@@ -59,6 +63,7 @@ class EntryController extends AbstractController
         ],
         security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function list(
         Request $request,
         Response $response,
@@ -140,11 +145,16 @@ class EntryController extends AbstractController
         }
         $eventSecret = $bodyJson['eventSecret'];
         $event = $participant->getUserButNotNull()->event;
+        $entryClient = $this->apiClientRepository->findCurrentClient(
+            $event,
+            ApiClientType::Entry,
+            DateTimeUtils::getDateTime(),
+        );
 
         if (
-            !is_string($eventSecret)
-            || $event->apiKeyEntry === null
-            || !hash_equals($event->apiKeyEntry, $eventSecret)
+            is_string($eventSecret) === false
+            || $entryClient === null
+            || hash_equals($entryClient->key, $eventSecret) === false
         ) {
             return $this->createErrorEntryResponse($response, 'invalid event secret');
         }
@@ -201,6 +211,7 @@ class EntryController extends AbstractController
         ],
         security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function entryParticipantFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -259,6 +270,7 @@ class EntryController extends AbstractController
         ],
         security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function leaveParticipantFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -386,6 +398,7 @@ class EntryController extends AbstractController
         ],
         security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function entryGroupFromWebApp(
         Response $response,
         Event $authorizedEvent,
@@ -440,6 +453,7 @@ class EntryController extends AbstractController
         ],
         security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function leaveGroupFromWebApp(
         Response $response,
         Event $authorizedEvent,

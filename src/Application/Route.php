@@ -15,15 +15,13 @@ use kissj\Event\EventController;
 use kissj\Export\ExportController;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
+use kissj\Middleware\ApiClientMiddleware;
 use kissj\Middleware\ApiEventRequiredMiddleware;
 use kissj\Middleware\BadgesAllowedOnlyMiddleware;
-use kissj\Middleware\EntryApiKeyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
 use kissj\Middleware\DevicePairingCsrfMiddleware;
-use kissj\Middleware\EventApiKeyMiddleware;
 use kissj\Middleware\EventRequiredMiddleware;
-use kissj\Middleware\VendorApiKeyMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\LoggedOnlyMiddleware;
@@ -674,7 +672,7 @@ class Route
 
             $app->group('/entry', function (RouteCollectorProxy $app) {
                 $app->get('/list', EntryController::class . '::list')
-                    ->add(EntryApiKeyMiddleware::class)
+                    ->add(ApiClientMiddleware::class)
                     ->setName('entry-list');
 
                 $app->map(['POST', 'OPTIONS'], '/code/{entryCode}', EntryController::class . '::entry')
@@ -686,7 +684,7 @@ class Route
                     '/participant/{participantId}',
                     EntryController::class . '::entryParticipantFromWebApp',
                 )
-                    ->add(EntryApiKeyMiddleware::class)
+                    ->add(ApiClientMiddleware::class)
                     ->add(AddCorsHeaderForAppDomainsMiddleware::class)
                     ->setName('entry-participant-from-web-app');
 
@@ -695,7 +693,7 @@ class Route
                     '/group/{participantId}',
                     EntryController::class . '::entryGroupFromWebApp',
                 )
-                    ->add(EntryApiKeyMiddleware::class)
+                    ->add(ApiClientMiddleware::class)
                     ->add(AddCorsHeaderForAppDomainsMiddleware::class)
                     ->setName('entry-group-from-web-app');
             });
@@ -714,7 +712,7 @@ class Route
                     EntryController::class . '::leaveGroupFromWebApp',
                 )
                     ->setName('leave-group-from-web-app');
-            })->add(EntryApiKeyMiddleware::class)->add(AddCorsHeaderForAppDomainsMiddleware::class);
+            })->add(ApiClientMiddleware::class)->add(AddCorsHeaderForAppDomainsMiddleware::class);
 
             $app->group('/vendor', function (RouteCollectorProxy $app) {
                 $app->map(['POST', 'OPTIONS'], '/bearercheck', ParticipantVendorController::class . '::bearerCheck')
@@ -726,7 +724,7 @@ class Route
                     ParticipantVendorController::class . '::retrieveParticipantByTieCode',
                 )
                     ->setName('vendor-participant-by-tie-code');
-            })->add(VendorApiKeyMiddleware::class)->add(AddCorsHeaderForAppDomainsMiddleware::class);
+            })->add(ApiClientMiddleware::class)->add(AddCorsHeaderForAppDomainsMiddleware::class);
 
             $app->group('/programme', function (RouteCollectorProxy $app) {
                 $app->get('/list', ProgrammeApiController::class . '::list')
@@ -749,14 +747,14 @@ class Route
                 $app->post('/{programmeId:[0-9]+}/withdraw', ProgrammeApiController::class . '::withdraw')
                     ->setName('programme-api-withdraw')
                     ->add(DeviceSessionMiddleware::class);
-            })->add(EventApiKeyMiddleware::class);
+            })->add(ApiClientMiddleware::class);
 
             $app->group('/participant', function (RouteCollectorProxy $app) {
                 $app->get('/roles', ParticipantApiController::class . '::roles')
                     ->setName('participant-api-roles');
                 $app->get('/subcamps', ParticipantApiController::class . '::subcamps')
                     ->setName('participant-api-subcamps');
-            })->add(EventApiKeyMiddleware::class);
+            })->add(ApiClientMiddleware::class);
 
             $app->group('/device', function (RouteCollectorProxy $app) {
                 $app->post('/pairing/start', DeviceApiController::class . '::pairingStart')
@@ -768,7 +766,7 @@ class Route
                 $app->post('/session/revoke', DeviceApiController::class . '::revokeSession')
                     ->setName('device-api-session-revoke')
                     ->add(DeviceSessionMiddleware::class);
-            })->add(EventApiKeyMiddleware::class);
+            })->add(ApiClientMiddleware::class);
 
             // public: the random filename is the capability, see SessionStartPolicy for the session bypass
             $app->get('/programme/image/{filename:[a-f0-9]{32}}', ProgrammeImageController::class . '::full')

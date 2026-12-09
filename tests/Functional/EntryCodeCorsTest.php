@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
-use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\Participant;
@@ -56,12 +56,12 @@ class EntryCodeCorsTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $container = $app->getContainer();
-        [$event, $participant] = $this->makeEventWithParticipant($container, UserStatus::Paid);
+        $participant = $this->makeEventWithParticipant($container, UserStatus::Paid);
 
         $request = $this->createJsonRequest(
             self::TEST_PREFIX_URL . '/entry/code/' . (string)$participant->entryCode,
             'POST',
-            ['eventSecret' => (string)$event->apiKeyEntry],
+            ['eventSecret' => self::TEST_EVENT_SECRET],
         )->withHeader('Origin', 'https://entry.example.org');
 
         $response = $app->handle($request);
@@ -92,13 +92,11 @@ class EntryCodeCorsTest extends AppTestCase
     }
 
     /**
-     * Build an event with a known apiKeyEntry and one IST participant carrying the given user status,
+     * Build an event with a known entry client key and one IST participant carrying the given user status,
      * following the same fixture pattern as EntryCodePaidCheckTest::makeEventWithParticipant
      * (duplicated here rather than shared, since that helper is private to its own test class).
-     *
-     * @return array{0: Event, 1: Participant}
      */
-    private function makeEventWithParticipant(?ContainerInterface $container, UserStatus $userStatus): array
+    private function makeEventWithParticipant(?ContainerInterface $container, UserStatus $userStatus): Participant
     {
         if ($container === null) {
             throw new RuntimeException('app container not available');
@@ -111,10 +109,8 @@ class EntryCodeCorsTest extends AppTestCase
             throw new RuntimeException('Test event not found');
         }
 
-        $this->mutateEventForTest($container, $event, [
-            'apiKeyEntry' => self::TEST_EVENT_SECRET,
-            'maximalClosedIstsCount' => 100,
-        ]);
+        $this->mutateEventForTest($container, $event, ['maximalClosedIstsCount' => 100]);
+        $this->createApiClientForTest($container, $event, ApiClientType::Entry, self::TEST_EVENT_SECRET);
 
         /** @var UserService $userService */
         $userService = $container->get(UserService::class);
@@ -140,6 +136,6 @@ class EntryCodeCorsTest extends AppTestCase
         $user->status = $userStatus;
         $userRepository->persist($user);
 
-        return [$event, $istRepository->get($ist->id)];
+        return $istRepository->get($ist->id);
     }
 }
