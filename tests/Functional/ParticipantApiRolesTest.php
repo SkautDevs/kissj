@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
 use kissj\User\UserRepository;
@@ -168,7 +169,7 @@ class ParticipantApiRolesTest extends AppTestCase
     private function getAuthorizedEvent(App $app, string $slug, string $apiKey): Event
     {
         $event = $this->getTypedTestEvent($app, 'default', $slug);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => $apiKey]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, $apiKey);
 
         return $event;
     }

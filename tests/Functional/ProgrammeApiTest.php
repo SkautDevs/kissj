@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
@@ -53,7 +54,12 @@ class ProgrammeApiTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $emptyEvent = $this->getTypedTestEvent($app, 'default', self::EMPTY_EVENT_SLUG);
-        $this->mutateEventForTest($app->getContainer(), $emptyEvent, ['apiKeyEvent' => self::EMPTY_EVENT_API_KEY]);
+        $this->createApiClientForTest(
+            $app->getContainer(),
+            $emptyEvent,
+            ApiClientType::Event,
+            self::EMPTY_EVENT_API_KEY,
+        );
 
         $response = $app->handle($this->createApiRequest('/v3/programme/list', self::EMPTY_EVENT_API_KEY));
 
@@ -189,7 +195,7 @@ class ProgrammeApiTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getTypedTestEvent($app, 'default', self::PLACES_EVENT_SLUG);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::PLACES_EVENT_API_KEY]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::PLACES_EVENT_API_KEY);
         $placeService = $this->getService($app, ProgrammePlaceService::class);
         $placeRepository = $this->getService($app, ProgrammePlaceRepository::class);
 
@@ -219,7 +225,7 @@ class ProgrammeApiTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getObrokTestEvent($app);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::OBROK_EVENT_API_KEY]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::OBROK_EVENT_API_KEY);
 
         $response = $app->handle($this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY));
 
@@ -233,7 +239,7 @@ class ProgrammeApiTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getObrokTestEvent($app);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::OBROK_EVENT_API_KEY]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::OBROK_EVENT_API_KEY);
 
         $request = $this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY)
             ->withQueryParams(['locale' => 'en'])
@@ -381,7 +387,7 @@ class ProgrammeApiTest extends AppTestCase
         $app = $this->getTestApp();
         $container = $app->getContainer();
         $event = $this->getTypedTestEvent($app, 'default', self::QUERY_COUNT_EVENT_SLUG);
-        $this->mutateEventForTest($container, $event, ['apiKeyEvent' => self::QUERY_COUNT_EVENT_API_KEY]);
+        $this->createApiClientForTest($container, $event, ApiClientType::Event, self::QUERY_COUNT_EVENT_API_KEY);
         $sections = [
             $this->createProgrammeSection($container, $event, 'api query count first'),
             $this->createProgrammeSection($container, $event, 'api query count second'),
@@ -433,7 +439,7 @@ class ProgrammeApiTest extends AppTestCase
         $app = $this->getTestApp();
         $container = $app->getContainer();
         $event = $this->getTypedTestEvent($app, 'default', self::QUERY_COUNT_EVENT_SLUG);
-        $this->mutateEventForTest($container, $event, ['apiKeyEvent' => self::QUERY_COUNT_EVENT_API_KEY]);
+        $this->createApiClientForTest($container, $event, ApiClientType::Event, self::QUERY_COUNT_EVENT_API_KEY);
         $section = $this->createProgrammeSection($container, $event, 'api participants query count');
         $programme = $this->createProgramme($app, $event, $section, 'api participants count', '2027-06-08 08:00');
         $queryCounter = $this->attachQueryCounter($app);
@@ -626,7 +632,7 @@ class ProgrammeApiTest extends AppTestCase
     {
         $event = $this->getService($app, EventRepository::class)->findBySlug(self::EVENT_SLUG)
             ?? throw new LogicException('seeded event ' . self::EVENT_SLUG . ' not found');
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::API_KEY]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::API_KEY);
 
         return $event;
     }

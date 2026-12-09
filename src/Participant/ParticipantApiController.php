@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace kissj\Participant;
 
 use kissj\AbstractController;
+use kissj\ApiClient\AcceptsApiClients;
+use kissj\ApiClient\ApiClientType;
 use kissj\Event\Event;
 use kissj\Participant\DTO\ParticipantApiRoleDTO;
 use kissj\Participant\DTO\ParticipantApiRolesDTO;
@@ -38,6 +40,7 @@ class ParticipantApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function roles(Response $response, Event $authorizedEvent): Response
     {
         $idsByRole = $this->participantRepository->findParticipantIdsByRole($authorizedEvent);
@@ -71,6 +74,7 @@ class ParticipantApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function subcamps(Response $response, Event $authorizedEvent): Response
     {
         $idsBySubcamp = $this->participantRepository->findParticipantIdsBySubcamp($authorizedEvent);

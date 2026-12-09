@@ -389,7 +389,7 @@ paths:
     post:
       tags:
         - vendor
-      summary: 'Checks that the vendor API key is valid.'
+      summary: 'Checks that the key of a security or medical scanner is valid.'
       operationId: vendor-bearer-check
       responses:
         '200':
@@ -398,13 +398,15 @@ paths:
           $ref: '#/components/responses/Unauthorized'
       security:
         -
-          vendorKey: []
+          securityKey: []
+        -
+          medicalKey: []
   '/v3/vendor/participant/{tieCode}':
     get:
       tags:
         - vendor
       summary: 'Gets the data of a participant of the event for a vendor, found by TIE code.'
-      description: 'Only the health key of the event adds the health fields to the participant.'
+      description: 'Only the key of the medical scanner adds the health fields to the participant.'
       operationId: vendor-participant-by-tie-code
       parameters:
         -
@@ -429,7 +431,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
       security:
         -
-          vendorKey: []
+          securityKey: []
+        -
+          medicalKey: []
   '/v3/programme/image/{filename}':
     get:
       tags:
@@ -1437,13 +1441,17 @@ components:
       type: http
       description: 'API key of the entry app.'
       scheme: bearer
-    vendorKey:
+    securityKey:
       type: http
-      description: 'API key of vendor terminals.'
+      description: 'API key of the security scanner.'
+      scheme: bearer
+    medicalKey:
+      type: http
+      description: 'API key of the medical scanner. Opens health data.'
       scheme: bearer
     deviceSession:
       type: apiKey
-      description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device: device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no eventKey any more.'
+      description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device: device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no current eventApp client.'
       name: X-Kissj-Device-Session
       in: header
 tags:
@@ -1455,7 +1463,7 @@ tags:
     description: 'Used by the entry app at the event gate.'
   -
     name: vendor
-    description: 'Used by vendor terminals.'
+    description: 'Used by the security and medical scanners.'
   -
     name: public
     description: 'Open to anyone, no key needed.'

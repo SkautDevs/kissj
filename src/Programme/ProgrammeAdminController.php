@@ -59,7 +59,7 @@ class ProgrammeAdminController extends AbstractController
             'imagesByProgramme' => $this->programmeImageRepository->findForProgrammes($programmes),
             'occupancy' => $this->programmeEnrolmentRepository->countActiveByProgramme($event),
             'event' => $event,
-            'pendingPairingCount' => $event->hasEventAppApi()
+            'pendingPairingCount' => $this->devicePairingService->hasEventApp($event)
                 ? $this->devicePairingRepository->countPendingUnexpired($event, DateTimeUtils::getDateTime())
                 : null,
             'maxPendingPairings' => DevicePairingService::MAX_PENDING_PER_EVENT,
@@ -68,7 +68,7 @@ class ProgrammeAdminController extends AbstractController
 
     public function purgePendingPairings(Request $request, Response $response, Event $event): Response
     {
-        if ($event->hasEventAppApi() === false) {
+        if ($this->devicePairingService->hasEventApp($event) === false) {
             throw new HttpNotFoundException($request);
         }
 

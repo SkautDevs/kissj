@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Programme\Image;
 
 use kissj\AbstractController;
+use kissj\Application\DateTimeUtils;
 use kissj\FileHandler\File;
 use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -68,7 +69,7 @@ class ProgrammeImageController extends AbstractController
     )]
     public function full(Response $response, string $filename): Response
     {
-        $image = $this->programmeImageRepository->findServableByFilename($filename);
+        $image = $this->programmeImageRepository->findServableByFilename($filename, DateTimeUtils::getDateTime());
         $file = $image === null ? null : $this->programmeImageService->openFull($image);
 
         return $file === null ? $response->withStatus(404) : $this->withImageHeaders($response, $file);
@@ -114,7 +115,7 @@ class ProgrammeImageController extends AbstractController
     )]
     public function thumb(Response $response, string $filename): Response
     {
-        $image = $this->programmeImageRepository->findServableByFilename($filename);
+        $image = $this->programmeImageRepository->findServableByFilename($filename, DateTimeUtils::getDateTime());
         if ($image === null) {
             return $response->withStatus(404);
         }

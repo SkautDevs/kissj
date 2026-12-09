@@ -6,6 +6,8 @@ namespace kissj\Device;
 
 use DateInterval;
 use DateTimeInterface;
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
@@ -32,6 +34,7 @@ readonly class DevicePairingService
         private DevicePairingAttemptRepository $devicePairingAttemptRepository,
         private DeviceSessionRepository $deviceSessionRepository,
         private ParticipantRepository $participantRepository,
+        private ApiClientRepository $apiClientRepository,
         private LoggerInterface $logger,
         private Metrics $metrics,
         private EnvSettings $envSettings,
@@ -40,7 +43,12 @@ readonly class DevicePairingService
 
     public function isDeviceAccessAllowed(User $user): bool
     {
-        return $user->event->hasEventAppApi() && $user->status !== UserStatus::Cancelled;
+        return $user->status !== UserStatus::Cancelled && $this->hasEventApp($user->event);
+    }
+
+    public function hasEventApp(Event $event): bool
+    {
+        return $this->apiClientRepository->hasCurrentClient($event, ApiClientType::Event, DateTimeUtils::getDateTime());
     }
 
     public function countConnectedDevices(Participant $participant): int
