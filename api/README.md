@@ -17,9 +17,8 @@ Every operation has one tag, the type of client that calls it.
 
 A key belongs to one client of one event and is sent as `Authorization: Bearer <key>`. The event is found by the
 key. A client can have an end; after it, its key gives 401 like an unknown key. Each operation lists the keys it
-accepts, any other key gives 401. The route `entry` (`POST /v3/entry/code/{entryCode}`) is tagged `entry` but
-needs no header: it takes the entry key as `eventSecret` in the JSON body. Only `medicalKey` fills the health
-fields of the vendor lookup.
+accepts, any other key gives 401. The route `entry` (`POST /v3/entry/code/{entryCode}`) finds the code only inside
+the event of the entry key. Only `medicalKey` fills the health fields of the vendor lookup.
 
 Operations that act for one participant also need `deviceSession`: a device session token in the header
 `X-Kissj-Device-Session`, sent together with the `eventKey`. eventApp gets the token by pairing a device, see the

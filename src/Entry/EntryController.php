@@ -6,7 +6,6 @@ namespace kissj\Entry;
 
 use kissj\AbstractController;
 use kissj\ApiClient\AcceptsApiClients;
-use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\AllowContingentAdmins;
@@ -37,7 +36,6 @@ class EntryController extends AbstractController
         private readonly ParticipantRepository $participantRepository,
         private readonly ParticipantService $participantService,
         private readonly TshirtService $tshirtService,
-        private readonly ApiClientRepository $apiClientRepository,
     ) {
     }
 
@@ -103,18 +101,6 @@ class EntryController extends AbstractController
                 schema: new OA\Schema(type: 'string'),
             ),
         ],
-        requestBody: new OA\RequestBody(
-            required: true,
-            content: new OA\Schema(
-                properties: [
-                    new OA\Property(property: 'eventSecret', schema: new OA\Schema(
-                        description: 'Entry API key of the event of the participant.',
-                        type: 'string',
-                    )),
-                ],
-                required: ['eventSecret'],
-            ),
-        ),
         responses: [
             new OA\Response(
                 response: 200,
@@ -123,42 +109,29 @@ class EntryController extends AbstractController
             ),
             new OA\Response(
                 response: 403,
-                description: 'The participant is unknown, has not paid, or the body lacks a valid eventSecret.',
+                description: 'The participant is unknown in the event or has not paid.',
                 content: new OA\Schema(ref: EntryErrorDTO::class),
             ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
-        security: [],
+        security: [new OA\Security\Requirement('entryKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Entry)]
     public function entry(
-        Request $request,
         Response $response,
+        Event $authorizedEvent,
         string $entryCode,
     ): Response {
-        $participant = $this->participantRepository->findOneByEntryCode($entryCode);
+        $participant = $this->participantRepository->findOneByEntryCodeAndEvent($entryCode, $authorizedEvent);
         if ($participant === null) {
             return $this->createErrorEntryResponse($response, 'participant not found');
         }
 
-        $bodyJson = $this->getParsedJsonFromBody($request);
-        if (!array_key_exists('eventSecret', $bodyJson)) {
-            return $this->createErrorEntryResponse($response, 'in JSON request key eventSecret is missing');
-        }
-        $eventSecret = $bodyJson['eventSecret'];
-        $event = $participant->getUserButNotNull()->event;
-        $entryClient = $this->apiClientRepository->findCurrentClient(
-            $event,
-            ApiClientType::Entry,
-            DateTimeUtils::getDateTime(),
-        );
+        return $this->enterPaidParticipant($response, $participant);
+    }
 
-        if (
-            is_string($eventSecret) === false
-            || $entryClient === null
-            || hash_equals($entryClient->key, $eventSecret) === false
-        ) {
-            return $this->createErrorEntryResponse($response, 'invalid event secret');
-        }
-
+    private function enterPaidParticipant(Response $response, Participant $participant): Response
+    {
         if ($participant->getUserButNotNull()->status !== UserStatus::Paid) {
             return $this->createErrorEntryResponse($response, 'participant not paid');
         }
@@ -170,7 +143,7 @@ class EntryController extends AbstractController
         $entryDate = $participant->entryDate ?? throw new LogicException('entry date missing after entry');
 
         return $this->getResponseWithJson($response, new EntryTicketDTO(
-            $event->readableName,
+            $participant->getUserButNotNull()->event->readableName,
             $participant->getFullName(),
             $participant->email,
             $participant->getAgeAtStartOfEvent(),
