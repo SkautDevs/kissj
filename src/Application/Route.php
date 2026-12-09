@@ -17,7 +17,6 @@ use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
 use kissj\Middleware\ApiEventRequiredMiddleware;
 use kissj\Middleware\BadgesAllowedOnlyMiddleware;
-use kissj\Middleware\DealApiKeyMiddleware;
 use kissj\Middleware\EntryApiKeyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
@@ -672,10 +671,6 @@ class Route
                 $app->get('/health', HealthController::class . '::check')
                     ->setName('health');
             });
-
-            $app->post('/deal', DealController::class . '::catchDataFromGoogleForm')
-                ->add(DealApiKeyMiddleware::class)
-                ->setName('deal-catch-data-from-google-form');
 
             $app->group('/entry', function (RouteCollectorProxy $app) {
                 $app->get('/list', EntryController::class . '::list')

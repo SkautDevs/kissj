@@ -46,7 +46,6 @@ use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
-use kissj\Middleware\DealApiKeyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
@@ -259,7 +258,6 @@ class Settings
             ContentArbiterTroopLeader::class => autowire(),
             ContentArbiterTroopParticipant::class => autowire(),
             ContextMiddleware::class => autowire(),
-            DealApiKeyMiddleware::class => autowire(),
             DeviceApiController::class => autowire(),
             DevicePairingAllowedOnlyMiddleware::class => autowire(),
             DevicePairingAttemptRepository::class => autowire(),

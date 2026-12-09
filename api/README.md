@@ -13,7 +13,6 @@ Every operation has one tag, the type of client that calls it.
 | `event`  | eventApp, the self-service app           | `eventKey`, `deviceSession`     |
 | `entry`  | the entry app at the event gate          | `entryKey`, see below           |
 | `vendor` | vendor terminals                         | `vendorKey`                     |
-| `deal`   | the deal Google Form                     | `dealKey`                       |
 | `public` | anyone                                   | none                            |
 
 A key belongs to one event and is sent as `Authorization: Bearer <key>`. The event is found by the key.
