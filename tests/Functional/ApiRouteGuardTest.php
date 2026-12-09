@@ -32,7 +32,6 @@ class ApiRouteGuardTest extends AppTestCase
 
     private const array WRONG_KEY_FIELDS_BY_GUARD = [
         'entry' => ['apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth', 'apiKeyEvent'],
-        'deal' => ['apiKeyEntry', 'apiKeyVendor', 'apiKeyVendorHealth', 'apiKeyEvent'],
         'vendor' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyEvent'],
         'event' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth'],
         'adminSession' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth', 'apiKeyEvent'],
@@ -42,7 +41,6 @@ class ApiRouteGuardTest extends AppTestCase
         'health' => 'public',
         'event-stats-api' => 'public',
         'entry' => 'public',
-        'deal-catch-data-from-google-form' => 'deal',
         'entry-list' => 'entry',
         'entry-participant-from-web-app' => 'entry',
         'entry-group-from-web-app' => 'entry',
@@ -124,7 +122,6 @@ class ApiRouteGuardTest extends AppTestCase
         $eventRepository = $this->getService($app, EventRepository::class);
 
         self::assertSame(self::EVENT_SLUG, $eventRepository->findByEntryApiKey(self::KEYS['apiKeyEntry'])?->slug);
-        self::assertSame(self::EVENT_SLUG, $eventRepository->findByDealApiKey(self::KEYS['apiKeyDeals'])?->slug);
         self::assertSame(self::EVENT_SLUG, $eventRepository->findByEventApiKey(self::KEYS['apiKeyEvent'])?->slug);
         foreach ([self::KEYS['apiKeyVendor'], self::KEYS['apiKeyVendorHealth']] as $vendorKey) {
             $events = $eventRepository->findAllByVendorApiKey($vendorKey);
@@ -133,7 +130,6 @@ class ApiRouteGuardTest extends AppTestCase
         }
 
         self::assertNull($eventRepository->findByEntryApiKey(self::UNKNOWN_KEY));
-        self::assertNull($eventRepository->findByDealApiKey(self::UNKNOWN_KEY));
         self::assertNull($eventRepository->findByEventApiKey(self::UNKNOWN_KEY));
         self::assertSame([], $eventRepository->findAllByVendorApiKey(self::UNKNOWN_KEY));
 

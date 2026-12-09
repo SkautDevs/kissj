@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace kissj\Event\EventType\Cej;
 
-use kissj\Deal\EventDeal;
 use kissj\Event\ContentArbiterIst;
 use kissj\Event\ContentArbiterPatrolLeader;
 use kissj\Event\ContentArbiterPatrolParticipant;
@@ -27,9 +26,6 @@ class EventTypeCej extends EventType
     public const string CONTINGENT_EUROPEAN = 'detail.contingent.european';
     public const string CONTINGENT_ROMANIA = 'detail.contingent.romania';
     public const string CONTINGENT_TEAM = 'detail.contingent.team';
-
-    public const string SLUG_IST_ROLE = 'ist-roles';
-    public const string SLUG_PL_PROGRAMME = 'pl-programme';
 
     #[\Override]
     public function getPrice(Participant $participant): int
@@ -377,34 +373,5 @@ class EventTypeCej extends EventType
             self::CONTINGENT_CZECHIA => parent::getSkautStampSignPath($participant),
             default => '/SkSkautingSignStamp.png',
         };
-    }
-    #[\Override]
-    public function getEventDeals(Participant $participant): array
-    {
-        $eventDeals = [];
-
-        if ($participant instanceof Ist) {
-            $eventDeals[] = new EventDeal(
-                self::SLUG_IST_ROLE,
-                sprintf(
-                    'https://docs.google.com/forms/d/e/1FAIpQLSelT2FEy29-nnS5ebkuphPkuPNjVL-zLxiorFrpdTazE-q8zQ'
-                        . '/viewform?pli=1&usp=pp_url&entry.1385658419=%s',
-                    $participant->tieCode,
-                ),
-            );
-        }
-
-        if ($participant instanceof PatrolLeader) {
-            $eventDeals[] = new EventDeal(
-                self::SLUG_PL_PROGRAMME,
-                sprintf(
-                    'https://docs.google.com/forms/d/e/1FAIpQLSe9qayDocu0ZFEbH7z_pXr5H892k80rYpCfGNoigdnfrFQTIA'
-                        . '/viewform?usp=pp_url&entry.577027413=%s',
-                    $participant->tieCode,
-                ),
-            );
-        }
-
-        return $eventDeals;
     }
 }
