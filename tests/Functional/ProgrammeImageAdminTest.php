@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
@@ -482,7 +484,11 @@ class ProgrammeImageAdminTest extends AppTestCase
     {
         $app = $this->createLoggedAdmin('image-admin-thumb@example.com');
         $event = $this->getEvent($app);
-        self::assertNull($event->apiKeyEvent);
+        self::assertFalse($this->getService($app, ApiClientRepository::class)->hasCurrentClient(
+            $event,
+            ApiClientType::Event,
+            DateTimeUtils::getDateTime(),
+        ));
         $programme = $this->createProgramme($app, $event);
         $filename = $this->rememberStored(
             $this->getService($app, SaveFileHandler::class)->saveContents(ImageFixtures::png(1200, 800), 'image/png'),

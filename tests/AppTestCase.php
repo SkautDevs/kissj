@@ -7,6 +7,9 @@ namespace Tests;
 use ArrayObject;
 use DateTimeInterface;
 use Dibi\Event as DibiEvent;
+use kissj\ApiClient\ApiClient;
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\ApplicationGetter;
 use kissj\Application\DateTimeUtils;
 use kissj\BankPayment\BankPayment;
@@ -99,6 +102,9 @@ class AppTestCase extends TestCase
     /** @var array{container: ContainerInterface, eventId: int, originals: array<string, mixed>}|null */
     private ?array $mutatedEventRestore = null;
 
+    /** @var array<int, array{container: ContainerInterface, original: array<string, mixed>|null}> */
+    private array $apiClientRestores = [];
+
     /** @var array<string, string|null> */
     private array $originalEnv = [];
 
@@ -132,6 +138,7 @@ class AppTestCase extends TestCase
         }
 
         $this->restoreMutatedEventFields();
+        $this->restoreApiClients();
         $this->restoreEnv();
 
         // Restore original handlers after test completes
@@ -509,7 +516,7 @@ class AppTestCase extends TestCase
     {
         $event = $this->getService($app, EventRepository::class)->findBySlug($slug)
             ?? throw new LogicException('seeded event ' . $slug . ' not found');
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => $apiKey]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, $apiKey);
 
         return $event;
     }
@@ -802,7 +809,6 @@ class AppTestCase extends TestCase
         // email_from_bcc - a pre-existing mismatch (see Mailer.php:263) that breaks any write
         // to this property. Out of scope for the test harness; every clone leaves it null,
         // which is fine since none of these fixtures exercise bcc mail.
-        'apiKeyDeals', 'apiKeyEntry', 'apiKeyVendor', 'apiKeyVendorHealth',
         'skautisAppId',
     ];
 
@@ -910,6 +916,59 @@ class AppTestCase extends TestCase
         $event->assign($this->mutatedEventRestore['originals']);
         $eventRepository->persist($event);
         $this->mutatedEventRestore = null;
+    }
+
+    /**
+     * Replaces the client of the event and type, or inserts one; tearDown() restores or deletes it.
+     */
+    protected function createApiClientForTest(
+        ContainerInterface $container,
+        Event $event,
+        ApiClientType $type,
+        string $key,
+        ?DateTimeInterface $validUntil = null,
+    ): ApiClient {
+        /** @var ApiClientRepository $apiClientRepository */
+        $apiClientRepository = $container->get(ApiClientRepository::class);
+        $apiClient = $apiClientRepository->findByEventAndType($event, $type);
+        if ($apiClient === null) {
+            $apiClient = new ApiClient();
+            $apiClient->event = $event;
+            $apiClient->clientType = $type;
+            $original = null;
+        } else {
+            $original = ['key' => $apiClient->key, 'validUntil' => $apiClient->validUntil];
+        }
+
+        $apiClient->key = $key;
+        $apiClient->validUntil = $validUntil;
+        $apiClientRepository->persist($apiClient);
+
+        if (array_key_exists($apiClient->id, $this->apiClientRestores) === false) {
+            $this->apiClientRestores[$apiClient->id] = ['container' => $container, 'original' => $original];
+        }
+
+        return $apiClient;
+    }
+
+    protected function restoreApiClients(): void
+    {
+        foreach ($this->apiClientRestores as $apiClientId => $restore) {
+            /** @var ApiClientRepository $apiClientRepository */
+            $apiClientRepository = $restore['container']->get(ApiClientRepository::class);
+            $apiClient = $apiClientRepository->findOneBy(['id' => $apiClientId]);
+            if ($apiClient === null) {
+                continue;
+            }
+
+            if ($restore['original'] === null) {
+                $apiClientRepository->delete($apiClient);
+            } else {
+                $apiClient->assign($restore['original']);
+                $apiClientRepository->persist($apiClient);
+            }
+        }
+        $this->apiClientRestores = [];
     }
 
     /**

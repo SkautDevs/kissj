@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\ParticipantRole;
@@ -200,7 +201,7 @@ class ProgrammeParticipantFlowTest extends AppTestCase
     private function setEventApiKey(App $app, string $key): void
     {
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => $key]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, $key);
     }
 
     /**

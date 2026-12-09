@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
-use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\Participant;
@@ -26,11 +26,11 @@ class EntryCodePaidCheckTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $container = $app->getContainer();
-        // Arrange: an event with a known apiKeyEntry and a participant whose user status is Approved (not Paid),
+        // Arrange: an event with a known entry client key and a participant whose user status is Approved (not Paid),
         // carrying a known entryCode.
-        [$event, $participant] = $this->makeEventWithParticipant($container, UserStatus::Approved);
+        $participant = $this->makeEventWithParticipant($container, UserStatus::Approved);
 
-        $response = $app->handle($this->entryCodeRequest((string)$participant->entryCode, (string)$event->apiKeyEntry));
+        $response = $app->handle($this->entryCodeRequest((string)$participant->entryCode, self::TEST_EVENT_SECRET));
 
         self::assertSame(403, $response->getStatusCode());
         $body = (string)$response->getBody();
@@ -41,9 +41,9 @@ class EntryCodePaidCheckTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $container = $app->getContainer();
-        [$event, $participant] = $this->makeEventWithParticipant($container, UserStatus::Paid);
+        $participant = $this->makeEventWithParticipant($container, UserStatus::Paid);
 
-        $response = $app->handle($this->entryCodeRequest((string)$participant->entryCode, (string)$event->apiKeyEntry));
+        $response = $app->handle($this->entryCodeRequest((string)$participant->entryCode, self::TEST_EVENT_SECRET));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('"valid"', (string)$response->getBody());
@@ -60,12 +60,10 @@ class EntryCodePaidCheckTest extends AppTestCase
     }
 
     /**
-     * Build an event with a known apiKeyEntry and one IST participant carrying the given user status,
+     * Build an event with a known entry client key and one IST participant carrying the given user status,
      * following the same fixture pattern as ApiTest::createPaidParticipant/setupEventApiKeys.
-     *
-     * @return array{0: Event, 1: Participant}
      */
-    private function makeEventWithParticipant(?ContainerInterface $container, UserStatus $userStatus): array
+    private function makeEventWithParticipant(?ContainerInterface $container, UserStatus $userStatus): Participant
     {
         if ($container === null) {
             throw new RuntimeException('app container not available');
@@ -78,10 +76,8 @@ class EntryCodePaidCheckTest extends AppTestCase
             throw new RuntimeException('Test event not found');
         }
 
-        $this->mutateEventForTest($container, $event, [
-            'apiKeyEntry' => self::TEST_EVENT_SECRET,
-            'maximalClosedIstsCount' => 100,
-        ]);
+        $this->mutateEventForTest($container, $event, ['maximalClosedIstsCount' => 100]);
+        $this->createApiClientForTest($container, $event, ApiClientType::Entry, self::TEST_EVENT_SECRET);
 
         /** @var UserService $userService */
         $userService = $container->get(UserService::class);
@@ -107,6 +103,6 @@ class EntryCodePaidCheckTest extends AppTestCase
         $user->status = $userStatus;
         $userRepository->persist($user);
 
-        return [$event, $istRepository->get($ist->id)];
+        return $istRepository->get($ist->id);
     }
 }

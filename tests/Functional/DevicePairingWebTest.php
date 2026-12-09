@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use DateTimeInterface;
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Device\DevicePairingAttemptRepository;
 use kissj\Device\DevicePairingRefusal;
@@ -140,7 +143,6 @@ class DevicePairingWebTest extends AppTestCase
     public function testCardAndPairingOnlyWithEventKey(): void
     {
         $app = $this->getTestApp();
-        $this->setEventKey($app, null);
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
@@ -183,6 +185,26 @@ class DevicePairingWebTest extends AppTestCase
 
         $this->expectException(HttpMethodNotAllowedException::class);
         $app->handle($this->createRequest(self::PAIRING_PATH));
+    }
+
+    public function testEndedEventClientHidesTheCardAndRefusesPairing(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEventKey($app, 'pairing-web-event-key', DateTimeUtils::getDateTime('-1 minute'));
+        $participant = $this->createPaidIstParticipant($app);
+        self::assertFalse(
+            $this->getService($app, DevicePairingService::class)->isDeviceAccessAllowed(
+                $participant->getUserButNotNull(),
+            ),
+        );
+        $app = $this->loginAs($app, $participant->getUserButNotNull());
+
+        $dashboard = $app->handle($this->createRequest(self::DASHBOARD_PATH));
+        self::assertSame(200, $dashboard->getStatusCode());
+        self::assertStringNotContainsString('participant/pairing', (string)$dashboard->getBody());
+
+        $this->expectException(HttpNotFoundException::class);
+        $app->handle($this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '123456']));
     }
 
     public function testCancelledParticipantGetsNoCardAndPairingIs404(): void
@@ -228,6 +250,7 @@ class DevicePairingWebTest extends AppTestCase
             $this->getService($app, DevicePairingAttemptRepository::class),
             $this->getService($app, DeviceSessionRepository::class),
             $participantRepository,
+            $this->getService($app, ApiClientRepository::class),
             $this->getService($app, LoggerInterface::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, EnvSettings::class),
@@ -568,7 +591,20 @@ class DevicePairingWebTest extends AppTestCase
     public function testPurgeWithoutEventKeyIsNotFound(): void
     {
         $app = $this->getTestApp();
-        $this->setEventKey($app, null);
+        $app = $this->loginAs($app, $this->registerAdmin($app));
+
+        $overview = $app->handle($this->createRequest(self::ADMIN_PROGRAMMES_PATH));
+        self::assertSame(200, $overview->getStatusCode());
+        self::assertStringNotContainsString('pairings/purge', (string)$overview->getBody());
+
+        $this->expectException(HttpNotFoundException::class);
+        $app->handle($this->createRequest(self::PURGE_PATH, 'POST'));
+    }
+
+    public function testAdminOfEventWithEndedEventClientGetsNoPairingCardAndPurgeIsNotFound(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEventKey($app, 'pairing-web-event-key', DateTimeUtils::getDateTime('-1 minute'));
         $app = $this->loginAs($app, $this->registerAdmin($app));
 
         $overview = $app->handle($this->createRequest(self::ADMIN_PROGRAMMES_PATH));
@@ -624,9 +660,15 @@ class DevicePairingWebTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function setEventKey(App $app, ?string $key): void
+    private function setEventKey(App $app, string $key, ?DateTimeInterface $validUntil = null): void
     {
-        $this->mutateEventForTest($app->getContainer(), $this->testEvent($app), ['apiKeyEvent' => $key]);
+        $this->createApiClientForTest(
+            $app->getContainer(),
+            $this->testEvent($app),
+            ApiClientType::Event,
+            $key,
+            $validUntil,
+        );
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace kissj\Device;
 
 use kissj\AbstractController;
+use kissj\ApiClient\AcceptsApiClients;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Device\DTO\DeviceApiOkDTO;
 use kissj\Device\DTO\DeviceApiPairingApprovedDTO;
@@ -71,6 +73,7 @@ class DeviceApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function pairingStart(Request $request, Response $response, Event $authorizedEvent): Response
     {
         $deviceId = $this->getParsedJsonFromBody($request)['deviceId'] ?? null;
@@ -133,6 +136,7 @@ class DeviceApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function pairingPoll(Request $request, Response $response, Event $authorizedEvent): Response
     {
         $deviceCode = $this->getParsedJsonFromBody($request)['deviceCode'] ?? null;
@@ -166,6 +170,7 @@ class DeviceApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function revokeSession(Request $request, Response $response): Response
     {
         $session = $request->getAttribute('deviceSession');

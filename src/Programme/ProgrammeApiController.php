@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace kissj\Programme;
 
 use kissj\AbstractController;
+use kissj\ApiClient\AcceptsApiClients;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
@@ -63,6 +65,7 @@ class ProgrammeApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function list(Request $request, Response $response, Event $authorizedEvent): Response
     {
         return $this->getResponseWithJson($response, new ProgrammeApiListDTO(
@@ -95,6 +98,7 @@ class ProgrammeApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function participantBySession(
         Request $request,
         Response $response,
@@ -135,6 +139,7 @@ class ProgrammeApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function enrol(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
         return $this->presentEnrolmentResult(
@@ -171,6 +176,7 @@ class ProgrammeApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function withdraw(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
         return $this->presentEnrolmentResult(
@@ -207,6 +213,7 @@ class ProgrammeApiController extends AbstractController
         ],
         security: [new OA\Security\Requirement('eventKey')],
     )]
+    #[AcceptsApiClients(ApiClientType::Event)]
     public function programmeParticipants(Response $response, Event $authorizedEvent, int $programmeId): Response
     {
         $programme = $this->programmeRepository->findActiveById($programmeId, $authorizedEvent);

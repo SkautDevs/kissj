@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\IstRepository;
@@ -99,8 +100,7 @@ class ParticipantVendorTest extends AppTestCase
 
         // event B's health key collides with event A's plain vendor key
         $eventB = $this->getSmallTestEvent($eventRepository);
-        $eventB->apiKeyVendorHealth = self::PLAIN_VENDOR_KEY;
-        $eventRepository->persist($eventB);
+        $this->createApiClientForTest($container, $eventB, ApiClientType::Medical, self::PLAIN_VENDOR_KEY);
 
         $request = $this->createBearerRequest(
             self::TEST_PREFIX_URL . '/vendor/participant/' . $participant->tieCode,
@@ -130,9 +130,8 @@ class ParticipantVendorTest extends AppTestCase
         $eventRepository = $container->get(EventRepository::class);
         $event = $eventRepository->findBySlug('test-event-slug');
         if ($event !== null) {
-            $event->apiKeyVendor = self::PLAIN_VENDOR_KEY;
-            $event->apiKeyVendorHealth = self::HEALTH_VENDOR_KEY;
-            $eventRepository->persist($event);
+            $this->createApiClientForTest($container, $event, ApiClientType::Security, self::PLAIN_VENDOR_KEY);
+            $this->createApiClientForTest($container, $event, ApiClientType::Medical, self::HEALTH_VENDOR_KEY);
         }
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Application\migrations\seeds\programmes\Korbo3026Programmes;
 use kissj\Application\migrations\seeds\programmes\Miquik3026Programmes;
@@ -547,10 +549,11 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertCount(0, $programmeRepository->findActiveForEvent($navigamus));
     }
 
-    public function testSeedsProgrammeSectionsAndEventApiKeys(): void
+    public function testSeedsProgrammeSectionsAndEventClients(): void
     {
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
+        $apiClientRepository = $this->getService($app, ApiClientRepository::class);
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
         $sectionRepository = $this->getService($app, ProgrammeSectionRepository::class);
         $expectedSections = [
@@ -586,7 +589,11 @@ class TestingEventsSeedTest extends AppTestCase
         foreach (self::SEEDED_SLUGS as $slug) {
             $event = $eventRepository->findBySlug($slug);
             self::assertNotNull($event);
-            self::assertSame(isset($expectedSections[$slug]) ? 'event-' . $slug : null, $event->apiKeyEvent, $slug);
+            self::assertSame(
+                isset($expectedSections[$slug]) ? 'event-' . $slug : null,
+                $apiClientRepository->findByEventAndType($event, ApiClientType::Event)?->key,
+                $slug,
+            );
             self::assertSame(
                 $expectedSections[$slug] ?? [],
                 $this->sectionExclusivityByName($sectionRepository->findForEvent($event)),
@@ -599,7 +606,10 @@ class TestingEventsSeedTest extends AppTestCase
 
         $obrok = $eventRepository->findBySlug('obrok3027');
         self::assertNotNull($obrok);
-        self::assertSame('event-obrok3027', $obrok->apiKeyEvent);
+        self::assertSame(
+            'event-obrok3027',
+            $apiClientRepository->findByEventAndType($obrok, ApiClientType::Event)?->key,
+        );
         $obrokCounts = [];
         foreach ($sectionRepository->findForEvent($obrok) as $section) {
             $obrokCounts[$section->name] = $programmeRepository->countIncludingDeletedForSection($section);
@@ -684,26 +694,39 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertNull($restored->description);
     }
 
-    public function testReseedFillsMissingApiKeyAndKeepsManualOne(): void
+    public function testReseedFillsMissingEventClientAndKeepsExistingOne(): void
     {
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
+        $apiClientRepository = $this->getService($app, ApiClientRepository::class);
 
         $this->runSeed();
 
         $navigamus = $eventRepository->findBySlug('navigamus3027');
         self::assertNotNull($navigamus);
-        $navigamus->apiKeyEvent = null;
-        $eventRepository->persist($navigamus);
+        $navigamusClient = $apiClientRepository->findByEventAndType($navigamus, ApiClientType::Event);
+        self::assertNotNull($navigamusClient);
+        $apiClientRepository->delete($navigamusClient);
         $korbo = $eventRepository->findBySlug('korbo3026');
         self::assertNotNull($korbo);
-        $korbo->apiKeyEvent = 'manually-set-key';
-        $eventRepository->persist($korbo);
+        $this->createApiClientForTest(
+            $app->getContainer(),
+            $korbo,
+            ApiClientType::Event,
+            'manually-set-key',
+            DateTimeUtils::getDateTime('-1 day'),
+        );
 
         $this->runSeed();
 
-        self::assertSame('event-navigamus3027', $eventRepository->findBySlug('navigamus3027')?->apiKeyEvent);
-        self::assertSame('manually-set-key', $eventRepository->findBySlug('korbo3026')?->apiKeyEvent);
+        self::assertSame(
+            'event-navigamus3027',
+            $apiClientRepository->findByEventAndType($navigamus, ApiClientType::Event)?->key,
+        );
+        $korboClient = $apiClientRepository->findByEventAndType($korbo, ApiClientType::Event);
+        self::assertNotNull($korboClient);
+        self::assertSame('manually-set-key', $korboClient->key);
+        self::assertFalse($korboClient->isCurrent(DateTimeUtils::getDateTime()));
     }
 
     /**

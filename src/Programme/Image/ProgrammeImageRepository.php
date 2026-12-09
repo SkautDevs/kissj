@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace kissj\Programme\Image;
 
+use DateTimeInterface;
 use Dibi\Row;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Orm\EntityNotFoundException;
 use kissj\Orm\Order;
@@ -74,14 +76,19 @@ class ProgrammeImageRepository extends Repository
         return $image;
     }
 
-    public function findServableByFilename(string $filename): ?ProgrammeImage
+    public function findServableByFilename(string $filename, DateTimeInterface $now): ?ProgrammeImage
     {
         $qb = $this->createFluent();
         $qb->join('programme')->as('p')->on('p.id = programme_image.programme_id');
         $qb->join('event')->as('e')->on('e.id = p.event_id');
         $qb->where('programme_image.filename = %s', $filename);
         $qb->where('p.deleted_at IS NULL');
-        $qb->where('e.api_key_event IS NOT NULL');
+        $qb->where(
+            'EXISTS (SELECT 1 FROM api_client ac WHERE ac.event_id = e.id AND ac.client_type = %s'
+            . ' AND (ac.valid_until IS NULL OR ac.valid_until > %s))',
+            ApiClientType::Event->value,
+            DateTimeUtils::formatAtom($now),
+        );
         $qb->orderBy('programme_image.id')->asc();
         $qb->limit(1);
 

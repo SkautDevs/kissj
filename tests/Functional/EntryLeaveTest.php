@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use DateTimeInterface;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\IstRepository;
@@ -285,7 +286,7 @@ class EntryLeaveTest extends AppTestCase
         $participantService = $this->getService($app, ParticipantService::class);
 
         $event = $this->getSmallTestEvent($eventRepository);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEntry' => self::TEST_EVENT_SECRET]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Entry, self::TEST_EVENT_SECRET);
 
         $leaderEmail = 'entry-leave-leader-' . bin2hex(random_bytes(4)) . '@example.com';
         $leaderUser = $userService->registerEmailUser($leaderEmail, $event);
@@ -352,7 +353,7 @@ class EntryLeaveTest extends AppTestCase
         $participantService = $this->getService($app, ParticipantService::class);
 
         $event = $this->getSmallTestEvent($eventRepository);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEntry' => self::TEST_EVENT_SECRET]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Entry, self::TEST_EVENT_SECRET);
 
         $email = 'entry-leave-ist-' . bin2hex(random_bytes(4)) . '@example.com';
         $user = $userService->registerEmailUser($email, $event);

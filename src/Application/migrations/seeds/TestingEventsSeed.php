@@ -605,8 +605,10 @@ class TestingEventsSeed extends AbstractSeed
     private function fillMissingApiKey(string $slug): void
     {
         $this->execute(
-            'UPDATE event SET api_key_event = ? WHERE slug = ? AND api_key_event IS NULL',
-            ['event-' . $slug, $slug],
+            'INSERT INTO api_client (event_id, client_type, key, created_at, updated_at)'
+            . " SELECT id, 'event', ?, ?, ? FROM event WHERE slug = ? AND NOT EXISTS"
+            . " (SELECT 1 FROM api_client WHERE api_client.event_id = event.id AND api_client.client_type = 'event')",
+            ['event-' . $slug, self::CREATED_AT, self::CREATED_AT, $slug],
         );
     }
 

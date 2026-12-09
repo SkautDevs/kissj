@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use DateTimeImmutable;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
@@ -177,7 +178,7 @@ class DeviceSessionApiTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getObrokTestEvent($app);
-        $this->mutateEventForTest($app->getContainer(), $event, ['apiKeyEvent' => self::API_KEY]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::API_KEY);
         $leader = $this->createParticipantWithRole($app->getContainer(), 'tl', $event);
         $leader->subcamp = 'orange';
         $this->getService($app, ParticipantRepository::class)->persist($leader);
@@ -294,6 +295,30 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('', (string)$response->getBody());
+    }
+
+    public function testSessionOfEventWithEndedEventClientIs401(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Ended client');
+        $token = $this->createSession($app, $participant);
+        $this->createApiClientForTest(
+            $app->getContainer(),
+            $event,
+            ApiClientType::Event,
+            self::API_KEY,
+            DateTimeUtils::getDateTime('-1 minute'),
+        );
+
+        $response = $this->handle($app, '/v3/programme/participant/session', $token);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertFalse(
+            $this->getService($app, DevicePairingService::class)->isDeviceAccessAllowed(
+                $participant->getUserButNotNull(),
+            ),
+        );
     }
 
     public function testSessionOfAnotherEventIs401(): void

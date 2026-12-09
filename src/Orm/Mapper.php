@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Orm;
 
+use kissj\ApiClient\ApiClient;
 use kissj\BankPayment\BankPayment;
 use kissj\Deal\Deal;
 use kissj\Device\DevicePairing;
@@ -132,6 +133,9 @@ class Mapper implements IMapper
 
             case 'device_pairing_attempt':
                 return DevicePairingAttempt::class;
+
+            case 'api_client':
+                return ApiClient::class;
 
             default:
                 throw new \UnexpectedValueException('Got unknown table name: ' . $table);
