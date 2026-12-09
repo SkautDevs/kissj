@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
@@ -65,31 +66,44 @@ class ProgrammeImageRepositoryTest extends AppTestCase
         $repository->getForProgrammeById($image->id, $other);
     }
 
-    public function testServableImageNeedsALiveProgrammeOfAnApiEvent(): void
+    public function testServableImageNeedsALiveProgrammeOfAnEventWithCurrentEventClient(): void
     {
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
         $apiEvent = $this->getTestSlugEvent($eventRepository);
-        $this->mutateEventForTest($app->getContainer(), $apiEvent, ['apiKeyEvent' => 'image-test-key']);
+        $this->createApiClientForTest($app->getContainer(), $apiEvent, ApiClientType::Event, 'image-test-key');
         $plainEvent = $this->getSmallTestEvent($eventRepository);
+        $endedEvent = $this->getTypedTestEvent($app, 'default', 'image-ended-client-event');
+        $this->createApiClientForTest(
+            $app->getContainer(),
+            $endedEvent,
+            ApiClientType::Event,
+            'image-ended-key',
+            DateTimeUtils::getDateTime('-1 minute'),
+        );
         $apiSection = $this->createProgrammeSection($app->getContainer(), $apiEvent);
         $plainSection = $this->createProgrammeSection($app->getContainer(), $plainEvent);
+        $endedSection = $this->createProgrammeSection($app->getContainer(), $endedEvent);
         $live = $this->persistProgramme($app, $apiEvent, $apiSection);
         $deleted = $this->persistProgramme($app, $apiEvent, $apiSection);
         $deleted->deletedAt = DateTimeUtils::getDateTime();
         $this->getService($app, ProgrammeRepository::class)->persist($deleted);
         $ofPlainEvent = $this->persistProgramme($app, $plainEvent, $plainSection);
+        $ofEndedEvent = $this->persistProgramme($app, $endedEvent, $endedSection);
         $repository = $this->getService($app, ProgrammeImageRepository::class);
         $sharedFirst = $this->persistImage($repository, $live, 'shared', 0);
         $this->persistImage($repository, $live, 'shared', 1);
         $this->persistImage($repository, $deleted, 'deleted', 0);
         $this->persistImage($repository, $ofPlainEvent, 'plain', 0);
+        $this->persistImage($repository, $ofEndedEvent, 'ended', 0);
+        $now = DateTimeUtils::getDateTime();
 
-        self::assertSame($sharedFirst->id, $repository->findServableByFilename($this->hexName('shared'))?->id);
+        self::assertSame($sharedFirst->id, $repository->findServableByFilename($this->hexName('shared'), $now)?->id);
         self::assertSame(2, $repository->countByFilename($this->hexName('shared')));
-        self::assertNull($repository->findServableByFilename($this->hexName('deleted')));
-        self::assertNull($repository->findServableByFilename($this->hexName('plain')));
-        self::assertNull($repository->findServableByFilename($this->hexName('missing')));
+        self::assertNull($repository->findServableByFilename($this->hexName('deleted'), $now));
+        self::assertNull($repository->findServableByFilename($this->hexName('plain'), $now));
+        self::assertNull($repository->findServableByFilename($this->hexName('ended'), $now));
+        self::assertNull($repository->findServableByFilename($this->hexName('missing'), $now));
     }
 
     public function testFillThumbIfEmptyKeepsTheFirstThumb(): void

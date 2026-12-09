@@ -6,6 +6,8 @@ namespace kissj\Settings;
 
 use Aws\S3\S3Client;
 use Dotenv\Dotenv;
+use kissj\ApiClient\ApiClientAuthenticator;
+use kissj\ApiClient\ApiClientRepository;
 use kissj\Application\DateTimeUtils;
 use kissj\Application\HealthController;
 use kissj\Authorization\AdminRouteAccessResolver;
@@ -44,13 +46,12 @@ use kissj\Mailer\MailerSettings;
 use kissj\Mailer\Mailer;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
+use kissj\Middleware\ApiClientMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
-use kissj\Middleware\EntryApiKeyMiddleware;
-use kissj\Middleware\EventApiKeyMiddleware;
 use kissj\Middleware\EventInfoMiddleware;
 use kissj\Middleware\LocalizationResolverMiddleware;
 use kissj\Middleware\LockedStatusOnlyMiddleware;
@@ -72,7 +73,6 @@ use kissj\Telemetry\Sentry\TransactionMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\UserAuthenticationMiddleware;
-use kissj\Middleware\VendorApiKeyMiddleware;
 use kissj\Orm\Mapper;
 use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminJsonController;
@@ -246,6 +246,9 @@ class Settings
             AdminService::class => autowire(),
             AdminsOnlyMiddleware::class => autowire(),
             AdminTroopController::class => autowire(),
+            ApiClientAuthenticator::class => autowire(),
+            ApiClientMiddleware::class => autowire(),
+            ApiClientRepository::class => autowire(),
             BankPaymentRepository::class => autowire(),
             CheckLeaderParticipants::class => autowire(),
             ChoosedRoleOnlyMiddleware::class => autowire(),
@@ -267,9 +270,7 @@ class Settings
             DevicePairingService::class => autowire(),
             DeviceSessionMiddleware::class => autowire(),
             DeviceSessionRepository::class => autowire(),
-            EntryApiKeyMiddleware::class => autowire(),
             EntryController::class => autowire(),
-            EventApiKeyMiddleware::class => autowire(),
             EventController::class => autowire(),
             EventInfoMiddleware::class => autowire(),
             EventRepository::class => autowire(),
@@ -351,7 +352,6 @@ class Settings
             TroopService::class => autowire(),
             TshirtService::class => autowire(),
             UserAuthenticationMiddleware::class => autowire(),
-            VendorApiKeyMiddleware::class => autowire(),
         ];
 
         $container[Connection::class] = function (EnvSettings $env) {

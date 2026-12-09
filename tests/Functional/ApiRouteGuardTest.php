@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use Dibi\UniqueConstraintViolationException;
+use kissj\ApiClient\ApiClientRepository;
+use kissj\ApiClient\ApiClientType;
+use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use LogicException;
 use Psr\Container\ContainerInterface;
@@ -21,20 +24,27 @@ class ApiRouteGuardTest extends AppTestCase
     private const string API_PATH_PREFIX = '/v3/';
     private const string UNKNOWN_KEY = 'route-guard-unknown-key';
     private const string DUPLICATE_KEY_EVENT_SLUG = 'route-guard-duplicate-key-event';
+    private const string ENDED_CLIENTS_EVENT_SLUG = 'route-guard-ended-clients-event';
 
     private const array KEYS = [
-        'apiKeyEntry' => 'route-guard-entry-key',
-        'apiKeyDeals' => 'route-guard-deals-key',
-        'apiKeyVendor' => 'route-guard-vendor-key',
-        'apiKeyVendorHealth' => 'route-guard-vendor-health-key',
-        'apiKeyEvent' => 'route-guard-event-key',
+        'entry' => 'route-guard-entry-key',
+        'security' => 'route-guard-security-key',
+        'medical' => 'route-guard-medical-key',
+        'event' => 'route-guard-event-key',
     ];
 
-    private const array WRONG_KEY_FIELDS_BY_GUARD = [
-        'entry' => ['apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth', 'apiKeyEvent'],
-        'vendor' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyEvent'],
-        'event' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth'],
-        'adminSession' => ['apiKeyEntry', 'apiKeyDeals', 'apiKeyVendor', 'apiKeyVendorHealth', 'apiKeyEvent'],
+    private const array ENDED_KEYS = [
+        'entry' => 'route-guard-ended-entry-key',
+        'security' => 'route-guard-ended-security-key',
+        'medical' => 'route-guard-ended-medical-key',
+        'event' => 'route-guard-ended-event-key',
+    ];
+
+    private const array ACCEPTED_TYPES_BY_GUARD = [
+        'entry' => ['entry'],
+        'vendor' => ['security', 'medical'],
+        'event' => ['event'],
+        'adminSession' => [],
     ];
 
     private const array GUARD_BY_ROUTE_NAME = [
@@ -115,40 +125,37 @@ class ApiRouteGuardTest extends AppTestCase
         );
     }
 
-    public function testEveryStoredApiKeyResolvesToTheTestEventOnly(): void
+    public function testEveryStoredKeyResolvesToOneClientOfTheTestEventOnly(): void
     {
         $app = $this->getTestApp();
         $this->setEventKeys($app);
-        $eventRepository = $this->getService($app, EventRepository::class);
+        $apiClientRepository = $this->getService($app, ApiClientRepository::class);
+        $now = DateTimeUtils::getDateTime();
 
-        self::assertSame(self::EVENT_SLUG, $eventRepository->findByEntryApiKey(self::KEYS['apiKeyEntry'])?->slug);
-        self::assertSame(self::EVENT_SLUG, $eventRepository->findByEventApiKey(self::KEYS['apiKeyEvent'])?->slug);
-        foreach ([self::KEYS['apiKeyVendor'], self::KEYS['apiKeyVendorHealth']] as $vendorKey) {
-            $events = $eventRepository->findAllByVendorApiKey($vendorKey);
-            self::assertCount(1, $events);
-            self::assertSame(self::EVENT_SLUG, $events[0]->slug);
+        foreach (self::KEYS as $type => $key) {
+            $apiClients = $apiClientRepository->findCurrentByKey($key, $now);
+            self::assertCount(1, $apiClients, $type);
+            self::assertSame(self::EVENT_SLUG, $apiClients[0]->event->slug);
+            self::assertSame(ApiClientType::from($type), $apiClients[0]->clientType);
         }
+        foreach (self::ENDED_KEYS as $key) {
+            self::assertSame([], $apiClientRepository->findCurrentByKey($key, $now));
+        }
+        self::assertSame([], $apiClientRepository->findCurrentByKey(self::UNKNOWN_KEY, $now));
 
-        self::assertNull($eventRepository->findByEntryApiKey(self::UNKNOWN_KEY));
-        self::assertNull($eventRepository->findByEventApiKey(self::UNKNOWN_KEY));
-        self::assertSame([], $eventRepository->findAllByVendorApiKey(self::UNKNOWN_KEY));
-
-        $allKeys = [...array_values(self::KEYS), self::UNKNOWN_KEY];
+        $allKeys = [...array_values(self::KEYS), ...array_values(self::ENDED_KEYS), self::UNKNOWN_KEY];
         self::assertNotContains('', $allKeys);
         self::assertCount(count($allKeys), array_unique($allKeys));
     }
 
-    public function testEventApiKeyIsUniqueAcrossEvents(): void
+    public function testKeyIsUniquePerTypeAcrossEvents(): void
     {
         $app = $this->getTestApp();
-        $eventRepository = $this->getService($app, EventRepository::class);
         $otherEvent = $this->getTypedTestEvent($app, 'default', self::DUPLICATE_KEY_EVENT_SLUG);
         $this->setEventKeys($app);
 
-        $otherEvent->apiKeyEvent = self::KEYS['apiKeyEvent'];
-
         $this->expectException(UniqueConstraintViolationException::class);
-        $eventRepository->persist($otherEvent);
+        $this->createApiClientForTest($app->getContainer(), $otherEvent, ApiClientType::Event, self::KEYS['event']);
     }
 
     public function testAnonymousPreflightIsAnsweredByCorsMiddleware(): void
@@ -204,8 +211,21 @@ class ApiRouteGuardTest extends AppTestCase
     {
         $event = $this->getService($app, EventRepository::class)->findBySlug(self::EVENT_SLUG)
             ?? throw new LogicException('seeded event ' . self::EVENT_SLUG . ' not found');
+        $endedClientsEvent = $this->getTypedTestEvent($app, 'default', self::ENDED_CLIENTS_EVENT_SLUG);
+        $endedAt = DateTimeUtils::getDateTime('-1 minute');
 
-        $this->mutateEventForTest($app->getContainer(), $event, self::KEYS);
+        foreach (self::KEYS as $type => $key) {
+            $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::from($type), $key);
+        }
+        foreach (self::ENDED_KEYS as $type => $key) {
+            $this->createApiClientForTest(
+                $app->getContainer(),
+                $endedClientsEvent,
+                ApiClientType::from($type),
+                $key,
+                $endedAt,
+            );
+        }
     }
 
     /**
@@ -225,15 +245,15 @@ class ApiRouteGuardTest extends AppTestCase
      */
     private function getRejectedApiKeys(string $guard): array
     {
-        $wrongKeyFields = self::WRONG_KEY_FIELDS_BY_GUARD[$guard]
-            ?? throw new LogicException('unknown guard ' . $guard);
-        $wrongKeys = array_map(static fn (string $field): string => self::KEYS[$field], $wrongKeyFields);
+        $acceptedTypes = self::ACCEPTED_TYPES_BY_GUARD[$guard] ?? throw new LogicException('unknown guard ' . $guard);
+        $wrongKeys = array_values(array_diff_key(self::KEYS, array_flip($acceptedTypes)));
+        $endedKeys = array_values(array_intersect_key(self::ENDED_KEYS, array_flip($acceptedTypes)));
 
         if ($guard === 'adminSession') {
             return [null, ...$wrongKeys];
         }
 
-        return [null, ...$wrongKeys, self::UNKNOWN_KEY];
+        return [null, ...$wrongKeys, ...$endedKeys, self::UNKNOWN_KEY];
     }
 
     private function createGuardRequest(string $path, string $method, ?string $apiKey): Request

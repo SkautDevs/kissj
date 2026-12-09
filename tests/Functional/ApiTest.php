@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use DateTimeImmutable;
+use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\IstRepository;
@@ -187,10 +188,7 @@ class ApiTest extends AppTestCase
         $eventRepository = $container->get(EventRepository::class);
         $event = $eventRepository->findBySlug('test-event-slug');
         if ($event !== null) {
-            $event->apiKeyDeals = self::TEST_EVENT_SECRET;
-            $event->apiKeyEntry = self::TEST_EVENT_SECRET;
-            $event->apiKeyVendor = self::TEST_EVENT_SECRET;
-            $eventRepository->persist($event);
+            $this->createApiClientForTest($container, $event, ApiClientType::Entry, self::TEST_EVENT_SECRET);
         }
     }
 
