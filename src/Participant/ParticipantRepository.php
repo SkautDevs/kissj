@@ -661,14 +661,19 @@ class ParticipantRepository extends Repository
         return $this->findOneBy(['user' => $user]);
     }
 
-    public function findOneByEntryCode(string $entryCode): ?Participant
+    public function findOneByEntryCodeAndEvent(string $entryCode, Event $event): ?Participant
     {
-        return $this->findOneBy(['entry_code' => $entryCode]);
+        $qb = $this->createFluent();
+        $qb->join('user')->as('u')->on('u.id = participant.user_id');
+        $qb->where('u.event_id = %i', $event->id);
+        $qb->where('participant.entry_code = %s', $entryCode);
+
+        return $this->fetchOneParticipant($qb);
     }
 
     public function findOneByTieCodeAndEvent(string $tieCode, Event $authorizedEvent): ?Participant
     {
-        return $this->fetchOneByTieCode($this->createTieCodeFluent($tieCode, $authorizedEvent));
+        return $this->fetchOneParticipant($this->createTieCodeFluent($tieCode, $authorizedEvent));
     }
 
     private function createTieCodeFluent(string $tieCode, Event $authorizedEvent): Fluent
@@ -682,7 +687,7 @@ class ParticipantRepository extends Repository
         return $qb;
     }
 
-    private function fetchOneByTieCode(Fluent $qb): ?Participant
+    private function fetchOneParticipant(Fluent $qb): ?Participant
     {
         /** @var (Row&iterable<string, mixed>)|null $row */
         $row = $qb->fetch();
