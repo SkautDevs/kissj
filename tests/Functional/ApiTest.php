@@ -516,8 +516,40 @@ class ApiTest extends AppTestCase
         self::assertSame(409, $response->getStatusCode());
         $body = json_decode((string)$response->getBody(), true);
         self::assertIsArray($body);
-        self::assertSame(['translationKey', 'translationMessage'], array_keys($body));
-        self::assertSame('flash.warning.paymentAlreadyPaid', $body['translationKey']);
+        self::assertSame(['error', 'message'], array_keys($body));
+        self::assertSame('paymentAlreadyPaid', $body['error']);
+    }
+
+    public function testConfirmPaymentNotWaiting(): void
+    {
+        $app = $this->getTestApp();
+        $container = $app->getContainer();
+        self::assertNotNull($container);
+
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $event = $eventRepository->findBySlug('test-event-slug');
+        self::assertNotNull($event);
+
+        $participant = $this->createPaidParticipant($container);
+        $paymentService = $this->getService($app, PaymentService::class);
+        $payment = $paymentService->createAndPersistNewEventPayment($participant);
+        $payment->status = PaymentStatus::Canceled;
+        $paymentRepository = $this->getService($app, PaymentRepository::class);
+        $paymentRepository->persist($payment);
+
+        $app = $this->loginAdminForEvent($app, $event);
+
+        $response = $app->handle($this->createFormRequest(
+            '/v3/event/test-event-slug/admin/payments/confirmPayment/' . $payment->id,
+            'POST',
+            [],
+        ));
+
+        self::assertSame(409, $response->getStatusCode());
+        $body = json_decode((string)$response->getBody(), true);
+        self::assertIsArray($body);
+        self::assertSame(['error', 'message'], array_keys($body));
+        self::assertSame('paymentNotWaiting', $body['error']);
     }
 
     private function createBearerRequest(string $path, string $method, ?string $token): Request

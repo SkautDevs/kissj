@@ -58,7 +58,7 @@ if (!window._adminAjaxSubmitInitialized) {
 
             try {
                 const payload = await response.json();
-                showError(payload.translationMessage || errorFallback);
+                showError(payload.message || errorFallback);
             } catch (parseError) {
                 console.error(parseError);
                 showError(errorFallback);
