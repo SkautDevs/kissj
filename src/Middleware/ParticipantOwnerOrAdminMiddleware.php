@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\AccessRefusal;
+use kissj\Authorization\RefusalException;
 use kissj\Participant\ParticipantRepository;
+use LogicException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
@@ -15,7 +17,6 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
 {
     public function __construct(
         private readonly ParticipantRepository $participantRepository,
-        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 
@@ -24,15 +25,13 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
         $route = RouteContext::fromRequest($request)->getRoute();
         $filename = $route?->getArgument('filename');
         if ($filename === null) {
-            throw new \RuntimeException('Missing filename route argument');
+            throw new LogicException('Missing filename route argument');
         }
 
         $user = $this->getUser($request);
         $participant = $this->participantRepository->findParticipantByUploadedFilename($filename, $user->event);
         if ($participant === null) {
-            $this->flashMessages->error('flash.error.fileNotFound');
-
-            return $this->createRedirectResponse($request, 'landing');
+            throw new RefusalException(AccessRefusal::FileNotFound);
         }
 
         $isOwner = $participant->getUserButNotNull()->id === $user->id;
@@ -44,8 +43,6 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
             return $handler->handle($request);
         }
 
-        $this->flashMessages->error('flash.error.fileNotFound');
-
-        return $this->createRedirectResponse($request, 'landing');
+        throw new RefusalException(AccessRefusal::FileNotFound);
     }
 }

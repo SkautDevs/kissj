@@ -285,7 +285,7 @@ class AdminReturnToApprovalTest extends AppTestCase
         $app = $this->loginAdminForEvent($app, $event, UserRole::ContingentAdminCs);
         $response = $app->handle($this->createRequest($this->returnToApprovalPath($event, $ist)));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
     }
 
     public function testContingentAdminCannotSubmitReturnOfOtherContingentParticipant(): void
@@ -303,7 +303,7 @@ class AdminReturnToApprovalTest extends AppTestCase
             ['reason' => 'wrong contingent'],
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         self::assertSame('approved', $this->freshUser($app, $ist)->status->value);
     }
 

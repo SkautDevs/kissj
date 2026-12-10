@@ -31,8 +31,9 @@ class RouteGuardTest extends AppTestCase
     public function testAnonymousRequestIsBlockedOnEveryNonPublicRoute(): void
     {
         $app = $this->getTestApp();
-        $loginUrl = $app->getRouteCollector()->getRouteParser()
-            ->urlFor('loginAskEmail', ['eventSlug' => self::EVENT_SLUG]);
+        $landingUrl = $app->getRouteCollector()->getRouteParser()
+            ->urlFor('landing', ['eventSlug' => self::EVENT_SLUG]);
+        $notLoggedMessage = $this->translate($app, 'flash.warning.notLogged');
 
         $failures = [];
         $checkedCount = 0;
@@ -48,7 +49,14 @@ class RouteGuardTest extends AppTestCase
                 }
 
                 $checkedCount++;
-                $failure = $this->findBlockFailure($app->getRouteResolver(), $route, $method, $path, $loginUrl);
+                $failure = $this->findBlockFailure(
+                    $app->getRouteResolver(),
+                    $route,
+                    $method,
+                    $path,
+                    $landingUrl,
+                    $notLoggedMessage,
+                );
                 if ($failure !== null) {
                     $failures[] = $failure;
                 }
@@ -99,7 +107,8 @@ class RouteGuardTest extends AppTestCase
         RouteInterface $route,
         string $method,
         string $path,
-        string $loginUrl,
+        string $landingUrl,
+        string $notLoggedMessage,
     ): ?string {
         $label = sprintf('%s %s %s', $route->getName() ?? '(unnamed)', $method, $path);
 
@@ -117,7 +126,10 @@ class RouteGuardTest extends AppTestCase
 
         $status = $response->getStatusCode();
         $location = $response->getHeaderLine('Location');
-        if ($status === 401 || ($status === 302 && $location === $loginUrl)) {
+        $flashMessages = $_SESSION['flashMessages'] ?? [];
+        $isNotLoggedFlashed = is_array($flashMessages)
+            && in_array(['type' => 'warning', 'message' => $notLoggedMessage], $flashMessages, true);
+        if ($status === 401 || ($status === 302 && $location === $landingUrl && $isNotLoggedFlashed)) {
             return null;
         }
 
