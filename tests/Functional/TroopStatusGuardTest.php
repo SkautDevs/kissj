@@ -38,7 +38,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'dashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains($this->translate($app, 'flash.error.openStatusRequired'), $this->flashed($app));
         self::assertNotNull($this->reloadTroopParticipant($app, $troopParticipant)->troopLeader);
     }
@@ -58,7 +58,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'dashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains($this->translate($app, 'flash.error.openStatusRequired'), $this->flashed($app));
     }
 
@@ -77,7 +77,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'dashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains($this->translate($app, 'flash.error.notLeader'), $this->flashed($app));
         self::assertSame($troopLeader->id, $this->reloadTroopParticipant($app, $troopParticipant)->troopLeader?->id);
     }
@@ -98,7 +98,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'dashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains($this->translate($app, 'flash.error.wrongTroop'), $this->flashed($app));
         self::assertSame($ownerLeader->id, $this->reloadTroopParticipant($app, $troopParticipant)->troopLeader?->id);
     }

@@ -2,24 +2,18 @@
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\AccessRefusal;
+use kissj\Authorization\RefusalException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
 
 class NonLoggedOnlyMiddleware extends BaseMiddleware
 {
-    public function __construct(
-        private readonly FlashMessagesBySession $flashMessages,
-    ) {
-    }
-
     public function process(Request $request, ResponseHandler $handler): Response
     {
         if ($this->tryGetUser($request) !== null) {
-            $this->flashMessages->warning('flash.warning.loggedIn');
-
-            return $this->createRedirectResponse($request, 'landing');
+            throw new RefusalException(AccessRefusal::LoggedIn);
         }
 
         return $handler->handle($request);

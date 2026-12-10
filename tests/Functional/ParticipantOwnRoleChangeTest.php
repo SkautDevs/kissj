@@ -427,15 +427,6 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function assertRedirectedToLanding(App $app, Event $event, ResponseInterface $response): void
-    {
-        self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     */
     private function assertSingleParticipantRow(App $app, Participant $participant): void
     {
         self::assertSame(

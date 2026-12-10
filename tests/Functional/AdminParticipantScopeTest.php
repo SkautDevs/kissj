@@ -36,7 +36,7 @@ class AdminParticipantScopeTest extends AppTestCase
             ['firstName' => 'Hacked'],
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         $reloaded = $this->getService($app, ParticipantRepository::class)->getParticipantById($troopLeader->id, $event);
         self::assertSame('Original', $reloaded->firstName);
     }
@@ -70,7 +70,8 @@ class AdminParticipantScopeTest extends AppTestCase
             ['adminNote' => 'hacked note'],
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('adminOnly', $this->decodeJson($response)['error']);
         $reloaded = $this->getService($app, ParticipantRepository::class)->getParticipantById($troopLeader->id, $event);
         self::assertSame('original note', $reloaded->adminNote);
     }
@@ -105,7 +106,7 @@ class AdminParticipantScopeTest extends AppTestCase
             '/v2/event/' . $event->slug . '/admin/payments/cancelPayment/' . $payment->id,
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
     }
 
     public function testContingentAdminReachesBankPairing(): void
@@ -150,7 +151,7 @@ class AdminParticipantScopeTest extends AppTestCase
             '/v2/event/' . $event->slug . '/admin/' . $patrolParticipant->id . '/mend',
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
     }
 
     public function testContingentAdminCanOpenOwnTroopParticipantDetail(): void

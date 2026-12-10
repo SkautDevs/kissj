@@ -2,8 +2,9 @@
 
 namespace kissj\Middleware;
 
+use kissj\Authorization\AccessRefusal;
 use kissj\Authorization\AdminRouteAccessResolver;
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\RefusalException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentRepository;
 use kissj\User\User;
@@ -16,7 +17,6 @@ use Slim\Routing\RouteContext;
 class AdminsOnlyMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly FlashMessagesBySession $flashMessages,
         private readonly AdminRouteAccessResolver $routeAccessResolver,
         private readonly ParticipantRepository $participantRepository,
         private readonly PaymentRepository $paymentRepository,
@@ -25,27 +25,15 @@ class AdminsOnlyMiddleware extends BaseMiddleware
 
     public function process(Request $request, ResponseHandler $handler): Response
     {
-        $user = $this->tryGetUser($request);
-
-        if ($user !== null && $user->isAdmin() === false) {
-            $this->flashMessages->error('flash.error.adminOnly');
-
-            return $this->createRedirectResponse($request, 'loginAskEmail');
-        }
-
-        if ($user === null) {
-            return $handler->handle($request);
-        }
-
+        $user = $this->getUser($request);
         $route = RouteContext::fromRequest($request)->getRoute();
         if (
-            $route === null
+            $user->isAdmin() === false
+            || $route === null
             || $this->routeAccessResolver->allowsRoute($user, $route) === false
             || $this->isParticipantInScope($route, $user) === false
         ) {
-            $this->flashMessages->error('flash.error.adminOnly');
-
-            return $this->createRedirectResponse($request, 'admin-dashboard');
+            throw new RefusalException(AccessRefusal::AdminOnly);
         }
 
         return $handler->handle($request);

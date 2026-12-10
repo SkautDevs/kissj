@@ -208,7 +208,7 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('dashboard', $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains(
             $this->getService($app, TranslatorInterface::class)->trans('flash.error.paidStatusRequired'),
             $this->flashed($app),
@@ -240,7 +240,7 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('dashboard', $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains(
             $this->getService($app, TranslatorInterface::class)->trans('flash.error.ownerTransferAfterEventStart'),
             $this->flashed($app),
