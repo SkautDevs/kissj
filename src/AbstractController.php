@@ -10,7 +10,6 @@ use kissj\FileHandler\SaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Telemetry\Sentry\Collector;
 use kissj\Participant\RegistrationCloseResult;
-use kissj\Payment\PaymentMessageSeverity;
 use kissj\Payment\PaymentResult;
 use Monolog\Logger;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -64,24 +63,7 @@ abstract class AbstractController
     protected function flashPaymentResult(PaymentResult $result): void
     {
         foreach ($result->messages as $message) {
-            match ($message->severity) {
-                PaymentMessageSeverity::Info => $this->flashMessages->info(
-                    $message->translationKey,
-                    $message->translationParams,
-                ),
-                PaymentMessageSeverity::Success => $this->flashMessages->success(
-                    $message->translationKey,
-                    $message->translationParams,
-                ),
-                PaymentMessageSeverity::Warning => $this->flashMessages->warning(
-                    $message->translationKey,
-                    $message->translationParams,
-                ),
-                PaymentMessageSeverity::Error => $this->flashMessages->error(
-                    $message->translationKey,
-                    $message->translationParams,
-                ),
-            };
+            $this->flashMessages->add($message->severity, $message->translationKey, $message->translationParams);
         }
     }
 

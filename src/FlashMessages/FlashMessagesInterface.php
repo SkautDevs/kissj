@@ -27,6 +27,11 @@ interface FlashMessagesInterface
     public function error(string $message, array $params = []): void;
 
     /**
+     * @param array<string, string> $params
+     */
+    public function add(MessageSeverity $severity, string $message, array $params = []): void;
+
+    /**
      * @return array<array{type: string, message: string}>
      */
     public function dumpMessagesIntoArray(): array;

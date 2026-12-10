@@ -12,11 +12,11 @@ use kissj\BankPayment\Banks;
 use kissj\BankPayment\BankServiceProvider;
 use kissj\BankPayment\IBankPaymentService;
 use kissj\Event\Event;
+use kissj\FlashMessages\MessageSeverity;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\Payment;
-use kissj\Payment\PaymentMessageSeverity;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentResult;
 use kissj\Payment\PaymentResultMessage;
@@ -141,7 +141,7 @@ class UpdatePaymentsTest extends TestCase
 
     private function assertHasMessage(
         PaymentResult $result,
-        PaymentMessageSeverity $severity,
+        MessageSeverity $severity,
         string $key,
         ?string $count = null,
     ): void {
@@ -176,7 +176,7 @@ class UpdatePaymentsTest extends TestCase
         $result = $service->updatePayments($event);
 
         self::assertSame(BankPayment::STATUS_PAIRED, $bankPayment->status);
-        $this->assertHasMessage($result, PaymentMessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
+        $this->assertHasMessage($result, MessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
     }
 
     public function testMatchingVsButDifferentPriceMarksUnknown(): void
@@ -196,7 +196,7 @@ class UpdatePaymentsTest extends TestCase
         $result = $service->updatePayments($event);
 
         self::assertSame(BankPayment::STATUS_UNKNOWN, $bankPayment->status);
-        $this->assertHasMessage($result, PaymentMessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
     }
 
     public function testNoMatchingVariableSymbolMarksUnknown(): void
@@ -214,7 +214,7 @@ class UpdatePaymentsTest extends TestCase
         $result = $service->updatePayments($event);
 
         self::assertSame(BankPayment::STATUS_UNKNOWN, $bankPayment->status);
-        $this->assertHasMessage($result, PaymentMessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
     }
 
     public function testOnlyLimitPaymentsAreProcessedPerRun(): void
@@ -259,7 +259,7 @@ class UpdatePaymentsTest extends TestCase
 
         $result = $this->service()->updatePayments($event);
 
-        $this->assertHasMessage($result, PaymentMessageSeverity::Info, 'flash.info.newPayments', '3');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.newPayments', '3');
     }
 
     public function testNoFreshPaymentsAndNothingNewFromBank(): void
@@ -274,7 +274,7 @@ class UpdatePaymentsTest extends TestCase
 
         $result = $this->service()->updatePayments($event);
 
-        $this->assertHasMessage($result, PaymentMessageSeverity::Info, 'flash.info.noNewPayments');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.noNewPayments');
     }
 
     public function testBankUnavailableReturnsErrorMessage(): void
@@ -290,7 +290,7 @@ class UpdatePaymentsTest extends TestCase
 
         $result = $this->service()->updatePayments($event);
 
-        $this->assertHasMessage($result, PaymentMessageSeverity::Error, 'flash.error.fioConnectionFailed');
+        $this->assertHasMessage($result, MessageSeverity::Error, 'flash.error.fioConnectionFailed');
     }
 
     public function testBankQueueLimitReturnsErrorMessage(): void
@@ -306,7 +306,7 @@ class UpdatePaymentsTest extends TestCase
 
         $result = $this->service()->updatePayments($event);
 
-        $this->assertHasMessage($result, PaymentMessageSeverity::Error, 'flash.error.fioConnectionFailed');
+        $this->assertHasMessage($result, MessageSeverity::Error, 'flash.error.fioConnectionFailed');
     }
 
     public function testNormalizedCurrencyMatchConfirms(): void
@@ -328,7 +328,7 @@ class UpdatePaymentsTest extends TestCase
         $result = $service->updatePayments($event);
 
         self::assertSame(BankPayment::STATUS_PAIRED, $bankPayment->status);
-        $this->assertHasMessage($result, PaymentMessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
+        $this->assertHasMessage($result, MessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
     }
 
     public function testCurrencyMismatchMarksUnknownAndLogsWarning(): void
@@ -348,7 +348,7 @@ class UpdatePaymentsTest extends TestCase
         $result = $service->updatePayments($event);
 
         self::assertSame(BankPayment::STATUS_UNKNOWN, $bankPayment->status);
-        $this->assertHasMessage($result, PaymentMessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
     }
 
     public function testNullBankCurrencyMarksUnknown(): void

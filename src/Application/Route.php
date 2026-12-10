@@ -17,6 +17,7 @@ use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
 use kissj\Middleware\ApiClientMiddleware;
 use kissj\Middleware\ApiEventRequiredMiddleware;
+use kissj\Middleware\ApiRefusalMiddleware;
 use kissj\Middleware\BadgesAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
@@ -40,6 +41,7 @@ use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Middleware\TicketTransferCsrfMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
+use kissj\Middleware\WebRefusalMiddleware;
 use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminParticipantController;
 use kissj\Participant\Admin\AdminPaymentController;
@@ -659,7 +661,7 @@ class Route
                     )->setName('admin-programme-image-thumb');
                 })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
             })->add(EventRequiredMiddleware::class);
-        });
+        })->add(WebRefusalMiddleware::class);
 
         $app->group($app->getBasePath() . '/v3', function (RouteCollectorProxy $app) {
             $app->group('/kissj', function (RouteCollectorProxy $app) {
@@ -805,7 +807,7 @@ class Route
                         ->setName('admin-programme-remove-json');
                 })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
             })->add(ApiEventRequiredMiddleware::class);
-        });
+        })->add(ApiRefusalMiddleware::class);
 
         $app->get($app->getBasePath() . '/{eventSlug}', EventController::class . '::landingPrettyUrl')
             ->setName('landingPrettyUrl');

@@ -33,6 +33,11 @@ class FlashMessagesBySession implements FlashMessagesInterface
         $this->addMessage('error', $message, $params);
     }
 
+    public function add(MessageSeverity $severity, string $message, array $params = []): void
+    {
+        $this->addMessage($severity->value, $message, $params);
+    }
+
     /**
      * @return array<array{type: string, message: string}>
      */
