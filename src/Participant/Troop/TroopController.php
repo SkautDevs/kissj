@@ -31,14 +31,14 @@ class TroopController extends AbstractController
         if ($tieCode === $troopLeader->tieCode) {
             $this->flashMessages->warning('flash.warning.cannotTieYourself');
 
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
 
         $troopParticipant = $this->troopParticipantRepository->findTroopParticipantFromTieCode($tieCode, $event);
         if ($troopParticipant === null) {
             $this->flashMessages->warning('flash.warning.wrongTieCodeForTroopParticipant');
 
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
         $this->troopService->tieTroopParticipantToTroopLeader(
             $troopParticipant,
@@ -48,7 +48,7 @@ class TroopController extends AbstractController
         return $this->redirect(
             $request,
             $response,
-            'getDashboard',
+            'landing',
         );
     }
 
@@ -61,14 +61,14 @@ class TroopController extends AbstractController
         if ($user->status->canTieToTroop() === false) {
             $this->flashMessages->warning('flash.warning.tpCannotTieInStatus');
 
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
 
         $troopParticipant = $this->troopParticipantRepository->getFromUser($user);
         if ($troopParticipant->troopLeader !== null) {
             $this->flashMessages->warning('flash.warning.alreadyTied');
 
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
 
         $tieCode = $this->getParameterFromBody($request, 'tieCode');
@@ -77,7 +77,7 @@ class TroopController extends AbstractController
         if ($troopLeader === null) {
             $this->flashMessages->warning('flash.warning.wrongTieCodeForTroopLeader');
 
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
         $this->troopService->tieTroopParticipantToTroopLeader(
             $troopParticipant,
@@ -87,7 +87,7 @@ class TroopController extends AbstractController
         return $this->redirect(
             $request,
             $response,
-            'getDashboard',
+            'landing',
         );
     }
 

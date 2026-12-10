@@ -1311,7 +1311,7 @@ class ProgrammeAdminTest extends AppTestCase
             '/v2/event/test-event-slug/admin/programmes',
         ));
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame('/v2/event/test-event-slug/getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame('/v2/event/test-event-slug', $response->getHeaderLine('Location'));
     }
 
     public function testIstAdminDeniedLandsOnRoleDashboard(): void
@@ -1323,7 +1323,7 @@ class ProgrammeAdminTest extends AppTestCase
             '/v2/event/test-event-slug/admin/programmes',
         ));
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame('/v2/event/test-event-slug/getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame('/v2/event/test-event-slug', $response->getHeaderLine('Location'));
     }
 
     private function findByName(ProgrammeRepository $programmeRepository, Event $event, string $name): ?Programme

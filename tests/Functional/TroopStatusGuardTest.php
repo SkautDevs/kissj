@@ -147,7 +147,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'getDashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame([$this->translate($app, 'flash.warning.tpCannotTieInStatus')], $this->flashed($app));
         self::assertNull($this->reloadTroopParticipant($app, $troopParticipant)->troopLeader);
     }
@@ -186,7 +186,7 @@ class TroopStatusGuardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'getDashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame(
             [$this->translate($app, 'flash.success.troopParticipantTiedToTroopLeader')],
             $this->flashed($app),

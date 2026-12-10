@@ -40,7 +40,7 @@ class UserController extends AbstractController
             return $this->redirect($request, $response, 'chooseRole');
         }
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, $this->homeRouteOf($user));
     }
 
     public function login(Request $request, Response $response, Event $event): Response
@@ -223,7 +223,7 @@ class UserController extends AbstractController
         $currentRole = $participant->getRoleOrFail();
         $roles = $this->userService->getSelectableRolesWithCurrent($user, $currentRole);
         if (count($roles) === 1) {
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
 
         return $this->view->render($response, 'kissj/choose-role.twig', [
@@ -238,7 +238,7 @@ class UserController extends AbstractController
         $participant = $this->participantRepository->getParticipantFromUser($user);
         $fromRole = $participant->getRoleOrFail();
         if ($postedRole === $fromRole->value) {
-            return $this->redirect($request, $response, 'getDashboard');
+            return $this->redirect($request, $response, 'landing');
         }
 
         $result = $this->participantService->tryChangeOwnRole($participant, $postedRole);
@@ -261,7 +261,7 @@ class UserController extends AbstractController
             ['%role%' => $this->translator->trans('role.' . $role->value)],
         );
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, 'landing');
     }
 
     private function redirectWithOwnRoleChangeWarning(
@@ -282,7 +282,7 @@ class UserController extends AbstractController
             ),
         });
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, 'landing');
     }
 
     private function createParticipantWithRole(
@@ -297,16 +297,19 @@ class UserController extends AbstractController
             $this->skautisService->prefillDataFromSkautis($participant);
         }
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, 'landing');
     }
 
-    public function getDashboard(User $user, Request $request, Response $response): Response
+    public function showLoginHelp(Response $response): Response
     {
-        $routerEventSlug = ['eventSlug' => $user->event->slug];
+        return $this->view->render($response, 'kissj/login-help.twig');
+    }
 
+    private function homeRouteOf(User $user): string
+    {
         return match ($user->role) {
-            UserRole::Participant => $this->redirect($request, $response, 'dashboard', $routerEventSlug),
-            UserRole::ProgrammeAdmin => $this->redirect($request, $response, 'admin-programmes', $routerEventSlug),
+            UserRole::Participant => 'dashboard',
+            UserRole::ProgrammeAdmin => 'admin-programmes',
             UserRole::Admin,
             UserRole::IstAdmin,
             UserRole::ContingentAdminCs,
@@ -314,12 +317,7 @@ class UserController extends AbstractController
             UserRole::ContingentAdminPl,
             UserRole::ContingentAdminHu,
             UserRole::ContingentAdminEu,
-            UserRole::ContingentAdminRo => $this->redirect($request, $response, 'admin-dashboard', $routerEventSlug),
+            UserRole::ContingentAdminRo => 'admin-dashboard',
         };
-    }
-
-    public function showLoginHelp(Response $response): Response
-    {
-        return $this->view->render($response, 'kissj/login-help.twig');
     }
 }

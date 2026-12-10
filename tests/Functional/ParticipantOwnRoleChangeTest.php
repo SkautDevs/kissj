@@ -73,7 +73,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
         self::assertStringContainsString('value="pl"', $body);
         self::assertStringContainsString('value="ist"', $body);
         self::assertSame(['ist'], $this->getRolesMarkedCurrent($app, $body));
-        self::assertStringContainsString($this->urlFor($app, 'getDashboard', $event), $body);
+        self::assertStringContainsString($this->urlFor($app, 'landing', $event), $body);
     }
 
     public function testOpenParticipantChangesRoleKeepingData(): void
@@ -88,7 +88,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $response = $this->send($app, $event, 'setRole', ['role' => 'pl']);
 
-        $this->assertRedirectedToDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         $fresh = $this->getFreshParticipant($app, $ist);
         self::assertSame('pl', $fresh->role?->value);
         self::assertSame('Karel', $fresh->firstName);
@@ -107,7 +107,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $response = $this->send($app, $event, 'setRole', ['role' => 'ist']);
 
-        $this->assertRedirectedToDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         self::assertSame('ist', $this->getFreshParticipant($app, $ist)->role?->value);
         self::assertSame([], $this->flashed($app));
     }
@@ -123,7 +123,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $pageResponse = $this->send($app, $event, 'chooseRole');
 
-        $this->assertRedirectedToDashboard($app, $event, $pageResponse);
+        $this->assertRedirectedToLanding($app, $event, $pageResponse);
         self::assertSame([$warning], $this->flashed($app));
 
         $this->send($app, $event, 'setRole', ['role' => 'ist']);
@@ -142,7 +142,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $response = $this->send($app, $event, 'setRole', ['role' => 'ot']);
 
-        $this->assertRedirectedToDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         self::assertSame('pl', $this->getFreshParticipant($app, $leader)->role?->value);
         self::assertSame(
             [$this->translate($app, 'flash.warning.ownRoleLeaderHasParticipants')],
@@ -198,7 +198,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $response = $this->send($app, $event, 'setRole', ['role' => 'ist']);
 
-        $this->assertRedirectedToDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         self::assertSame('ist', $this->getFreshParticipant($app, $leader)->role?->value);
         $flashes = $this->flashed($app);
         self::assertCount(1, $flashes);
@@ -233,7 +233,7 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
 
         $response = $this->send($app, $event, 'chooseRole');
 
-        $this->assertRedirectedToDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
         $this->assertSingleParticipantRow($app, $ist);
     }
 
@@ -427,10 +427,10 @@ class ParticipantOwnRoleChangeTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function assertRedirectedToDashboard(App $app, Event $event, ResponseInterface $response): void
+    private function assertRedirectedToLanding(App $app, Event $event, ResponseInterface $response): void
     {
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'getDashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
     }
 
     /**

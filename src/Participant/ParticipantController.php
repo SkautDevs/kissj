@@ -153,7 +153,7 @@ class ParticipantController extends AbstractController
 
         $this->flashMessages->success('flash.success.detailsSaved');
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, 'landing');
     }
 
     public function changeDetails(Request $request, Response $response, User $user): Response
@@ -169,7 +169,7 @@ class ParticipantController extends AbstractController
         $this->participantRepository->persist($participant);
         $this->flashMessages->success('flash.success.detailsSaved');
 
-        return $this->redirect($request, $response, 'getDashboard');
+        return $this->redirect($request, $response, 'landing');
     }
 
     public function showCloseRegistration(Request $request, Response $response, User $user): Response

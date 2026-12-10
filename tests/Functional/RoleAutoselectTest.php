@@ -32,7 +32,7 @@ class RoleAutoselectTest extends AppTestCase
         $response = $this->chooseRole();
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         $this->assertParticipantRole($user, 'ist');
         self::assertSame(UserStatus::Open, $this->reloadUser($user)->status);
     }
@@ -59,7 +59,8 @@ class RoleAutoselectTest extends AppTestCase
 
         $translator = $this->getService($this->getTestApp(false), TranslatorInterface::class);
         self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('getDashboard', implode(' ', $visited));
+        self::assertContains(self::BASE_URL . '/participant/dashboard', $visited);
+        self::assertStringNotContainsString('getDashboard', implode(' ', $visited));
         self::assertStringNotContainsString(
             $translator->trans('flash.info.chooseRoleNeeded'),
             (string)$response->getBody(),
@@ -76,7 +77,7 @@ class RoleAutoselectTest extends AppTestCase
         $response = $this->chooseRole();
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         $this->assertParticipantRole($user, 'ist');
     }
 
@@ -108,7 +109,7 @@ class RoleAutoselectTest extends AppTestCase
         $response = $this->chooseRole();
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         $this->assertParticipantRole($user, 'ot');
     }
 
@@ -209,7 +210,7 @@ class RoleAutoselectTest extends AppTestCase
         $response = $this->postRole('ist');
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         $this->assertParticipantRole($user, 'ist');
     }
 
