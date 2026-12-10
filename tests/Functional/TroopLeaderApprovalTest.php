@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
-use kissj\Participant\ParticipantException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\User\UserRepository;
@@ -86,16 +86,46 @@ class TroopLeaderApprovalTest extends AppTestCase
         $this->createTiedTroopParticipant($app, $event, $leader, UserStatus::Open);
 
         $app = $this->loginAdminForEvent($app, $event);
-        $app->handle($this->createRequest(
+        $response = $app->handle($this->createRequest(
             '/v2/event/' . $event->slug . '/admin/approving/approveParticipant/' . $leader->id,
             'POST',
         ));
 
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertContains(
             $this->translate($app, 'flash.warning.troopParticipantsNotApproved'),
             $this->flashed($app),
         );
         self::assertSame('closed', $this->freshStatus($app, $leader));
+    }
+
+    public function testRefusedAdminEndsOnAdminDashboard(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTroopEvent($app);
+        $leader = $this->createClosedTroopLeader($app, $event);
+        $this->createTiedTroopParticipant($app, $event, $leader, UserStatus::Closed);
+
+        $app = $this->loginAdminForEvent($app, $event);
+        $app->handle($this->createRequest(
+            '/v2/event/' . $event->slug . '/admin/approving/approveParticipant/' . $leader->id,
+            'POST',
+        ));
+        $landing = $app->handle($this->createRequest($this->urlFor($app, 'landing', $event)));
+
+        self::assertSame(302, $landing->getStatusCode());
+        self::assertSame($this->urlFor($app, 'admin-dashboard', $event), $landing->getHeaderLine('Location'));
+
+        $dashboard = $app->handle($this->createRequest($landing->getHeaderLine('Location')));
+
+        self::assertSame(200, $dashboard->getStatusCode());
+        self::assertSame(
+            1,
+            substr_count(
+                (string)$dashboard->getBody(),
+                $this->translate($app, 'flash.warning.troopParticipantsNotApproved'),
+            ),
+        );
     }
 
     public function testApprovingPageDisablesBlockedTroopLeaderAndListsParticipants(): void
@@ -151,8 +181,8 @@ class TroopLeaderApprovalTest extends AppTestCase
             $this->getService($app, ParticipantService::class)
                 ->approveRegistration($this->getFreshParticipant($app, $leader));
             self::fail('Troop leader with unapproved troop participant was approved');
-        } catch (ParticipantException $e) {
-            self::assertSame('flash.warning.troopParticipantsNotApproved', $e->translationKey);
+        } catch (RefusalException $e) {
+            self::assertSame('troopParticipantsNotApproved', $e->refusal->reason->code());
         }
 
         self::assertSame('closed', $this->freshStatus($app, $leader));

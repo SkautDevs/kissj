@@ -6,7 +6,6 @@ namespace kissj\Participant\Admin;
 
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
-use kissj\Participant\ParticipantException;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
@@ -101,18 +100,14 @@ class AdminParticipantController extends AbstractController
     ): Response {
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
 
-        try {
-            $participant = $this->participantService->approveRegistration($participant);
+        $participant = $this->participantService->approveRegistration($participant);
 
-            if ($participant instanceof TroopParticipant) {
-                $this->flashMessages->success('flash.success.tpApproved');
-            } elseif ($participant->getUserButNotNull()->status === UserStatus::Paid) {
-                $this->flashMessages->success('flash.success.approvedWithoutPayment');
-            } else {
-                $this->flashMessages->success('flash.success.approved');
-            }
-        } catch (ParticipantException $e) {
-            $this->flashMessages->warning($e->translationKey);
+        if ($participant instanceof TroopParticipant) {
+            $this->flashMessages->success('flash.success.tpApproved');
+        } elseif ($participant->getUserButNotNull()->status === UserStatus::Paid) {
+            $this->flashMessages->success('flash.success.approvedWithoutPayment');
+        } else {
+            $this->flashMessages->success('flash.success.approved');
         }
 
         return $this->redirect($request, $response, 'admin-show-approving');
