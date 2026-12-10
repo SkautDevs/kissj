@@ -88,7 +88,7 @@ class AdminParticipantScopeTest extends AppTestCase
         $response = $app->handle($this->createRequest('/v2/event/' . $event->slug . '/showFile/' . $filename));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'getDashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
     }
 
     public function testContingentAdminCannotCancelOtherContingentPayment(): void

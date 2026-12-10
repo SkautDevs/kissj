@@ -17,7 +17,7 @@
                 <br/>
             {% endfor %}
             {% if currentRole %}
-                <a class="btn btn-small" href="{{ url_for('getDashboard', {'eventSlug': event.slug}) }}">
+                <a class="btn btn-small" href="{{ url_for('landing', {'eventSlug': event.slug}) }}">
                     {{ 'chooseRole.back' | trans }}</a>
             {% endif %}
         </div>

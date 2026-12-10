@@ -131,9 +131,6 @@ class Route
                     ->setName('setRole');
 
                 $app->group('', function (RouteCollectorProxy $app) {
-                    $app->get('/getDashboard', UserController::class . '::getDashboard')
-                        ->setName('getDashboard');
-
                     $app->get('/showFile/{filename}', ParticipantController::class . '::downloadFile')
                         ->setName('show-file')
                         ->add(ParticipantOwnerOrAdminMiddleware::class);

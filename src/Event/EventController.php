@@ -50,7 +50,7 @@ class EventController extends AbstractController
             return $this->redirect($request, $response, 'eventList');
         }
 
-        return $this->redirect($request, $response, 'getDashboard', ['eventSlug' => $event->slug]);
+        return $this->redirect($request, $response, 'landing', ['eventSlug' => $event->slug]);
     }
 
     #[OA\Operation\Get(
