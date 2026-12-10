@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Participant;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
 use kissj\Event\ContentArbiter\ContentArbiterItemType;
@@ -492,22 +493,22 @@ readonly class ParticipantService
     }
 
     /**
-     * @throws ParticipantException
+     * @throws RefusalException
      */
     public function returnToApproval(Participant $participant, string $reason): void
     {
         if ($participant->canReturnToApproval() === false) {
-            throw new ParticipantException('flash.warning.cannotReturnToApproval');
+            throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
         }
 
         $this->userRepository->transactional(function () use ($participant, $reason): void {
             $user = $participant->getUserButNotNull();
             if ($this->userRepository->claimStatusChange($user, UserStatus::Approved, UserStatus::Closed) === false) {
-                throw new ParticipantException('flash.warning.cannotReturnToApproval');
+                throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
             }
 
             if ($this->paymentRepository->countWaitingPayments($participant) > 0) {
-                throw new ParticipantException('flash.warning.cannotReturnToApproval');
+                throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
             }
 
             $this->mailer->sendReturnedToApproval($participant, $reason);
@@ -515,19 +516,19 @@ readonly class ParticipantService
     }
 
     /**
-     * @throws ParticipantException
+     * @throws RefusalException
      */
     public function approveRegistration(Participant $participant): Participant
     {
         if ($participant->getUserButNotNull()->status === UserStatus::Approved) {
-            throw new ParticipantException('flash.warning.notApproved');
+            throw new RefusalException(ParticipantRefusal::AlreadyApproved);
         }
 
         if (
             $participant instanceof TroopLeader
             && $participant->getNotApprovedTroopParticipants() !== []
         ) {
-            throw new ParticipantException('flash.warning.troopParticipantsNotApproved');
+            throw new RefusalException(ParticipantRefusal::TroopParticipantsNotApproved);
         }
 
         if ($participant instanceof TroopParticipant) {
