@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
@@ -12,7 +12,7 @@ use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
 class SubcampAssignmentAllowedOnlyMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 

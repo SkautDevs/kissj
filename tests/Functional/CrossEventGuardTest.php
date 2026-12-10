@@ -9,7 +9,7 @@ use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\FileHandler\SaveFileHandler;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentStatus;
@@ -513,7 +513,7 @@ class CrossEventGuardTest extends AppTestCase
     private function hasFlash(App $app, string $flashKey): bool
     {
         $expectedMessage = $this->getService($app, TranslatorInterface::class)->trans($flashKey);
-        foreach ($this->getService($app, FlashMessagesInterface::class)->dumpMessagesIntoArray() as $message) {
+        foreach ($this->getService($app, FlashMessagesBySession::class)->dumpMessagesIntoArray() as $message) {
             if ($message['message'] === $expectedMessage) {
                 return true;
             }

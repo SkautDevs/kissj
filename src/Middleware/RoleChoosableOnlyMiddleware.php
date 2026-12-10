@@ -2,7 +2,7 @@
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\User\User;
 use kissj\User\UserRole;
 use kissj\User\UserStatus;
@@ -13,7 +13,7 @@ use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
 class RoleChoosableOnlyMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 

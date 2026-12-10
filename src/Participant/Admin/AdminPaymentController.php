@@ -23,6 +23,7 @@ use kissj\User\UserRepository;
 use kissj\User\UserStatus;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use RuntimeException;
 
 class AdminPaymentController extends AbstractController
 {
@@ -304,16 +305,15 @@ class AdminPaymentController extends AbstractController
         $participantFrom = $this->participantRepository->findParticipantFromUser($userFrom);
         $participantTo = $this->participantRepository->findParticipantFromUser($userTo);
 
+        $check = $this->paymentTransferService->checkPaymentTransfer($participantFrom, $participantTo);
+        $this->flashCheckResult($check);
+
         return $this->view->render($response, 'admin/transferPayment-admin.twig', [
             'emailFrom' => $emailFrom,
             'emailTo' => $emailTo,
             'from' => $participantFrom,
             'to' => $participantTo,
-            'transferPossible' => $this->paymentTransferService->isPaymentTransferPossible(
-                $participantFrom,
-                $participantTo,
-                $this->flashMessages,
-            ),
+            'transferPossible' => $check->isAllowed(),
         ]);
     }
 
@@ -332,25 +332,12 @@ class AdminPaymentController extends AbstractController
         $participantFrom = $this->participantRepository->getParticipantFromUser($userFrom);
         $participantTo = $this->participantRepository->getParticipantFromUser($userTo);
 
-        if (!$this->paymentTransferService->isPaymentTransferPossible(
-            $participantFrom,
-            $participantTo,
-            $this->flashMessages,
-        )) {
+        try {
+            $this->paymentTransferService->transferPayment($participantFrom, $participantTo);
+            $this->flashMessages->success('flash.success.transfer');
+        } catch (RuntimeException $e) {
             $this->flashMessages->error('flash.error.transferFailed');
-            $this->sentryCollector->collect(new \RuntimeException(sprintf(
-                'Cannot do transfer from user ID: %s to user ID: %s',
-                $userFrom->id,
-                $userTo->id,
-            )));
-        } else {
-            try {
-                $this->paymentTransferService->transferPayment($participantFrom, $participantTo);
-                $this->flashMessages->success('flash.success.transfer');
-            } catch (\RuntimeException $e) {
-                $this->flashMessages->error('flash.error.transferFailed');
-                $this->sentryCollector->collect($e);
-            }
+            $this->sentryCollector->collect($e);
         }
 
         return $this->redirect(

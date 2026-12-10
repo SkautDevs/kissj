@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Skautis;
 
 use DateTimeInterface;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Skautis\SkautisFactory;
@@ -33,7 +33,7 @@ class SkautisServiceTest extends TestCase
     use MockeryPHPUnitIntegration;
 
     private LoggerInterface&MockInterface $logger;
-    private FlashMessagesInterface&MockInterface $flashMessages;
+    private FlashMessagesBySession&MockInterface $flashMessages;
     private ParticipantRepository&MockInterface $participantRepository;
     private SkautisService $service;
 
@@ -42,7 +42,7 @@ class SkautisServiceTest extends TestCase
         // the library's SessionAdapter reads the superglobal directly
         $_SESSION = [];
         $this->logger = Mockery::mock(LoggerInterface::class);
-        $this->flashMessages = Mockery::mock(FlashMessagesInterface::class);
+        $this->flashMessages = Mockery::mock(FlashMessagesBySession::class);
         $this->participantRepository = Mockery::mock(ParticipantRepository::class);
         $this->service = $this->createServiceWithWebServiceFactory(Mockery::mock(WebServiceFactoryInterface::class));
         $this->service->initSkautis('test-app-id');

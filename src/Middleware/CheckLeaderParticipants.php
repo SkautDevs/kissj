@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolService;
@@ -29,7 +29,7 @@ class CheckLeaderParticipants extends BaseMiddleware
         private readonly TroopParticipantRepository $troopParticipantRepository,
         private readonly TechnicalTeamService $technicalTeamService,
         private readonly ParticipantRepository $participantRepository,
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 

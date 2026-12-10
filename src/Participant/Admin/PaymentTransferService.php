@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace kissj\Participant\Admin;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\Authorization\CheckResult;
+use kissj\Authorization\Refusal;
+use kissj\Authorization\RefusalException;
 use kissj\Mailer\Mailer;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -38,89 +40,81 @@ readonly class PaymentTransferService
     ) {
     }
 
-    public function isPaymentTransferPossible(
-        ?Participant $participantFrom,
-        ?Participant $participantTo,
-        FlashMessagesInterface $flash,
-    ): bool {
-        $isPossible = true;
-
+    public function checkPaymentTransfer(?Participant $participantFrom, ?Participant $participantTo): CheckResult
+    {
         if ($participantFrom === null || $participantTo === null) {
-            $flash->warning('flash.warning.nullParticipants');
-
-            return false;
+            return new CheckResult([new Refusal(PaymentTransferRefusal::ParticipantMissing)]);
         }
 
         if ($participantFrom->id === $participantTo->id) {
-            $flash->warning('flash.warning.differentParticipants');
-
-            return false;
+            return new CheckResult([new Refusal(PaymentTransferRefusal::SameParticipant)]);
         }
 
         if ($participantFrom->hasOwnUser() === false || $participantTo->hasOwnUser() === false) {
-            $flash->warning('flash.warning.groupMemberNotSupported');
-
-            return false;
+            return new CheckResult([new Refusal(PaymentTransferRefusal::GroupMemberNotSupported)]);
         }
 
+        $refusals = [];
+
         if ($participantFrom->role !== $participantTo->role) {
-            $flash->warning('flash.warning.sameRole');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::DifferentRole);
         }
 
         if ($participantFrom->getUserButNotNull()->status !== UserStatus::Paid) {
-            $flash->warning('flash.warning.notPaid');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::SenderNotPaid);
         }
 
         // a zero-price registration is Paid with no Payment row; without this the transfer is offered
         // and then always fails inside handlePayments
         if (
-            !$participantFrom instanceof TroopParticipant
+            $participantFrom instanceof TroopParticipant === false
             && $participantFrom->getFirstPaidPayment() === null
         ) {
-            $flash->warning('flash.warning.senderHasNoPayment');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::SenderHasNoPayment);
         }
 
         $statusTo = $participantTo->getUserButNotNull()->status;
         if ($statusTo->isPaidOrCancelled()) {
-            $flash->warning('flash.warning.isPaid');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::RecipientPaidOrCancelled);
         } elseif ($statusTo !== UserStatus::Approved) {
-            $flash->warning('flash.warning.recipientNotApproved');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::RecipientNotApproved);
         }
 
         if ($participantTo instanceof TroopLeader && $participantTo->getTroopParticipantsCount() > 0) {
-            $flash->warning('flash.warning.troopLeaderHasParticipants');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::RecipientLeaderHasParticipants);
         }
 
         if ($participantTo instanceof TroopParticipant && $participantTo->troopLeader !== null) {
-            $flash->warning('flash.warning.recipientHasTroop');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::RecipientHasTroop);
         }
 
         if ($participantFrom instanceof PatrolLeader || $participantTo instanceof PatrolLeader) {
-            $flash->warning('flash.warning.patrolLeaderNotSupported');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::PatrolLeaderNotSupported);
         }
 
         if ($participantFrom instanceof TechnicalTeamLeader || $participantTo instanceof TechnicalTeamLeader) {
-            $flash->warning('flash.warning.technicalTeamLeaderNotSupported');
-            $isPossible = false;
+            $refusals[] = new Refusal(PaymentTransferRefusal::TechnicalTeamLeaderNotSupported);
         }
 
+        $notices = [];
         if ($participantFrom->scarf !== $participantTo->scarf) {
-            $flash->info('flash.info.differentScarfs');
+            $notices[] = new Refusal(PaymentTransferRefusal::DifferentScarfs);
         }
 
-        return $isPossible;
+        return new CheckResult($refusals, $notices);
     }
 
     public function transferPayment(Participant $participantFrom, Participant $participantTo): void
     {
+        $check = $this->checkPaymentTransfer($participantFrom, $participantTo);
+        if ($check->isAllowed() === false) {
+            $this->refuse(
+                $participantFrom,
+                $participantTo,
+                $check->refusalCodes(),
+            );
+        }
+
         // wrap in a transaction so any later abort (e.g. missing paid payment) rolls back the status claims,
         // never leaving a half-transferred giver/recipient pair;
         $this->userRepository->transactional(
@@ -129,6 +123,20 @@ readonly class PaymentTransferService
 
         $this->mailer->sendPaymentTransferedToYou($participantTo);
         $this->mailer->sendPaymentTransferedFromYou($participantFrom);
+    }
+
+    /**
+     * @param list<string> $reasonCodes
+     */
+    private function refuse(Participant $participantFrom, Participant $participantTo, array $reasonCodes): never
+    {
+        $this->logger->warning('Refused payment transfer', [
+            'fromParticipantId' => $participantFrom->id,
+            'toParticipantId' => $participantTo->id,
+            'reasons' => $reasonCodes,
+        ]);
+
+        throw new RefusalException(PaymentTransferRefusal::TransferFailed);
     }
 
     /**
@@ -146,12 +154,12 @@ readonly class PaymentTransferService
 
         $this->participantRepository->lockInIdOrder($participantFrom, $participantTo);
 
-        if (!$this->userRepository->claimStatusChange($userFrom, UserStatus::Paid, UserStatus::Open)) {
-            throw new \RuntimeException('Transfer aborted - the sender is no longer in paid status');
+        if ($this->userRepository->claimStatusChange($userFrom, UserStatus::Paid, UserStatus::Open) === false) {
+            $this->refuse($participantFrom, $participantTo, [PaymentTransferRefusal::SenderNotPaid->code()]);
         }
 
-        if (!$this->userRepository->claimStatusChange($userTo, UserStatus::Approved, UserStatus::Paid)) {
-            throw new \RuntimeException('Transfer aborted - the recipient is no longer in approved status');
+        if ($this->userRepository->claimStatusChange($userTo, UserStatus::Approved, UserStatus::Paid) === false) {
+            $this->refuse($participantFrom, $participantTo, [PaymentTransferRefusal::RecipientNotApproved->code()]);
         }
 
         $this->programmeEnrolmentService->freeAllProgrammes($participantFrom);

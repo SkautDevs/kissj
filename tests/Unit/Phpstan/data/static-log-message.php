@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Fixture\Phpstan {
 
-    use kissj\FlashMessages\FlashMessagesInterface;
+    use kissj\FlashMessages\FlashMessagesBySession;
     use Monolog\Level;
     use Monolog\Logger;
     use Psr\Log\LoggerInterface;
@@ -18,7 +18,7 @@ namespace Fixture\Phpstan {
     function logEverything(
         LoggerInterface $logger,
         Logger $monolog,
-        FlashMessagesInterface $flash,
+        FlashMessagesBySession $flash,
         string $x,
         bool $flag,
     ): void {

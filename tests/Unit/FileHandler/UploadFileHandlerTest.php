@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\FileHandler;
 
 use kissj\FileHandler\UploadFileHandler;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use LogicException;
 use Mockery;
 use Mockery\MockInterface;
@@ -17,12 +17,12 @@ use Slim\Psr7\UploadedFile;
 
 class UploadFileHandlerTest extends TestCase
 {
-    private FlashMessagesInterface&MockInterface $flashMessages;
+    private FlashMessagesBySession&MockInterface $flashMessages;
     private UploadFileHandler $handler;
 
     protected function setUp(): void
     {
-        $this->flashMessages = Mockery::mock(FlashMessagesInterface::class);
+        $this->flashMessages = Mockery::mock(FlashMessagesBySession::class);
         $logger = Mockery::mock(LoggerInterface::class);
         $logger->shouldReceive('warning')->byDefault();
         $this->handler = new UploadFileHandler($this->flashMessages, $logger);

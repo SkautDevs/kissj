@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRepository;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -15,7 +15,7 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
 {
     public function __construct(
         private readonly ParticipantRepository $participantRepository,
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 
