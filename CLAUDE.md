@@ -91,7 +91,15 @@ created by SQL). A controller method lists the client types it accepts with `#[A
 - Business rules and entity changes live in services. Controllers do not create, change or persist entities.
 - A service does not present. It never writes flash messages, redirects or builds a response. It returns a result or throws, and the controller presents the outcome.
 - A service method must be callable from both the web and the API.
-- `TroopService`, `PaymentTransferService`, `SkautisService` and `UploadFileHandler` write flash messages and predate this rule. Do not copy them.
+- `TroopService`, `SkautisService` and `UploadFileHandler` write flash messages and predate this rule. Do not copy them.
+
+**Refusals:**
+- A refused action throws `RefusalException` with a reason from the enum of its domain (`RefusalReason`). A reason
+  gives its code, translation key, severity and HTTP status.
+- A check that can report several reasons returns a `CheckResult`.
+- The presenters are `WebRefusalMiddleware` (flash message and redirect to `landing`) and `ApiRefusalMiddleware`
+  (JSON `{"error", "message"}`). Controllers do not catch refusals.
+- `landing` is the one place that knows a person's home. Redirect there, not to a dashboard chosen by role.
 
 **API responses:** A JSON response is built from a readonly DTO in `src/<Domain>/DTO/`. An endpoint returns only the fields its app needs.
 
