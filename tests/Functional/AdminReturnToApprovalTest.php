@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventType\Cej\EventTypeCej;
 use kissj\Participant\Participant;
-use kissj\Participant\ParticipantException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolLeaderRepository;
@@ -109,6 +109,7 @@ class AdminReturnToApprovalTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame('closed', $this->freshUser($app, $troopParticipant)->status->value);
         self::assertSame(1, $this->countRecipient($sentTo, $troopParticipant));
         self::assertContains($this->translate($app, 'flash.warning.cannotReturnToApproval'), $this->flashed($app));
@@ -130,6 +131,7 @@ class AdminReturnToApprovalTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame('approved', $this->freshUser($app, $ist)->status->value);
         self::assertSame(0, $this->countRecipient($sentTo, $ist));
         self::assertContains($this->translate($app, 'flash.warning.cannotReturnToApproval'), $this->flashed($app));
@@ -151,6 +153,7 @@ class AdminReturnToApprovalTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame('approved', $this->freshUser($app, $ist)->status->value);
         self::assertSame(0, $this->countRecipient($sentTo, $ist));
         self::assertContains($this->translate($app, 'flash.warning.cannotReturnToApproval'), $this->flashed($app));
@@ -173,8 +176,8 @@ class AdminReturnToApprovalTest extends AppTestCase
         try {
             $this->getService($app, ParticipantService::class)->returnToApproval($staleParticipant, 'wrong troop');
             self::fail('Stale participant with a waiting payment was returned to approval');
-        } catch (ParticipantException $e) {
-            self::assertSame('flash.warning.cannotReturnToApproval', $e->translationKey);
+        } catch (RefusalException $e) {
+            self::assertSame('cannotReturnToApproval', $e->refusal->reason->code());
         }
 
         self::assertSame('approved', $this->freshUser($app, $troopParticipant)->status->value);
@@ -265,6 +268,7 @@ class AdminReturnToApprovalTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
         self::assertSame('approved', $this->freshUser($app, $leader)->status->value);
         self::assertSame(0, $this->countRecipient($sentTo, $leader));
         self::assertContains($this->translate($app, 'flash.warning.cannotReturnToApproval'), $this->flashed($app));
