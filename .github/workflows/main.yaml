@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  push:
+    branches: [staging, master]
+  workflow_dispatch:
+
+jobs:
+  test:
+    # Manual runs must also target a release branch.
+    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/tests.yaml
+
+  build:
+    needs: test
+    uses: ./.github/workflows/build.yaml
+    with:
+      envName: &environment ${{ github.ref_name == 'master' && 'production' || 'staging' }}
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+
+  deploy:
+    needs: build
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      environment: *environment
+    permissions:
+      contents: read
+      id-token: write

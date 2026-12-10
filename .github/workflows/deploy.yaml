@@ -1,123 +1,139 @@
-# .github/workflows/deploy.yml
-name: Deploy to Kubernetes
+name: Deploy with Argo CD
+
 on:
   workflow_call:
     inputs:
-      envName:
-        description: "Environment to deploy to"
+      environment:
+        description: GitHub Environment and image tag prefix
         required: true
         type: string
-        default: staging
-
-      envUrl:
-        description: "URL of the environment"
-        required: true
-        type: string
-        default: "https://staging.kissj.net"
-
-    secrets:
-      KUBECONFIG:
-        description: "KUBECONFIG for the cluster"
-        required: true
-
-  workflow_dispatch:
-    inputs:
-      envName:
-        description: "Environment to deploy to"
-        required: true
-        type: string
-        default: staging
-      envUrl:
-        description: "URL of the environment"
-        required: true
-        type: string
-        default: "https://staging.kissj.net"
 
 jobs:
   deploy:
-    name: Deploy to Kubernetes
-    runs-on: "ubuntu-latest"
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
-      name: ${{ inputs.envName }}
-      url: ${{ inputs.envUrl }}
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && 'https://kissj.net' || 'https://staging.kissj.net' }}
+    # Both environments can push to the same GitOps branch.
+    concurrency:
+      group: kissj-gitops-deploy
+      queue: max
+    defaults:
+      run:
+        shell: bash
+    env:
+      GITOPS_REPO: ${{ vars.GITOPS_REPO || secrets.GITOPS_REPO || 'deployments' }}
+      GITOPS_BRANCH: ${{ vars.GITOPS_BRANCH || 'main' }}
+      GITOPS_PATH: ${{ vars.GITOPS_PATH || format('kissj/{0}', inputs.environment) }}
+      IMAGE_TAG: ${{ inputs.environment }}-${{ github.sha }}
+      ARGOCD_APP: ${{ vars.ARGOCD_APP || format('kissj-{0}', inputs.environment) }}
+      ARGOCD_SERVER: ${{ vars.ARGOCD_SERVER || 'argo.waw01.situvalabs.com' }}
+      ARGOCD_OPTS: --grpc-web
 
     steps:
-      - name: split url
-        uses: bhowell2/github-substring-action@v1
-        id: url
+      - name: Get a GitOps repository token
+        id: gitops
+        uses: actions/create-github-app-token@v2
         with:
-          value: ${{ inputs.envUrl }}
-          index_of_str: "https://"
+          app-id: ${{ vars.GITOPS_APP_ID || secrets.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ env.GITOPS_REPO }}
+          permission-contents: write
 
-      - uses: actions/checkout@v4
-
-      - name: "Deploy"
-        uses: "vimeda/helm@v1.7.0"
+      - name: Check out the GitOps branch
+        uses: actions/checkout@v4
         with:
-          release: kissj-${{ inputs.envName }}
-          namespace: "kissj-${{ inputs.envName }}"
-          chart: "deploy/helm/charts/kissj"
-          helm: "helm3"
-          atomic: true
-          token: "${{ github.token }}"
-          values: |
+          repository: ${{ github.repository_owner }}/${{ env.GITOPS_REPO }}
+          ref: ${{ env.GITOPS_BRANCH }}
+          token: ${{ steps.gitops.outputs.token }}
 
-            postgres:
-              username: ${{ secrets.POSTGRES_USERNAME }}
-              password: ${{ secrets.POSTGRES_PASSWORD }}
-              host: ${{ secrets.POSTGRES_HOST }}
-              poolerhost: ${{ secrets.POSTGRES_POOLERHOST }}
-              dbname: ${{ secrets.POSTGRES_DBNAME }}
+      - name: Update the image tags and render the overlay
+        working-directory: ${{ env.GITOPS_PATH }}
+        run: |
+          kustomize edit set image \
+            "quay.io/kissj/php-ubi:$IMAGE_TAG" \
+            "quay.io/kissj/caddy-ubi:$IMAGE_TAG"
+          kustomize build . > /dev/null
 
-            caddy:
-              replicas: 2
-              hpa:
-                enabled: false
-
-              image:
-                name: quay.io/kissj/caddy-ubi
-                tag: ${{ inputs.envName}}-${{ github.sha }}
-              tls:
-                enabled: true
-                issuer: ${{ secrets.CERT_ISSUER}}
-
-            php:
-              replicas: 3
-              hpa:
-                enabled: false
-                maxReplicas: 3
-                minReplicas: 3
-
-              image:
-                name: quay.io/kissj/php-ubi
-                tag: ${{ inputs.envName}}-${{ github.sha }}
-
-            app:
-              url: ${{ steps.url.outputs.substring }}
-
-              s3:
-                bucket: ${{ secrets.S3_BUCKET }}
-                region: ${{ secrets.S3_REGION }}
-                endpoint: ${{ secrets.S3_ENDPOINT }}
-                key: ${{ secrets.S3_KEY }}
-                secret: ${{ secrets.S3_SECRET }}
-
-              mail:
-                server: ${{ secrets.MAIL_SERVER }}
-                username:  ${{ secrets.MAIL_USERNAME }}
-                password: ${{ secrets.MAIL_PASSWORD }}
-                port: ${{ secrets.MAIL_PORT }}
-                dsn: ${{ secrets.MAIL_DSN }}
-
-              sentry:
-                dsn: ${{ secrets.SENTRY_DSN }}
-
-              skautis:
-                appId: ${{ secrets.SKAUTIS_APP_ID }}
-                useTest: ${{ secrets.SKAUTIS_USE_TEST }}
-              redis:
-                host: ${{ secrets.REDIS_HOST }}
-                password: ${{ secrets.REDIS_PASSWORD }}
-
+      - name: Commit and push the overlay
+        working-directory: ${{ env.GITOPS_PATH }}
         env:
-          KUBECONFIG_FILE: ${{ secrets.KUBECONFIG }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch_head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
+          if [[ "$branch_head" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on $GITHUB_REF_NAME. Skipping deployment."
+            exit 1
+          fi
+
+          if ! git diff --quiet -- kustomization.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- kustomization.yaml
+            git commit -m "Deploy $IMAGE_TAG"
+          fi
+          git push origin "HEAD:refs/heads/$GITOPS_BRANCH"
+          echo "App \`$GITHUB_SHA\` · GitOps \`$(git rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the Argo CD CLI
+        env:
+          VERSION: v3.6.1
+          SHA256: 46d2fc941071f0a0c36326a67a431d34b1479e1a24737f7b367abc93968beadc
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o argocd "https://github.com/argoproj/argo-cd/releases/download/$VERSION/argocd-linux-amd64"
+          echo "$SHA256  argocd" | sha256sum --check
+          sudo install argocd /usr/local/bin/argocd
+
+      - name: Exchange the GitHub identity for an Argo CD token
+        run: |
+          jwt=$(curl -fsSG "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --data-urlencode "audience=https://$ARGOCD_SERVER" | jq -er .value)
+          echo "::add-mask::$jwt"
+
+          token=$(curl -fsS "https://$ARGOCD_SERVER/api/dex/token" \
+            -u argo-cd-cli: \
+            -d connector_id=github-actions \
+            --data-urlencode 'scope=openid federated:id' \
+            -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+            -d requested_token_type=urn:ietf:params:oauth:token-type:access_token \
+            -d subject_token_type=urn:ietf:params:oauth:token-type:id_token \
+            --data-urlencode "subject_token=$jwt" | jq -er .access_token)
+          echo "::add-mask::$token"
+          echo "ARGOCD_AUTH_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Request a sync for the GitOps commit
+        run: |
+          revision=$(git rev-parse HEAD)
+          while true; do
+            current=$(argocd app get "$ARGOCD_APP" --refresh -o json | jq -r '.status.operationState.syncResult.revision')
+            if [[ "$current" == "$revision" ]]; then
+              break
+            fi
+            if message=$(argocd app sync "$ARGOCD_APP" --async 2>&1); then
+              break
+            fi
+
+            echo "$message"
+            if [[ "$message" != *"another operation is already in progress"* ]]; then
+              exit 1
+            fi
+            argocd app wait "$ARGOCD_APP" --operation --timeout 600
+          done
+
+      - name: Verify the deployed revision and health
+        run: |
+          argocd app wait "$ARGOCD_APP" --sync --health --operation --timeout 600
+          status=$(argocd app get "$ARGOCD_APP" -o json | jq -e '.status')
+          jq -r '.operationState.message' <<< "$status" >> "$GITHUB_STEP_SUMMARY"
+          jq -e --arg revision "$(git rev-parse HEAD)" '
+            .sync.revision == $revision and
+            .sync.status == "Synced" and
+            .health.status == "Healthy" and
+            .operationState.syncResult.revision == $revision and
+            .operationState.phase == "Succeeded"
+          ' <<< "$status"

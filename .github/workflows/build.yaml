@@ -8,32 +8,26 @@ on:
         description: 'Environment to deploy to'
         required: true
         type: string
-        default: staging
 
     secrets:
       REGISTRY_USER:
         description: 'Username for the registry'
         required: true
-      
+
       REGISTRY_PASSWORD:
         description: 'Password for the registry'
         required: true
-      
+
 
 jobs:
-  
+
   build-php:
     name: Build & Push PHP Container Image
     runs-on: ubuntu-latest
 
     steps:
-      #- name: Install qemu dependency
-      #  run: |
-      #    sudo apt-get update
-      #    sudo apt-get install -y qemu-user-static
-
       - uses: actions/checkout@v4
-      
+
       - name: Build Container Image
         id: build-image
         uses: redhat-actions/buildah-build@v2
@@ -47,7 +41,7 @@ jobs:
           tags: ${{ inputs.envName}}-${{ github.sha }} latest
           containerfiles: |
             ./deploy/container_images/php/Containerfile-ubi
-        
+
       - name: Push Container Image To Registry
         id: push-to-quay
         uses: redhat-actions/push-to-registry@v2
@@ -64,13 +58,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      #- name: Install qemu dependency
-      #  run: |
-      #    sudo apt-get update
-      #    sudo apt-get install -y qemu-user-static
-
       - uses: actions/checkout@v4
-      
+
       - name: Build Container Image
         id: build-image
         uses: redhat-actions/buildah-build@v2
@@ -82,7 +71,7 @@ jobs:
           tags: ${{ inputs.envName}}-${{ github.sha }} latest
           containerfiles: |
             ./deploy/container_images/caddy/Containerfile-ubi
-        
+
       - name: Push Container Image To Registry
         id: push-to-quay
         uses: redhat-actions/push-to-registry@v2
