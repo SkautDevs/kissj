@@ -47,6 +47,7 @@ use kissj\Mailer\Mailer;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Middleware\AdminsOnlyMiddleware;
 use kissj\Middleware\ApiClientMiddleware;
+use kissj\Middleware\ApiRefusalMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
@@ -73,6 +74,7 @@ use kissj\Telemetry\Sentry\TransactionMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\UserAuthenticationMiddleware;
+use kissj\Middleware\WebRefusalMiddleware;
 use kissj\Orm\Mapper;
 use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminJsonController;
@@ -249,6 +251,7 @@ class Settings
             ApiClientAuthenticator::class => autowire(),
             ApiClientMiddleware::class => autowire(),
             ApiClientRepository::class => autowire(),
+            ApiRefusalMiddleware::class => autowire(),
             BankPaymentRepository::class => autowire(),
             CheckLeaderParticipants::class => autowire(),
             ChoosedRoleOnlyMiddleware::class => autowire(),
@@ -352,6 +355,7 @@ class Settings
             TroopService::class => autowire(),
             TshirtService::class => autowire(),
             UserAuthenticationMiddleware::class => autowire(),
+            WebRefusalMiddleware::class => autowire(),
         ];
 
         $container[Connection::class] = function (EnvSettings $env) {

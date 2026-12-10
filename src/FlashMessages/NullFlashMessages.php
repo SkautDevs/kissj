@@ -25,6 +25,10 @@ class NullFlashMessages implements FlashMessagesInterface
     {
     }
 
+    public function add(MessageSeverity $severity, string $message, array $params = []): void
+    {
+    }
+
     public function dumpMessagesIntoArray(): array
     {
         return [];
