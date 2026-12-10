@@ -14,6 +14,7 @@ use kissj\User\UserRepository;
 use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
 use Slim\App;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\AppTestCase;
 
 class TroopLeaderApprovalTest extends AppTestCase
@@ -68,14 +69,46 @@ class TroopLeaderApprovalTest extends AppTestCase
             'POST',
         ));
 
+        self::assertSame(409, $response->getStatusCode());
         self::assertSame(
             [
-                'translationKey' => 'flash.warning.troopParticipantsNotApproved',
-                'translationMessage' => $this->translate($app, 'flash.warning.troopParticipantsNotApproved'),
+                'error' => 'troopParticipantsNotApproved',
+                'message' => $this->translate($app, 'flash.warning.troopParticipantsNotApproved'),
             ],
             json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR),
         );
         self::assertSame('closed', $this->freshStatus($app, $leader));
+    }
+
+    public function testAjaxApproveRefusalIsTranslatedByLocaleQuery(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTroopEvent($app);
+        $this->setEventType($app->getContainer(), 'obrok', $event->slug);
+        $leader = $this->createClosedTroopLeader($app, $event);
+        $this->createTiedTroopParticipant($app, $event, $leader, UserStatus::Closed);
+
+        $app = $this->loginAdminForEvent($app, $event);
+        $response = $app->handle(
+            $this->createRequest(
+                '/v3/event/' . $event->slug . '/admin/approving/approveParticipant/' . $leader->id,
+                'POST',
+            )->withQueryParams(['locale' => 'en']),
+        );
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame(
+            [
+                'error' => 'troopParticipantsNotApproved',
+                'message' => $this->getService($app, TranslatorInterface::class)->trans(
+                    'flash.warning.troopParticipantsNotApproved',
+                    [],
+                    null,
+                    'en',
+                ),
+            ],
+            json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR),
+        );
     }
 
     public function testFormApproveFlashesWarningForBlockedTroopLeader(): void

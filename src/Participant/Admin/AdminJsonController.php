@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace kissj\Participant\Admin;
 
 use kissj\AbstractController;
-use kissj\Application\JsonWarningDTO;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
-use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\FlashMessages\MessageSeverity;
 use kissj\Participant\ParticipantRepository;
@@ -18,6 +16,8 @@ use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use RuntimeException;
+use stdClass;
 
 class AdminJsonController extends AbstractController
 {
@@ -37,11 +37,7 @@ class AdminJsonController extends AbstractController
     ): Response {
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
 
-        try {
-            $this->participantService->approveRegistration($participant);
-        } catch (RefusalException $e) {
-            return $this->warningJsonResponse($response, $e->refusal->reason->translationKey());
-        }
+        $this->participantService->approveRegistration($participant);
 
         return $this->successfulJsonResponse($response);
     }
@@ -56,13 +52,13 @@ class AdminJsonController extends AbstractController
 
         try {
             $result = $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
-        } catch (\RuntimeException) {
-            return $this->warningJsonResponse($response, 'flash.warning.paymentNotWaiting');
+        } catch (RuntimeException) {
+            return $this->conflictJsonResponse($response, 'paymentNotWaiting', 'flash.warning.paymentNotWaiting');
         }
 
         foreach ($result->messages as $message) {
             if ($message->severity === MessageSeverity::Warning) {
-                return $this->warningJsonResponse($response, $message->translationKey);
+                return $this->conflictJsonResponse($response, 'paymentAlreadyPaid', $message->translationKey);
             }
         }
 
@@ -91,15 +87,6 @@ class AdminJsonController extends AbstractController
 
     private function successfulJsonResponse(Response $response): Response
     {
-        return $this->getResponseWithJson($response, new \stdClass());
-    }
-
-    private function warningJsonResponse(Response $response, string $translationKey): Response
-    {
-        return $this->getResponseWithJson(
-            $response,
-            new JsonWarningDTO($translationKey, $this->translator->trans($translationKey)),
-            409,
-        );
+        return $this->getResponseWithJson($response, new stdClass());
     }
 }
