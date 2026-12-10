@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace kissj\Payment;
+namespace kissj\FlashMessages;
 
-enum PaymentMessageSeverity: string
+enum MessageSeverity: string
 {
     case Info = 'info';
     case Success = 'success';

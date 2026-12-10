@@ -14,6 +14,7 @@ use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\BankPayment\BankServiceProvider;
 use kissj\Event\Event;
+use kissj\FlashMessages\MessageSeverity;
 use kissj\Mailer\Mailer;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -121,7 +122,7 @@ class PaymentService
 
         return PaymentResult::withMessages([
             new PaymentResultMessage(
-                PaymentMessageSeverity::Info,
+                MessageSeverity::Info,
                 'flash.info.duePaymentDenied',
                 ['%count%' => (string)$deniedPaymentsCount],
             ),
@@ -195,7 +196,7 @@ class PaymentService
                 if ($newPaymentsCount > 0) {
                     return PaymentResult::withMessages([
                         new PaymentResultMessage(
-                            PaymentMessageSeverity::Info,
+                            MessageSeverity::Info,
                             'flash.info.newPayments',
                             ['%count%' => (string)$newPaymentsCount],
                         ),
@@ -203,14 +204,14 @@ class PaymentService
                 }
 
                 return PaymentResult::withMessages([
-                    new PaymentResultMessage(PaymentMessageSeverity::Info, 'flash.info.noNewPayments'),
+                    new PaymentResultMessage(MessageSeverity::Info, 'flash.info.noNewPayments'),
                 ]);
             } catch (ServiceUnavailable | QueueLimit $e) {
                 $this->logger->warning('Failed to fetch data from bank', ['eventId' => $event->id, 'exception' => $e]);
                 $this->metrics->count(MetricName::PaymentsBankFetchFailed, 1);
 
                 return PaymentResult::withMessages([
-                    new PaymentResultMessage(PaymentMessageSeverity::Error, 'flash.error.fioConnectionFailed'),
+                    new PaymentResultMessage(MessageSeverity::Error, 'flash.error.fioConnectionFailed'),
                 ]);
             }
         }
@@ -269,7 +270,7 @@ class PaymentService
         $messages = [];
         if ($counterNewPaid > 0) {
             $messages[] = new PaymentResultMessage(
-                PaymentMessageSeverity::Success,
+                MessageSeverity::Success,
                 'flash.success.adminPairedPayments',
                 ['%count%' => (string)$counterNewPaid],
             );
@@ -277,7 +278,7 @@ class PaymentService
 
         if ($counterUnknownPayment > 0) {
             $messages[] = new PaymentResultMessage(
-                PaymentMessageSeverity::Info,
+                MessageSeverity::Info,
                 'flash.info.adminPaymentsUnrecognized',
                 ['%count%' => (string)$counterUnknownPayment],
             );

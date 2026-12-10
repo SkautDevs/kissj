@@ -8,6 +8,7 @@ use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\MessageSeverity;
 use kissj\FlashMessages\NullFlashMessages;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Ist\IstRepository;
@@ -451,6 +452,10 @@ class PaymentTransferServiceTest extends AppTestCase
             }
 
             public function error(string $message, array $params = []): void
+            {
+            }
+
+            public function add(MessageSeverity $severity, string $message, array $params = []): void
             {
             }
 

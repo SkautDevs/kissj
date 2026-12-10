@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Payment;
 
+use kissj\FlashMessages\MessageSeverity;
+
 readonly class PaymentResult
 {
     /**
@@ -17,12 +19,12 @@ readonly class PaymentResult
 
     public static function success(Payment $payment, string $messageKey): self
     {
-        return new self($payment, [new PaymentResultMessage(PaymentMessageSeverity::Success, $messageKey)]);
+        return new self($payment, [new PaymentResultMessage(MessageSeverity::Success, $messageKey)]);
     }
 
     public static function warning(Payment $payment, string $messageKey): self
     {
-        return new self($payment, [new PaymentResultMessage(PaymentMessageSeverity::Warning, $messageKey)]);
+        return new self($payment, [new PaymentResultMessage(MessageSeverity::Warning, $messageKey)]);
     }
 
     /**
