@@ -39,10 +39,7 @@ class ProgrammeJsonTest extends AppTestCase
             '/v3/event/test-event-slug/admin/programmes/' . $programme->id . '/assign/' . $ist->id,
             'POST',
         ));
-        self::assertSame(409, $response->getStatusCode());
-        $payload = json_decode((string)$response->getBody(), true);
-        self::assertIsArray($payload);
-        self::assertSame('flash.warning.programmeAutoenrolledNoAssign', $payload['translationKey']);
+        $this->assertConflict($app, $response, 'autoenrolledNoAssign', 'flash.warning.programmeAutoenrolledNoAssign');
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
@@ -88,10 +85,7 @@ class ProgrammeJsonTest extends AppTestCase
             '/v3/event/test-event-slug/admin/programmes/' . $programme->id . '/assign/' . $ist->id,
             'POST',
         ));
-        self::assertSame(409, $response->getStatusCode());
-        $payload = json_decode((string)$response->getBody(), true);
-        self::assertIsArray($payload);
-        self::assertSame('flash.warning.programmeCancelledNoAssign', $payload['translationKey']);
+        $this->assertConflict($app, $response, 'cancelledNoAssign', 'flash.warning.programmeCancelledNoAssign');
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
@@ -108,7 +102,7 @@ class ProgrammeJsonTest extends AppTestCase
             'POST',
         ));
 
-        $this->assertConflictWithKey($response, 'flash.warning.programmeParticipantNotFound');
+        $this->assertConflict($app, $response, 'participantNotFound', 'flash.warning.programmeParticipantNotFound');
     }
 
     public function testJsonRemoveUnknownParticipantReturnsConflictInsteadOf500(): void
@@ -122,7 +116,7 @@ class ProgrammeJsonTest extends AppTestCase
             'POST',
         ));
 
-        $this->assertConflictWithKey($response, 'flash.warning.programmeParticipantNotFound');
+        $this->assertConflict($app, $response, 'participantNotFound', 'flash.warning.programmeParticipantNotFound');
     }
 
     public function testJsonDoubleAssignReturnsAlreadyAssignedConflict(): void
@@ -136,7 +130,7 @@ class ProgrammeJsonTest extends AppTestCase
         self::assertSame(200, $app->handle($this->createRequest($path, 'POST'))->getStatusCode());
         $response = $app->handle($this->createRequest($path, 'POST'));
 
-        $this->assertConflictWithKey($response, 'flash.warning.programmeAlreadyAssigned');
+        $this->assertConflict($app, $response, 'alreadyAssigned', 'flash.warning.programmeAlreadyAssigned');
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(1, $enrolmentRepository->countActiveForProgramme($programme));
     }
@@ -153,15 +147,19 @@ class ProgrammeJsonTest extends AppTestCase
             'POST',
         ));
 
-        $this->assertConflictWithKey($response, 'flash.warning.programmeNotAssigned');
+        $this->assertConflict($app, $response, 'notAssigned', 'flash.warning.programmeNotAssigned');
     }
 
-    private function assertConflictWithKey(ResponseInterface $response, string $translationKey): void
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assertConflict(App $app, ResponseInterface $response, string $code, string $translationKey): void
     {
         self::assertSame(409, $response->getStatusCode());
-        $payload = json_decode((string)$response->getBody(), true);
-        self::assertIsArray($payload);
-        self::assertSame($translationKey, $payload['translationKey']);
+        self::assertSame(
+            ['error' => $code, 'message' => $this->translate($app, $translationKey)],
+            json_decode((string)$response->getBody(), true),
+        );
     }
 
     /**
