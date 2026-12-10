@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
+use kissj\Authorization\AccessRefusal;
 use kissj\Participant\ParticipantRole;
 
 class TechnicalTeamLeadersOnlyMiddleware extends AbstractRoleOnlyMiddleware
@@ -13,8 +14,8 @@ class TechnicalTeamLeadersOnlyMiddleware extends AbstractRoleOnlyMiddleware
         return ParticipantRole::TechnicalTeamLeader;
     }
 
-    protected function getFlashKey(): string
+    protected function getRefusalReason(): AccessRefusal
     {
-        return 'flash.error.ttlOnly';
+        return AccessRefusal::TechnicalTeamLeaderOnly;
     }
 }

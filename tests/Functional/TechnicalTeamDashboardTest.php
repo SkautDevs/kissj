@@ -126,7 +126,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('dashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         self::assertSame('Original', $this->getMembers($leaderB)[0]->firstName);
     }
 
@@ -287,7 +287,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringEndsWith(self::BASE_URL . '/participant/dashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
         self::assertContains(
             $this->getService($app, TranslatorInterface::class)->trans('flash.error.lockedStatusRequired'),
             array_column($this->getService($app, FlashMessagesBySession::class)->dumpMessagesIntoArray(), 'message'),
@@ -350,11 +350,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
             ));
 
             self::assertSame(302, $response->getStatusCode(), $path);
-            self::assertStringEndsWith(
-                self::BASE_URL . '/participant/dashboard',
-                $response->getHeaderLine('Location'),
-                $path,
-            );
+            self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'), $path);
             self::assertContains(
                 $this->translate($app, 'flash.error.openStatusRequired'),
                 $this->flashed($app),
@@ -367,7 +363,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
         self::assertSame('Original', $members[0]->firstName);
     }
 
-    public function testShowDeleteOnOwnLeaderIdRedirectsToDashboard(): void
+    public function testShowDeleteOnOwnLeaderIdRedirectsToLanding(): void
     {
         $app = $this->getTestApp();
         [$leader, $user] = $this->createTechnicalTeamLeader($app->getContainer(), 'ttl-wrong-id-1@example.com');
@@ -378,10 +374,10 @@ class TechnicalTeamDashboardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('dashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
     }
 
-    public function testShowDeleteOnNonexistentIdRedirectsToDashboard(): void
+    public function testShowDeleteOnNonexistentIdRedirectsToLanding(): void
     {
         $app = $this->getTestApp();
         [, $user] = $this->createTechnicalTeamLeader($app->getContainer(), 'ttl-wrong-id-2@example.com');
@@ -392,7 +388,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('dashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
     }
 
     public function testCannotEditForeignTeamMemberAfterLock(): void

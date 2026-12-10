@@ -421,8 +421,8 @@ class ApiTest extends AppTestCase
         );
         $response = $app->handle($request);
 
-        // Should redirect (302) because user is not admin
-        self::assertSame(302, $response->getStatusCode());
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('adminOnly', $this->decodeJson($response)['error']);
     }
 
     public function testConfirmPayment(): void

@@ -81,8 +81,6 @@ class ApiRouteGuardTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $this->setEventKeys($app);
-        $loginUrl = $app->getRouteCollector()->getRouteParser()
-            ->urlFor('loginAskEmail', ['eventSlug' => self::EVENT_SLUG]);
 
         $failures = [];
         $checkedCount = 0;
@@ -108,7 +106,6 @@ class ApiRouteGuardTest extends AppTestCase
                         $method,
                         $path,
                         $apiKey,
-                        $loginUrl,
                     );
                     if ($failure !== null) {
                         $failures[] = $failure;
@@ -273,7 +270,6 @@ class ApiRouteGuardTest extends AppTestCase
         string $method,
         string $path,
         ?string $apiKey,
-        string $loginUrl,
     ): ?string {
         $label = sprintf('%s %s %s with key %s', $route->getName() ?? '(unnamed)', $method, $path, $apiKey ?? '(none)');
 
@@ -297,7 +293,7 @@ class ApiRouteGuardTest extends AppTestCase
 
         $status = $response->getStatusCode();
         $location = $response->getHeaderLine('Location');
-        if ($guard === 'adminSession' && $status === 302 && $location === $loginUrl) {
+        if ($guard === 'adminSession' && $status === 401 && $this->decodeJson($response)['error'] === 'notLogged') {
             return null;
         }
         if ($guard !== 'adminSession' && $status === 401) {

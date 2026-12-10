@@ -356,9 +356,9 @@ class SubcampAssignmentTest extends AppTestCase
         $downloadResponse = $app->handle($this->createRequest('/v2/event/navigamus37/admin/export/subcampAssignment'));
         $runResponse = $this->postRun($app, $event, self::HEADER, 'preview', '');
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $pageResponse);
-        $this->assertRedirectedToAdminDashboard($app, $event, $downloadResponse);
-        $this->assertRedirectedToAdminDashboard($app, $event, $runResponse);
+        $this->assertRedirectedToLanding($app, $event, $pageResponse);
+        $this->assertRedirectedToLanding($app, $event, $downloadResponse);
+        $this->assertRedirectedToLanding($app, $event, $runResponse);
         self::assertContains($this->translate($app, 'flash.error.subcampAssignmentNotAllowed'), $this->flashed($app));
     }
 

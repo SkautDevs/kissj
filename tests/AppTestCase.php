@@ -68,6 +68,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Tests\Support\FollowedRequest;
 use Tests\Support\OpenApiResponseValidation;
 use Throwable;
 use Whoops\Run;
@@ -1311,21 +1312,72 @@ class AppTestCase extends TestCase
         return $request;
     }
 
+    protected function requestFollowingRedirects(
+        ServerRequestInterface $request,
+        int $maxRedirects = 3,
+    ): FollowedRequest {
+        $paths = [$request->getUri()->getPath()];
+        $shownMessages = $this->flashMessagesInSession();
+        $response = $this->getTestApp(false)->handle($request);
+
+        while ($response->getStatusCode() === 302 && count($paths) <= $maxRedirects) {
+            $path = (string)parse_url($response->getHeaderLine('Location'), PHP_URL_PATH);
+            $paths[] = $path;
+            $shownMessages = $this->flashMessagesInSession();
+            $response = $this->getTestApp(false)->handle($this->createRequest($path));
+        }
+
+        return new FollowedRequest($response, $paths, $shownMessages);
+    }
+
+    /**
+     * @return list<array{type: string, message: string}>
+     */
+    private function flashMessagesInSession(): array
+    {
+        $messages = $_SESSION['flashMessages'] ?? [];
+        self::assertIsArray($messages);
+
+        /** @var list<array{type: string, message: string}> $messages */
+        return $messages;
+    }
+
     /**
      * @param App<ContainerInterface> $app
+     * @param array<string, string> $arguments
      */
-    protected function urlFor(App $app, string $routeName, Event $event): string
+    protected function urlFor(App $app, string $routeName, Event $event, array $arguments = []): string
     {
-        return $app->getRouteCollector()->getRouteParser()->urlFor($routeName, ['eventSlug' => $event->slug]);
+        return $app->getRouteCollector()->getRouteParser()->urlFor(
+            $routeName,
+            ['eventSlug' => $event->slug] + $arguments,
+        );
     }
 
     /**
      * @param App<ContainerInterface> $app
      */
-    protected function assertRedirectedToAdminDashboard(App $app, Event $event, ResponseInterface $response): void
+    protected function createParticipantWithStatus(
+        App $app,
+        string $role,
+        Event $event,
+        UserStatus $status,
+    ): Participant {
+        $participant = $this->createParticipantWithRole($app->getContainer(), $role, $event);
+        $user = $participant->getUserButNotNull();
+        $user->status = $status;
+        $this->getService($app, UserRepository::class)->persist($user);
+
+        return $participant;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function assertRedirectedToLanding(App $app, Event $event, ResponseInterface $response): void
     {
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame($this->urlFor($app, 'admin-dashboard', $event), $response->getHeaderLine('Location'));
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
     }
 
     /**

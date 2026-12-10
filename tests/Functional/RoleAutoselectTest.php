@@ -47,15 +47,12 @@ class RoleAutoselectTest extends AppTestCase
             ->registerEmailUser('autoselect-first-login@example.com', $event);
         $loginToken = $this->createLoginToken($app, $user);
 
-        $response = $this->getTestApp(false)->handle($this->createRequest(
-            self::BASE_URL . '/tryLogin/' . $loginToken->token,
-        ));
-        $visited = [];
-        while ($response->getStatusCode() === 302 && count($visited) < 6) {
-            $path = (string)parse_url($response->getHeaderLine('Location'), PHP_URL_PATH);
-            $visited[] = $path;
-            $response = $this->getTestApp(false)->handle($this->createRequest($path));
-        }
+        $followed = $this->requestFollowingRedirects(
+            $this->createRequest(self::BASE_URL . '/tryLogin/' . $loginToken->token),
+            6,
+        );
+        $response = $followed->response;
+        $visited = array_slice($followed->paths, 1);
 
         $translator = $this->getService($this->getTestApp(false), TranslatorInterface::class);
         self::assertSame(200, $response->getStatusCode());

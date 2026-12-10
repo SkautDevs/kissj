@@ -2,7 +2,8 @@
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\AccessRefusal;
+use kissj\Authorization\RefusalException;
 use kissj\User\User;
 use kissj\User\UserRole;
 use kissj\User\UserStatus;
@@ -12,19 +13,12 @@ use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
 
 class RoleChoosableOnlyMiddleware extends BaseMiddleware
 {
-    public function __construct(
-        private readonly FlashMessagesBySession $flashMessages,
-    ) {
-    }
-
     public function process(Request $request, ResponseHandler $handler): Response
     {
         $user = $this->tryGetUser($request);
 
         if ($user !== null && $this->isRoleChoosable($user) === false) {
-            $this->flashMessages->warning('flash.warning.roleChoosed');
-
-            return $this->createRedirectResponse($request, 'landing');
+            throw new RefusalException(AccessRefusal::RoleChoosed);
         }
 
         return $handler->handle($request);
