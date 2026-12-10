@@ -9,10 +9,10 @@ use kissj\Application\JsonWarningDTO;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
 use kissj\Event\Event;
+use kissj\FlashMessages\MessageSeverity;
 use kissj\Participant\ParticipantException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
-use kissj\Payment\PaymentMessageSeverity;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
@@ -61,7 +61,7 @@ class AdminJsonController extends AbstractController
         }
 
         foreach ($result->messages as $message) {
-            if ($message->severity === PaymentMessageSeverity::Warning) {
+            if ($message->severity === MessageSeverity::Warning) {
                 return $this->warningJsonResponse($response, $message->translationKey);
             }
         }
