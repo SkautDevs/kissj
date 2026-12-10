@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Exception;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
-use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Mailer\Mailer;
 use kissj\Participant\Admin\AdminPaymentController;
 use kissj\Participant\Admin\PaymentTransferService;
@@ -25,6 +26,7 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -32,7 +34,6 @@ use RuntimeException;
 use Slim\App;
 use Slim\Psr7\Response;
 use Slim\Routing\RouteContext;
-use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\AppTestCase;
 
 class AdminPaymentTransferTest extends AppTestCase
@@ -85,7 +86,6 @@ class AdminPaymentTransferTest extends AppTestCase
 
         $userRepository = $this->getService($app, UserRepository::class);
 
-        // Paid status without a backing payment row - isPaymentTransferPossible refuses it before any transfer starts
         $giver = $this->createIst($app, $event);
         $giver->status = UserStatus::Paid;
         $userRepository->persist($giver);
@@ -94,24 +94,21 @@ class AdminPaymentTransferTest extends AppTestCase
         $recipient->status = UserStatus::Approved;
         $userRepository->persist($recipient);
 
+        $app = $this->loginAdminForEvent($app, $event);
         $sentTo = $this->captureSentMessageRecipients($app);
+        $this->expectLog(Level::Warning, 'Refused payment transfer');
 
-        $controller = $this->getService($app, AdminPaymentController::class);
-        $request = $this->routedRequest($app, $event)->withParsedBody([
-            'emailFrom' => $giver->email,
-            'emailTo' => $recipient->email,
-        ]);
-
-        $response = $controller->transferPayment($request, new Response(), $event);
+        $response = $app->handle($this->createRequest(
+            '/v2/event/' . $event->slug . '/admin/payments/transferPayment',
+            'POST',
+            ['emailFrom' => $giver->email, 'emailTo' => $recipient->email],
+        ));
 
         self::assertSame(302, $response->getStatusCode());
-
-        $translator = $this->getService($app, TranslatorInterface::class);
-        $flashed = array_column(
-            $this->getService($app, FlashMessagesBySession::class)->dumpMessagesIntoArray(),
-            'message',
-        );
-        self::assertContains($translator->trans('flash.error.transferFailed'), $flashed);
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
+        $flashed = $this->flashed($app);
+        self::assertContains($this->translate($app, 'flash.error.transferFailed'), $flashed);
+        self::assertNotContains($this->translate($app, 'flash.warning.senderHasNoPayment'), $flashed);
 
         // the refused transfer left both statuses untouched
         self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);
@@ -149,12 +146,15 @@ class AdminPaymentTransferTest extends AppTestCase
     {
         $app = $this->getTestApp();
         $event = $this->getService($app, EventRepository::class)->get(1);
+        $this->initializeMailerSettings($app, $event);
         $userRepository = $this->getService($app, UserRepository::class);
         $participantRepository = $this->getService($app, ParticipantRepository::class);
+        $paymentService = $this->getService($app, PaymentService::class);
 
         $giver = $this->createIst($app, $event);
-        $giver->status = UserStatus::Paid;
-        $userRepository->persist($giver);
+        $paymentService->confirmPayment($paymentService->createAndPersistNewEventPayment(
+            $participantRepository->getParticipantFromUser($giver),
+        ));
         $recipient = $this->createIst($app, $event);
         $recipient->status = UserStatus::Approved;
         $userRepository->persist($recipient);
@@ -187,7 +187,7 @@ class AdminPaymentTransferTest extends AppTestCase
         self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);
     }
 
-    public function testTransferPaymentRollsBackStatusesAndNotifiesNobodyWhenPaymentIsMissing(): void
+    public function testTransferRollsBackStatusesAndNotifiesNobodyWhenALateStepFails(): void
     {
         $app = $this->getTestApp();
         $event = $this->getService($app, EventRepository::class)->get(1);
@@ -195,31 +195,46 @@ class AdminPaymentTransferTest extends AppTestCase
 
         $userRepository = $this->getService($app, UserRepository::class);
         $participantRepository = $this->getService($app, ParticipantRepository::class);
+        $paymentService = $this->getService($app, PaymentService::class);
 
         $giver = $this->createIst($app, $event);
-        $giver->status = UserStatus::Paid;
-        $userRepository->persist($giver);
+        $paymentService->confirmPayment($paymentService->createAndPersistNewEventPayment(
+            $participantRepository->getParticipantFromUser($giver),
+        ));
 
         $recipient = $this->createIst($app, $event);
         $recipient->status = UserStatus::Approved;
         $userRepository->persist($recipient);
 
+        $failingPaymentRepository = self::createStub(PaymentRepository::class);
+        $failingPaymentRepository->method('persist')
+            ->willThrowException(new RuntimeException('payment move failed'));
+        $service = new PaymentTransferService(
+            $userRepository,
+            $participantRepository,
+            $failingPaymentRepository,
+            $paymentService,
+            $this->getService($app, Mailer::class),
+            $this->getService($app, LoggerInterface::class),
+            $this->getService($app, Metrics::class),
+            $this->getService($app, ProgrammeEnrolmentService::class),
+        );
+
         $sentTo = $this->captureSentMessageRecipients($app);
 
-        // straight at the service - the controllers' eligibility gate would refuse this sender first,
-        // leaving the rollback path of transferPaymentInner untested
         $thrown = null;
         try {
-            $this->getService($app, PaymentTransferService::class)->transferPayment(
+            $service->transferPayment(
                 $participantRepository->getParticipantFromUser($giver),
                 $participantRepository->getParticipantFromUser($recipient),
             );
-        } catch (RuntimeException $exception) {
+        } catch (Exception $exception) {
             $thrown = $exception;
         }
 
-        self::assertNotNull($thrown);
-        self::assertStringContainsString('Payment marked as paid was not found', $thrown->getMessage());
+        self::assertNotInstanceOf(RefusalException::class, $thrown);
+        self::assertInstanceOf(RuntimeException::class, $thrown);
+        self::assertSame('payment move failed', $thrown->getMessage());
 
         // the claimStatusChange writes were rolled back with the transaction
         self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);

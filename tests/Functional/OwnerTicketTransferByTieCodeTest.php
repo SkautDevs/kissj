@@ -13,6 +13,7 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
@@ -226,42 +227,56 @@ class OwnerTicketTransferByTieCodeTest extends AppTestCase
         // a giver marked Paid but WITHOUT any payment row is refused by the eligibility check, not by a 500
         $giver = $this->makePaidParticipantWithoutPayment($app, $event);
         $recipient = $this->makeParticipant($app, $event, UserStatus::Approved);
-        $recipientCode = $this->tieCodeOf($app, $recipient);
+        $this->expectLog(Level::Warning, 'Refused payment transfer');
 
-        $controller = $this->getService($app, ParticipantController::class);
-        $request = $this->routedRequest($app, $event)->withParsedBody(['tieCode' => $recipientCode]);
-        $response = $controller->transferTicket($request, new Response(), $giver);
+        $app = $this->postRefusedTransferAs($event, $giver, $this->tieCodeOf($app, $recipient));
 
-        self::assertSame(302, $response->getStatusCode());
-        self::assertContains(
-            $this->trans($app, 'flash.error.transferFailed'),
-            $this->flashed($app),
-        );
-
-        $userRepository = $this->getService($app, UserRepository::class);
         // the refused transfer must not have moved statuses
-        self::assertSame(UserStatus::Approved, $userRepository->get($recipient->id)->status);
+        self::assertSame(
+            UserStatus::Approved,
+            $this->getService($app, UserRepository::class)->get($recipient->id)->status,
+        );
     }
 
-    public function testPostFailureDoesNotDuplicateDetailedWarnings(): void
+    public function testRefusedPostShowsOnlyTransferFailed(): void
     {
         $app = $this->getTestApp();
         $event = $this->getOwnerTransferEvent($app);
 
         $giver = $this->makeParticipant($app, $event, UserStatus::Paid);
-        // ineligible recipient: same role but already Paid → isPaid warning would fire
         $recipient = $this->makeParticipant($app, $event, UserStatus::Paid);
-        $recipientCode = $this->tieCodeOf($app, $recipient);
+        $this->expectLog(Level::Warning, 'Refused payment transfer');
 
-        $controller = $this->getService($app, ParticipantController::class);
-        $request = $this->routedRequest($app, $event)->withParsedBody(['tieCode' => $recipientCode]);
-        $response = $controller->transferTicket($request, new Response(), $giver);
+        $app = $this->postRefusedTransferAs($event, $giver, $this->tieCodeOf($app, $recipient));
+
+        self::assertNotContains($this->trans($app, 'flash.warning.isPaid'), $this->flashed($app));
+        self::assertSame(
+            UserStatus::Paid,
+            $this->getService($app, UserRepository::class)->get($recipient->id)->status,
+        );
+    }
+
+    /**
+     * @return App<ContainerInterface>
+     */
+    private function postRefusedTransferAs(Event $event, User $giver, string $tieCode): App
+    {
+        $_SESSION['user'] = ['id' => $giver->id];
+        $app = $this->getTestApp(false);
+        /** @var array<string, string> $csrf */
+        $csrf = $this->getService($app, TicketTransferCsrfMiddleware::class)->generateToken();
+
+        $response = $app->handle($this->createRequest(
+            '/v2/event/' . $event->slug . '/participant/transferTicket',
+            'POST',
+            ['tieCode' => $tieCode] + $csrf,
+        ));
 
         self::assertSame(302, $response->getStatusCode());
-        $flashed = $this->flashed($app);
-        self::assertContains($this->trans($app, 'flash.error.transferFailed'), $flashed);
-        // the POST must not emit the detailed eligibility warnings (the GET preview covers them)
-        self::assertNotContains($this->trans($app, 'flash.warning.isPaid'), $flashed);
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
+        self::assertContains($this->trans($app, 'flash.error.transferFailed'), $this->flashed($app));
+
+        return $app;
     }
 
     /**

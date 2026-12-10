@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Participant\Admin;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\Refusal;
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
-use kissj\FlashMessages\FlashMessagesInterface;
-use kissj\FlashMessages\MessageSeverity;
-use kissj\FlashMessages\NullFlashMessages;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\Participant;
@@ -27,6 +26,7 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Tests\AppTestCase;
@@ -38,7 +38,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $service = $this->getService($app, PaymentTransferService::class);
 
-        self::assertFalse($service->isPaymentTransferPossible(null, null, new NullFlashMessages()));
+        $result = $service->checkPaymentTransfer(null, null);
+        self::assertFalse($result->isAllowed());
+        self::assertSame(['participantMissing'], $result->refusalCodes());
     }
 
     public function testRefusesDifferentRoles(): void
@@ -49,7 +51,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'ist', UserStatus::Paid);
         $to = $this->createParticipant($app, 'guest', UserStatus::Approved);
 
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, new NullFlashMessages()));
+        self::assertFalse($service->checkPaymentTransfer($from, $to)->isAllowed());
     }
 
     public function testRefusesWhenSenderNotPaidOrCancelled(): void
@@ -60,9 +62,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'ist', UserStatus::Open);
         $to = $this->createParticipant($app, 'ist', UserStatus::Approved);
 
-        $flash = $this->capturingFlash();
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, $flash));
-        self::assertContains('flash.warning.notPaid', array_column($flash->dumpMessagesIntoArray(), 'message'));
+        $result = $service->checkPaymentTransfer($from, $to);
+        self::assertFalse($result->isAllowed());
+        self::assertContains('senderNotPaid', $result->refusalCodes());
     }
 
     public function testRefusesWhenRecipientAlreadyPaid(): void
@@ -73,9 +75,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'ist', UserStatus::Paid);
         $to = $this->createParticipant($app, 'ist', UserStatus::Paid);
 
-        $flash = $this->capturingFlash();
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, $flash));
-        self::assertContains('flash.warning.isPaid', array_column($flash->dumpMessagesIntoArray(), 'message'));
+        $result = $service->checkPaymentTransfer($from, $to);
+        self::assertFalse($result->isAllowed());
+        self::assertContains('recipientPaidOrCancelled', $result->refusalCodes());
     }
 
     public function testRefusesCancelledSender(): void
@@ -87,7 +89,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'ist', UserStatus::Cancelled);
         $to = $this->createParticipant($app, 'ist', UserStatus::Approved);
 
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, new NullFlashMessages()));
+        self::assertFalse($service->checkPaymentTransfer($from, $to)->isAllowed());
     }
 
     public function testRefusesRecipientThatIsNotApproved(): void
@@ -98,12 +100,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'ist', UserStatus::Paid);
         $to = $this->createParticipant($app, 'ist', UserStatus::Open);
 
-        $flash = $this->capturingFlash();
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, $flash));
-        self::assertContains(
-            'flash.warning.recipientNotApproved',
-            array_column($flash->dumpMessagesIntoArray(), 'message'),
-        );
+        $result = $service->checkPaymentTransfer($from, $to);
+        self::assertFalse($result->isAllowed());
+        self::assertContains('recipientNotApproved', $result->refusalCodes());
     }
 
     public function testAllowsWhenRolesMatchAndStatusesAreCorrect(): void
@@ -121,7 +120,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $paymentService->confirmPayment($payment);
         $to = $this->createParticipant($app, 'ist', UserStatus::Approved);
 
-        self::assertTrue($service->isPaymentTransferPossible($from, $to, new NullFlashMessages()));
+        self::assertTrue($service->checkPaymentTransfer($from, $to)->isAllowed());
     }
 
     public function testTransferPaymentMovesPaymentAndFlipsStatuses(): void
@@ -167,12 +166,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $this->createParticipant($app, 'guest', UserStatus::Paid); // no payment created
         $to = $this->createParticipant($app, 'guest', UserStatus::Approved);
 
-        $flash = $this->capturingFlash();
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, $flash));
-        self::assertContains(
-            'flash.warning.senderHasNoPayment',
-            array_column($flash->dumpMessagesIntoArray(), 'message'),
-        );
+        $result = $service->checkPaymentTransfer($from, $to);
+        self::assertFalse($result->isAllowed());
+        self::assertContains('senderHasNoPayment', $result->refusalCodes());
     }
 
     public function testAllowsSenderWhosePaidPaymentFollowsACancelledOne(): void
@@ -199,7 +195,7 @@ class PaymentTransferServiceTest extends AppTestCase
         self::assertSame(PaymentStatus::Canceled, $sender->getPayments()[0]->status);
         self::assertSame($repricedPayment->id, $sender->getFirstPaidPayment()?->id);
         self::assertCount(1, $sender->getAllPaidPayment());
-        self::assertTrue($service->isPaymentTransferPossible($sender, $to, new NullFlashMessages()));
+        self::assertTrue($service->checkPaymentTransfer($sender, $to)->isAllowed());
     }
 
     public function testRefusesRecipientAlreadyInTroop(): void
@@ -215,12 +211,9 @@ class PaymentTransferServiceTest extends AppTestCase
         $this->setStatus($app, $from, UserStatus::Paid);
         $this->setStatus($app, $to, UserStatus::Approved);
 
-        $flash = $this->capturingFlash();
-        self::assertFalse($service->isPaymentTransferPossible($from, $to, $flash));
-        self::assertContains(
-            'flash.warning.recipientHasTroop',
-            array_column($flash->dumpMessagesIntoArray(), 'message'),
-        );
+        $result = $service->checkPaymentTransfer($from, $to);
+        self::assertFalse($result->isAllowed());
+        self::assertContains('recipientHasTroop', $result->refusalCodes());
     }
 
     public function testAcceptsTroopLessRecipient(): void
@@ -234,7 +227,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $to = $this->createParticipant($app, 'tp', UserStatus::Approved); // never tied to a troop
         $this->setStatus($app, $from, UserStatus::Paid);
 
-        self::assertTrue($service->isPaymentTransferPossible($from, $to, new NullFlashMessages()));
+        self::assertTrue($service->checkPaymentTransfer($from, $to)->isAllowed());
     }
 
     public function testTransferCopiesScarfButNotTshirt(): void
@@ -288,6 +281,89 @@ class PaymentTransferServiceTest extends AppTestCase
         self::assertSame(1, $counts[$to->getUserButNotNull()->email] ?? 0);
         self::assertSame(1, $counts[$from->getUserButNotNull()->email] ?? 0);
         self::assertCount(2, $sentTo);
+    }
+
+    public function testDifferentScarfsIsANoticeThatDoesNotBlock(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->get(1);
+        $this->initializeMailerSettings($app, $event);
+        $service = $this->getService($app, PaymentTransferService::class);
+
+        [$from, $to] = $this->createPaidAndApprovedIstPair($app, $event);
+        $from->scarf = Participant::SCARF_YES;
+        $to->scarf = Participant::SCARF_NO;
+
+        $result = $service->checkPaymentTransfer($from, $to);
+
+        self::assertTrue($result->isAllowed());
+        self::assertSame([], $result->refusals);
+        self::assertSame(
+            ['differentScarfs'],
+            array_map(static fn (Refusal $notice): string => $notice->reason->code(), $result->notices),
+        );
+    }
+
+    public function testTransferThrowsTransferFailedWhenTheCheckRefuses(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->get(1);
+        $this->initializeMailerSettings($app, $event);
+        $service = $this->getService($app, PaymentTransferService::class);
+        $userRepository = $this->getService($app, UserRepository::class);
+
+        [$from, $to] = $this->createPaidAndApprovedIstPair($app, $event);
+        $this->setStatus($app, $from, UserStatus::Open);
+        $sentTo = $this->captureSentMessageRecipients($app);
+        $this->expectLog(Level::Warning, 'Refused payment transfer');
+
+        try {
+            $service->transferPayment($from, $to);
+            self::fail('A sender that is not paid transferred the payment');
+        } catch (RefusalException $e) {
+            self::assertSame('transferFailed', $e->refusal->reason->code());
+        }
+
+        self::assertSame('open', $userRepository->get($from->getUserButNotNull()->id)->status->value);
+        self::assertSame('approved', $userRepository->get($to->getUserButNotNull()->id)->status->value);
+        self::assertCount(0, $sentTo);
+        self::assertSame(['senderNotPaid'], $this->getLoggedContexts('Refused payment transfer')[0]['reasons']);
+    }
+
+    public function testTransferRefusesWhenRecipientStatusChangedAfterTheCheck(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->get(1);
+        $this->initializeMailerSettings($app, $event);
+        $service = $this->getService($app, PaymentTransferService::class);
+        $userRepository = $this->getService($app, UserRepository::class);
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
+
+        [$from, $to] = $this->createPaidAndApprovedIstPair($app, $event);
+        $staleRecipient = $participantRepository->getParticipantById($to->id, $event);
+        self::assertSame('approved', $staleRecipient->getUserButNotNull()->status->value);
+        $freshRecipientUser = $userRepository->get($to->getUserButNotNull()->id);
+        $freshRecipientUser->status = UserStatus::Open;
+        $userRepository->persist($freshRecipientUser);
+        self::assertSame('approved', $staleRecipient->getUserButNotNull()->status->value);
+
+        $sentTo = $this->captureSentMessageRecipients($app);
+        $this->expectLog(Level::Warning, 'Refused payment transfer');
+
+        try {
+            $service->transferPayment($from, $staleRecipient);
+            self::fail('A recipient that is no longer approved received the payment');
+        } catch (RefusalException $e) {
+            self::assertSame('transferFailed', $e->refusal->reason->code());
+        }
+
+        self::assertSame('paid', $userRepository->get($from->getUserButNotNull()->id)->status->value);
+        self::assertSame('open', $userRepository->get($to->getUserButNotNull()->id)->status->value);
+        self::assertCount(0, $sentTo);
+        self::assertSame(
+            ['recipientNotApproved'],
+            $this->getLoggedContexts('Refused payment transfer')[0]['reasons'],
+        );
     }
 
     /**
@@ -428,47 +504,5 @@ class PaymentTransferServiceTest extends AppTestCase
         $to = $participantRepository->getParticipantFromUser($recipientUser);
 
         return [$from, $to];
-    }
-
-    private function capturingFlash(): FlashMessagesInterface
-    {
-        return new class () implements FlashMessagesInterface {
-            /**
-             * @var list<string>
-             */
-            private array $warnings = [];
-
-            public function info(string $message, array $params = []): void
-            {
-            }
-
-            public function success(string $message, array $params = []): void
-            {
-            }
-
-            public function warning(string $message, array $params = []): void
-            {
-                $this->warnings[] = $message;
-            }
-
-            public function error(string $message, array $params = []): void
-            {
-            }
-
-            public function add(MessageSeverity $severity, string $message, array $params = []): void
-            {
-            }
-
-            /**
-             * @return list<array{type: string, message: string}>
-             */
-            public function dumpMessagesIntoArray(): array
-            {
-                return array_map(
-                    static fn (string $message): array => ['type' => 'warning', 'message' => $message],
-                    $this->warnings,
-                );
-            }
-        };
     }
 }

@@ -6,7 +6,7 @@ namespace kissj\Skautis;
 
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\Country;
 use kissj\Participant\Gender;
 use kissj\Participant\Participant;
@@ -35,7 +35,7 @@ class SkautisService
         private readonly UserService $userService,
         private readonly UserRegeneration $userRegeneration,
         private readonly UserRepository $userRepository,
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
         private readonly LoggerInterface $logger,
     ) {
     }

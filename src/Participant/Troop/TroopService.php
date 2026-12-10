@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace kissj\Participant\Troop;
 
 use kissj\Event\Event;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRole;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
@@ -18,7 +18,7 @@ readonly class TroopService
         private TroopLeaderRepository $troopLeaderRepository,
         private TroopParticipantRepository $troopParticipantRepository,
         private PaymentRepository $paymentRepository,
-        private FlashMessagesInterface $flashMessages,
+        private FlashMessagesBySession $flashMessages,
     ) {
     }
 
