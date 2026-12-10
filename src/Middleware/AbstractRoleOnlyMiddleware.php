@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -14,7 +14,7 @@ use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
 abstract class AbstractRoleOnlyMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
         private readonly ParticipantRepository $participantRepository,
     ) {
     }

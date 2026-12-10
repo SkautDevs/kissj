@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace kissj\FileHandler;
 
 use kissj\Application\ImageUtils;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Log\LoggerInterface;
 use Slim\Psr7\UploadedFile;
@@ -20,7 +20,7 @@ readonly class UploadFileHandler
     ];
 
     public function __construct(
-        private FlashMessagesInterface $flashMessages,
+        private FlashMessagesBySession $flashMessages,
         private LoggerInterface $logger,
     ) {
     }

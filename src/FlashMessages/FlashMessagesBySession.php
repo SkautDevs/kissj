@@ -6,33 +6,48 @@ namespace kissj\FlashMessages;
 
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-class FlashMessagesBySession implements FlashMessagesInterface
+class FlashMessagesBySession
 {
     public function __construct(
         protected TranslatorInterface $translator,
     ) {
     }
 
+    /**
+     * @param array<string, string> $params
+     */
     public function info(string $message, array $params = []): void
     {
         $this->addMessage('info', $message, $params);
     }
 
+    /**
+     * @param array<string, string> $params
+     */
     public function success(string $message, array $params = []): void
     {
         $this->addMessage('success', $message, $params);
     }
 
+    /**
+     * @param array<string, string> $params
+     */
     public function warning(string $message, array $params = []): void
     {
         $this->addMessage('warning', $message, $params);
     }
 
+    /**
+     * @param array<string, string> $params
+     */
     public function error(string $message, array $params = []): void
     {
         $this->addMessage('error', $message, $params);
     }
 
+    /**
+     * @param array<string, string> $params
+     */
     public function add(MessageSeverity $severity, string $message, array $params = []): void
     {
         $this->addMessage($severity->value, $message, $params);

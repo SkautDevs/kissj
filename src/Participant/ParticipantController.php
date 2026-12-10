@@ -10,7 +10,6 @@ use kissj\Deal\Deal;
 use kissj\Device\DevicePairingService;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
-use kissj\FlashMessages\NullFlashMessages;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
@@ -260,11 +259,9 @@ class ParticipantController extends AbstractController
             } elseif ($to === null) {
                 $this->flashMessages->warning('flash.warning.transferRecipientNotFound');
             } else {
-                $transferPossible = $this->paymentTransferService->isPaymentTransferPossible(
-                    $from,
-                    $to,
-                    $this->flashMessages,
-                );
+                $check = $this->paymentTransferService->checkPaymentTransfer($from, $to);
+                $this->flashCheckResult($check);
+                $transferPossible = $check->isAllowed();
             }
         }
 
@@ -297,10 +294,7 @@ class ParticipantController extends AbstractController
             return $this->redirect($request, $response, 'showTransferTicket');
         }
 
-        if (
-            $to === null
-            || !$this->paymentTransferService->isPaymentTransferPossible($from, $to, new NullFlashMessages())
-        ) {
+        if ($to === null) {
             $this->flashMessages->error('flash.error.transferFailed');
 
             return $this->redirect($request, $response, 'showTransferTicket', queryParams: ['tieCode' => $tieCode]);

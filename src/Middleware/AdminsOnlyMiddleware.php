@@ -3,7 +3,7 @@
 namespace kissj\Middleware;
 
 use kissj\Authorization\AdminRouteAccessResolver;
-use kissj\FlashMessages\FlashMessagesInterface;
+use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentRepository;
 use kissj\User\User;
@@ -16,7 +16,7 @@ use Slim\Routing\RouteContext;
 class AdminsOnlyMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly FlashMessagesInterface $flashMessages,
+        private readonly FlashMessagesBySession $flashMessages,
         private readonly AdminRouteAccessResolver $routeAccessResolver,
         private readonly ParticipantRepository $participantRepository,
         private readonly PaymentRepository $paymentRepository,

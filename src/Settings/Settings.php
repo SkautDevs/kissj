@@ -40,7 +40,6 @@ use kissj\FileHandler\SaveFileHandler;
 use kissj\FileHandler\LocalSaveFileHandler;
 use kissj\FileHandler\S3BucketSaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
-use kissj\FlashMessages\FlashMessagesInterface;
 use kissj\Telemetry\Sentry\Collector;
 use kissj\Mailer\MailerSettings;
 use kissj\Mailer\Mailer;
@@ -386,7 +385,6 @@ class Settings
             default => throw new \UnexpectedValueException('Got unknown FileHandler type parameter: '
                 . $env->fileHandlerType),
         };
-        $container[FlashMessagesInterface::class] = autowire(FlashMessagesBySession::class);
         $container[IMapper::class] = autowire(Mapper::class);
         $container[IEntityFactory::class] = autowire(DefaultEntityFactory::class);
         $container[SentryClient::class] = $sentryClient;
