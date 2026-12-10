@@ -21,7 +21,7 @@ class ProgrammeAdminsOnlyMiddleware extends BaseMiddleware
         if ($user !== null && $user->role->isEligibleToManageProgrammes() === false) {
             $this->flashMessages->error('flash.error.programmeAdminOnly');
 
-            return $this->createRedirectResponse($request, 'getDashboard');
+            return $this->createRedirectResponse($request, 'landing');
         }
 
         return $handler->handle($request);
