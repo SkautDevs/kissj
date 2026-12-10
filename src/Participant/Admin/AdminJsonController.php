@@ -8,9 +8,9 @@ use kissj\AbstractController;
 use kissj\Application\JsonWarningDTO;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\FlashMessages\MessageSeverity;
-use kissj\Participant\ParticipantException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Payment\PaymentRepository;
@@ -39,8 +39,8 @@ class AdminJsonController extends AbstractController
 
         try {
             $this->participantService->approveRegistration($participant);
-        } catch (ParticipantException $e) {
-            return $this->warningJsonResponse($response, $e->translationKey);
+        } catch (RefusalException $e) {
+            return $this->warningJsonResponse($response, $e->refusal->reason->translationKey());
         }
 
         return $this->successfulJsonResponse($response);

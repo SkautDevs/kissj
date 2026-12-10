@@ -9,7 +9,6 @@ use kissj\Authorization\AllowContingentAdmins;
 use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\Event;
-use kissj\Participant\ParticipantException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
@@ -123,16 +122,12 @@ class AdminPaymentController extends AbstractController
         $reason = $this->getParameterFromBody($request, 'reason', true);
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
 
-        try {
-            $this->participantService->returnToApproval($participant, $reason);
-            $this->flashMessages->success('flash.success.returnedToApproval');
-            $this->logger->info('Returned participant to approval', [
-                'participantId' => $participantId,
-                'reason' => $reason,
-            ]);
-        } catch (ParticipantException $e) {
-            $this->flashMessages->warning($e->translationKey);
-        }
+        $this->participantService->returnToApproval($participant, $reason);
+        $this->flashMessages->success('flash.success.returnedToApproval');
+        $this->logger->info('Returned participant to approval', [
+            'participantId' => $participantId,
+            'reason' => $reason,
+        ]);
 
         return $this->redirect($request, $response, 'admin-show-payments');
     }
