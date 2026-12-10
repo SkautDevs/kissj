@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace kissj\Programme;
 
 use kissj\AbstractController;
-use kissj\Application\JsonWarningDTO;
 use kissj\Event\Event;
 use kissj\Participant\ParticipantRepository;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -25,7 +24,11 @@ class ProgrammeJsonController extends AbstractController
         $programme = $this->programmeRepository->getActiveById($programmeId, $event);
         $participant = $this->participantRepository->findParticipantById($participantId, $event);
         if ($participant === null) {
-            return $this->warningJsonResponse($response, 'flash.warning.programmeParticipantNotFound');
+            return $this->conflictJsonResponse(
+                $response,
+                'participantNotFound',
+                'flash.warning.programmeParticipantNotFound',
+            );
         }
 
         return $this->resultJsonResponse(
@@ -39,7 +42,11 @@ class ProgrammeJsonController extends AbstractController
         $programme = $this->programmeRepository->getActiveById($programmeId, $event);
         $participant = $this->participantRepository->findParticipantById($participantId, $event);
         if ($participant === null) {
-            return $this->warningJsonResponse($response, 'flash.warning.programmeParticipantNotFound');
+            return $this->conflictJsonResponse(
+                $response,
+                'participantNotFound',
+                'flash.warning.programmeParticipantNotFound',
+            );
         }
 
         return $this->resultJsonResponse(
@@ -51,18 +58,9 @@ class ProgrammeJsonController extends AbstractController
     private function resultJsonResponse(Response $response, ProgrammeEnrolmentResult $result): Response
     {
         if ($result->error !== null) {
-            return $this->warningJsonResponse($response, $result->flashKey());
+            return $this->conflictJsonResponse($response, $result->error->value, $result->flashKey());
         }
 
         return $this->getResponseWithJson($response, new stdClass());
-    }
-
-    private function warningJsonResponse(Response $response, string $translationKey): Response
-    {
-        return $this->getResponseWithJson(
-            $response,
-            new JsonWarningDTO($translationKey, $this->translator->trans($translationKey)),
-            409,
-        );
     }
 }
