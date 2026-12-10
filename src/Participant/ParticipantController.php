@@ -73,6 +73,7 @@ class ParticipantController extends AbstractController
             : null;
         $templateData['roleChangeOffered'] = $user->status === UserStatus::Open
             && count($this->userService->getSelectableRolesWithCurrent($user, $participant->getRoleOrFail())) > 1;
+        $templateData['troopTieAllowed'] = $user->status->canTieToTroop();
 
         return $this->view->render(
             $response,
