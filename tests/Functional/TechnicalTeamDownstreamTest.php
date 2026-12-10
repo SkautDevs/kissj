@@ -337,23 +337,17 @@ class TechnicalTeamDownstreamTest extends AppTestCase
         [$leader, $members] = $this->createTeam($app, $event, 1);
         $otherLeader = $this->createLeader($app, $event, 'Other', UserStatus::Approved);
         $transferService = $this->getService($app, PaymentTransferService::class);
-        $flash = $this->getService($app, FlashMessagesBySession::class);
 
-        $translator = $this->getService($app, TranslatorInterface::class);
+        $memberResult = $transferService->checkPaymentTransfer($members[0], $otherLeader);
+        self::assertFalse($memberResult->isAllowed());
+        self::assertSame(['groupMemberNotSupported'], $memberResult->refusalCodes());
 
-        $flash->dumpMessagesIntoArray();
-
-        self::assertFalse($transferService->isPaymentTransferPossible($members[0], $otherLeader, $flash));
-        $memberMessages = array_column($flash->dumpMessagesIntoArray(), 'message');
-        self::assertContains($translator->trans('flash.warning.groupMemberNotSupported'), $memberMessages);
-        self::assertNotContains($translator->trans('flash.warning.patrolLeaderNotSupported'), $memberMessages);
-        self::assertNotContains($translator->trans('flash.warning.technicalTeamLeaderNotSupported'), $memberMessages);
-
-        self::assertFalse($transferService->isPaymentTransferPossible($leader, $otherLeader, $flash));
-        $leaderMessages = array_column($flash->dumpMessagesIntoArray(), 'message');
-        self::assertContains($translator->trans('flash.warning.technicalTeamLeaderNotSupported'), $leaderMessages);
-        self::assertNotContains($translator->trans('flash.warning.patrolLeaderNotSupported'), $leaderMessages);
-        self::assertNotContains($translator->trans('flash.warning.groupMemberNotSupported'), $leaderMessages);
+        $leaderResult = $transferService->checkPaymentTransfer($leader, $otherLeader);
+        self::assertFalse($leaderResult->isAllowed());
+        $leaderCodes = $leaderResult->refusalCodes();
+        self::assertContains('technicalTeamLeaderNotSupported', $leaderCodes);
+        self::assertNotContains('patrolLeaderNotSupported', $leaderCodes);
+        self::assertNotContains('groupMemberNotSupported', $leaderCodes);
     }
 
     public function testAdminPagesRenderTechnicalTeams(): void

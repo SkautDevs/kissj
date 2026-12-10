@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj;
 
 use DI\Attribute\Inject;
+use kissj\Authorization\CheckResult;
 use kissj\Event\Event;
 use kissj\FileHandler\SaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
@@ -64,6 +65,17 @@ abstract class AbstractController
     {
         foreach ($result->messages as $message) {
             $this->flashMessages->add($message->severity, $message->translationKey, $message->translationParams);
+        }
+    }
+
+    protected function flashCheckResult(CheckResult $result): void
+    {
+        foreach ([...$result->refusals, ...$result->notices] as $refusal) {
+            $this->flashMessages->add(
+                $refusal->reason->severity(),
+                $refusal->reason->translationKey(),
+                $refusal->translationParams,
+            );
         }
     }
 
