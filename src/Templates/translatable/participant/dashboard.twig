@@ -149,7 +149,7 @@
                     {% endif %}
                 {% endif %}
 
-                {% if person is PatrolLeader %}
+                {% if person is PatrolLeader and userStatus == 'open' %}
                     <a href="{{ url_for('pl-showAddParticipant', {'eventSlug': event.slug}) }}" class="btn btn-small">
                         {{ 'dashboard.addParticipant' | trans }}
                     </a>
