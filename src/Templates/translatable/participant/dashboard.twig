@@ -46,7 +46,7 @@
                 {% if userStatus == 'open' %}
                     <a class="btn btn-small" href="{{ url_for('showDetailsChangeable', {'eventSlug': event.slug}) }}">
                         {{ 'dashboard.editDetails' | trans }}</a><br/><br/>
-                {% elseif userStatus != 'cancelled' and ca.getEditableAfterLockItems() is not empty %}
+                {% elseif userStatus != 'cancelled' and detailsEditableAfterLock %}
                     <a class="btn btn-small" href="{{ url_for('showDetailsChangeableAfterLock', {'eventSlug': event.slug}) }}">
                         {{ 'dashboard.editDetailsAfterLock' | trans }}</a><br/><br/>
                 {% endif %}
@@ -185,7 +185,7 @@
                 {% if userStatus == 'open' %}
                     <a class="btn btn-small" href="{{ url_for('showDetailsChangeable', {'eventSlug': event.slug}) }}">
                         {{ 'dashboard.editDetails' | trans }}</a><br/><br/>
-                {% elseif userStatus != 'cancelled' and ca.getEditableAfterLockItems() is not empty %}
+                {% elseif userStatus != 'cancelled' and detailsEditableAfterLock %}
                     <a class="btn btn-small" href="{{ url_for('showDetailsChangeableAfterLock', {'eventSlug': event.slug}) }}">
                         {{ 'dashboard.editDetailsAfterLock' | trans }}</a><br/><br/>
                 {% endif %}

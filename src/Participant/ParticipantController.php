@@ -339,15 +339,26 @@ class ParticipantController extends AbstractController
             $participants = $this->technicalTeamParticipantRepository->findAllForTechnicalTeamLeader($participant);
         }
 
+        $ca = $user->event->eventType->getContentArbiterForRole($participant->getRoleOrFail());
+
         return [
             'user' => $user,
             'person' => $participant,
             'participants' => $participants,
-            'ca' => $user->event->eventType->getContentArbiterForRole($participant->getRoleOrFail()),
+            'ca' => $ca,
+            'detailsEditableAfterLock' => $this->isDetailsEditableAfterLock($participant, $ca),
             'deals' => $this->dealRepository->obtainAllDealsForParticipant($participant),
             'ownerTicketTransferAllowed' => $participant->canTransferOwnerTicket(),
             'registeredProgrammes' => $this->programmeService->getDashboardRegistrations($participant),
             'preregisteredProgrammes' => $this->programmeService->getDashboardPreregisteredProgrammes($participant),
         ];
+    }
+
+    private function isDetailsEditableAfterLock(Participant $participant, AbstractContentArbiter $ca): bool
+    {
+        return array_filter(
+            $ca->getEditableAfterLockItems(),
+            fn (ContentArbiterItem $item): bool => $item->appliesToAge($participant->getAgeAtStartOfEvent()),
+        ) !== [];
     }
 }
