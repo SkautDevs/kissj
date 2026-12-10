@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
+use kissj\Authorization\AccessRefusal;
 use kissj\Participant\ParticipantRole;
 
 class PatrolLeadersOnlyMiddleware extends AbstractRoleOnlyMiddleware
@@ -13,8 +14,8 @@ class PatrolLeadersOnlyMiddleware extends AbstractRoleOnlyMiddleware
         return ParticipantRole::PatrolLeader;
     }
 
-    protected function getFlashKey(): string
+    protected function getRefusalReason(): AccessRefusal
     {
-        return 'flash.error.plOnly';
+        return AccessRefusal::PatrolLeaderOnly;
     }
 }

@@ -83,7 +83,7 @@ class AdminRouteAccessTest extends AppTestCase
         }
     }
 
-    public function testIstAdminDeniedRedirectsToAdminDashboard(): void
+    public function testIstAdminDeniedRedirectsToLanding(): void
     {
         $app = $this->getTestApp();
         $event = $this->getObrokTestEvent($app);
@@ -91,7 +91,7 @@ class AdminRouteAccessTest extends AppTestCase
 
         $response = $app->handle($this->createRequest('/v2/event/' . $event->slug . '/admin/approving'));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
     }
 
     public function testIstAdminReachesOpenList(): void
@@ -113,7 +113,7 @@ class AdminRouteAccessTest extends AppTestCase
 
         $response = $app->handle($this->createRequest('/v2/event/' . $event->slug . '/admin/roleManagement'));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        $this->assertRedirectedToLanding($app, $event, $response);
     }
 
     public function testJsonApproveDeniedForIstAdmin(): void
@@ -128,7 +128,8 @@ class AdminRouteAccessTest extends AppTestCase
             'POST',
         ));
 
-        $this->assertRedirectedToAdminDashboard($app, $event, $response);
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('adminOnly', $this->decodeJson($response)['error']);
     }
 
     /**

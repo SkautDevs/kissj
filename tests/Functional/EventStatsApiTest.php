@@ -7,11 +7,9 @@ namespace Tests\Functional;
 use DateTimeImmutable;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
-use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Patrol\PatrolLeaderRepository;
 use kissj\Participant\Patrol\PatrolParticipant;
-use kissj\User\UserRepository;
 use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -37,7 +35,7 @@ class EventStatsApiTest extends AppTestCase
         $this->createIstWithStatus($app, $event, UserStatus::Open);
         $this->createIstWithStatus($app, $event, UserStatus::Closed);
         $this->createIstWithStatus($app, $event, UserStatus::Paid);
-        $this->createParticipantWithStatus($app, $event, 'guest', UserStatus::Closed);
+        $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Closed);
 
         $response = $this->getStats($app, 'stats-api-obrok');
         $json = $this->decode($response);
@@ -61,9 +59,9 @@ class EventStatsApiTest extends AppTestCase
             'maximalClosedTroopLeadersCount' => 5,
             'maximalClosedTroopParticipantsCount' => 30,
         ]);
-        $this->createParticipantWithStatus($app, $event, 'tl', UserStatus::Closed);
-        $this->createParticipantWithStatus($app, $event, 'tp', UserStatus::Paid);
-        $this->createParticipantWithStatus($app, $event, 'tp', UserStatus::Open);
+        $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Closed);
+        $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Paid);
+        $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Open);
 
         $json = $this->decode($this->getStats($app, 'stats-api-obrok'));
 
@@ -177,24 +175,11 @@ class EventStatsApiTest extends AppTestCase
         ?DateTimeImmutable $leaveDate = null,
         ?string $contingent = null,
     ): void {
-        $participant = $this->createParticipantWithStatus($app, $event, 'ist', $status);
+        $participant = $this->createParticipantWithStatus($app, 'ist', $event, $status);
         $participant->entryDate = $entryDate;
         $participant->leaveDate = $leaveDate;
         $participant->contingent = $contingent;
         $this->getService($app, ParticipantRepository::class)->persist($participant);
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     */
-    private function createParticipantWithStatus(App $app, Event $event, string $role, UserStatus $status): Participant
-    {
-        $participant = $this->createParticipantWithRole($app->getContainer(), $role, $event);
-        $user = $participant->getUserButNotNull();
-        $user->status = $status;
-        $this->getService($app, UserRepository::class)->persist($user);
-
-        return $participant;
     }
 
     /**
@@ -206,7 +191,7 @@ class EventStatsApiTest extends AppTestCase
         UserStatus $leaderStatus,
         DateTimeImmutable $entryDate,
     ): void {
-        $leader = $this->createParticipantWithStatus($app, $event, 'pl', $leaderStatus);
+        $leader = $this->createParticipantWithStatus($app, 'pl', $event, $leaderStatus);
         $member = new PatrolParticipant();
         $member->patrolLeader = $this->getService($app, PatrolLeaderRepository::class)->get($leader->id);
         $member->entryDate = $entryDate;

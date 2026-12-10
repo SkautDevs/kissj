@@ -29,6 +29,7 @@ use kissj\User\UserRole;
 use kissj\User\UserStatus;
 use LogicException;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseInterface;
 use Slim\App;
 use Slim\Interfaces\RouteInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -238,7 +239,7 @@ class CrossEventGuardTest extends AppTestCase
 
         $status = $response->getStatusCode();
         $location = $response->getHeaderLine('Location');
-        if ($status !== 302 || $location !== $landingUrl) {
+        if ($this->isWrongEventRefusal($path, $response, $landingUrl) === false) {
             return sprintf('%s: got %d, Location "%s"', $label, $status, $location);
         }
 
@@ -246,11 +247,29 @@ class CrossEventGuardTest extends AppTestCase
             return sprintf('%s: session user was not cleared', $label);
         }
 
+        if ($this->isApiPath($path)) {
+            return null;
+        }
+
         if ($this->hasFlash($requestApp, 'flash.warning.wrongEvent') === false) {
             return sprintf('%s: wrongEvent flash missing', $label);
         }
 
         return null;
+    }
+
+    private function isWrongEventRefusal(string $path, ResponseInterface $response, string $landingUrl): bool
+    {
+        if ($this->isApiPath($path)) {
+            return $response->getStatusCode() === 401 && $this->decodeJson($response)['error'] === 'wrongEvent';
+        }
+
+        return $response->getStatusCode() === 302 && $response->getHeaderLine('Location') === $landingUrl;
+    }
+
+    private function isApiPath(string $path): bool
+    {
+        return str_starts_with($path, '/v3/');
     }
 
     /**

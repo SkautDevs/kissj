@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\AccessRefusal;
+use kissj\Authorization\RefusalException;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolService;
@@ -13,6 +14,7 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamService;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipantRepository;
 use kissj\Participant\Troop\TroopService;
+use LogicException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
@@ -29,7 +31,6 @@ class CheckLeaderParticipants extends BaseMiddleware
         private readonly TroopParticipantRepository $troopParticipantRepository,
         private readonly TechnicalTeamService $technicalTeamService,
         private readonly ParticipantRepository $participantRepository,
-        private readonly FlashMessagesBySession $flashMessages,
     ) {
     }
 
@@ -37,7 +38,7 @@ class CheckLeaderParticipants extends BaseMiddleware
     {
         $route = RouteContext::fromRequest($request)->getRoute();
         if ($route === null) {
-            throw new \RuntimeException('Cannot access route in CheckLeaderParticipants middleware');
+            throw new LogicException('Cannot access route in CheckLeaderParticipants middleware');
         }
 
         $participantId = (int)$route->getArgument('participantId');
@@ -48,18 +49,14 @@ class CheckLeaderParticipants extends BaseMiddleware
                 $this->patrolService->getPatrolParticipant($participantId),
                 $leader,
             )) {
-                $this->flashMessages->error('flash.error.wrongPatrol');
-
-                return $this->createRedirectResponse($request, 'dashboard');
+                throw new RefusalException(AccessRefusal::WrongPatrol);
             }
         } elseif ($leader instanceof TroopLeader) {
             if (!$this->troopService->troopParticipantBelongsTroopLeader(
                 $this->troopParticipantRepository->get($participantId),
                 $leader,
             )) {
-                $this->flashMessages->error('flash.error.wrongTroop');
-
-                return $this->createRedirectResponse($request, 'dashboard');
+                throw new RefusalException(AccessRefusal::WrongTroop);
             }
         } elseif ($leader instanceof TechnicalTeamLeader) {
             $technicalTeamParticipant = $this->technicalTeamService->findTechnicalTeamParticipant($participantId);
@@ -67,14 +64,10 @@ class CheckLeaderParticipants extends BaseMiddleware
                 $technicalTeamParticipant === null
                 || $this->technicalTeamService->belongsToLeader($technicalTeamParticipant, $leader) === false
             ) {
-                $this->flashMessages->error('flash.error.wrongTechnicalTeam');
-
-                return $this->createRedirectResponse($request, 'dashboard');
+                throw new RefusalException(AccessRefusal::WrongTechnicalTeam);
             }
         } else {
-            $this->flashMessages->error('flash.error.notLeader');
-
-            return $this->createRedirectResponse($request, 'dashboard');
+            throw new RefusalException(AccessRefusal::NotLeader);
         }
 
         return $handler->handle($request);
