@@ -76,7 +76,7 @@ class ProgrammeImportPageTest extends AppTestCase
         $response = $app->handle($this->createRequest(self::BASE_URL . '/admin/export/programmes-list'));
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame(self::BASE_URL . '/getDashboard', $response->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $response->getHeaderLine('Location'));
     }
 
     public function testImportPageShowsHeaderRoleLegendAndDownloadLink(): void
@@ -454,7 +454,7 @@ class ProgrammeImportPageTest extends AppTestCase
         ));
 
         self::assertSame(302, $getResponse->getStatusCode());
-        self::assertSame(self::BASE_URL . '/getDashboard', $getResponse->getHeaderLine('Location'));
+        self::assertSame(self::BASE_URL, $getResponse->getHeaderLine('Location'));
         self::assertSame(302, $postResponse->getStatusCode());
     }
 

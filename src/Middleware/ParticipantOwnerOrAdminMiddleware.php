@@ -32,7 +32,7 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
         if ($participant === null) {
             $this->flashMessages->error('flash.error.fileNotFound');
 
-            return $this->createRedirectResponse($request, 'getDashboard');
+            return $this->createRedirectResponse($request, 'landing');
         }
 
         $isOwner = $participant->getUserButNotNull()->id === $user->id;
@@ -46,6 +46,6 @@ class ParticipantOwnerOrAdminMiddleware extends BaseMiddleware
 
         $this->flashMessages->error('flash.error.fileNotFound');
 
-        return $this->createRedirectResponse($request, 'getDashboard');
+        return $this->createRedirectResponse($request, 'landing');
     }
 }
