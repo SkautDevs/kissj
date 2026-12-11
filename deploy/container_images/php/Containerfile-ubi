@@ -38,6 +38,7 @@ RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --working-dir=/var/www/html --no
 RUN chown -R www-data:www-data /var/www/html
 
 USER www-data
+RUN php-fpm -t
 STOPSIGNAL SIGQUIT
 EXPOSE 9000
 CMD ["php-fpm", "-F"]
