@@ -100,9 +100,87 @@ class TroopTieRefusalTest extends AppTestCase
             $event,
             'dashboard',
             'warning',
-            'flash.warning.troopParticipantAlreadyTied',
+            'flash.warning.troopParticipantHasTroopTieNotPossible',
         );
         self::assertCount(1, $followed->shownMessages);
+        self::assertSame($leader->id, $this->troopLeaderIdOf($app, $participant));
+    }
+
+    public function testLeaderCannotTieParticipantFromAnotherTroop(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTroopEvent($app);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
+        $otherLeader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
+        $participant = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Open);
+        $this->tieToTroop($app, $participant, $otherLeader);
+        $this->logIn($leader);
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            $this->urlFor($app, 'tie-tp-by-tl', $event),
+            'POST',
+            ['tieCode' => $participant->tieCode],
+        ));
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $event,
+            'dashboard',
+            'warning',
+            'flash.warning.troopParticipantHasTroopTieNotPossible',
+        );
+        self::assertCount(1, $followed->shownMessages);
+        self::assertSame($otherLeader->id, $this->troopLeaderIdOf($app, $participant));
+    }
+
+    public function testLeaderCannotTieParticipantWhoIsApproved(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTroopEvent($app);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
+        $participant = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Approved);
+        $this->logIn($leader);
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            $this->urlFor($app, 'tie-tp-by-tl', $event),
+            'POST',
+            ['tieCode' => $participant->tieCode],
+        ));
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $event,
+            'dashboard',
+            'warning',
+            'flash.warning.troopParticipantCannotTieInStatus',
+        );
+        self::assertCount(1, $followed->shownMessages);
+        self::assertNull($this->troopLeaderIdOf($app, $participant));
+    }
+
+    public function testLeaderTiesClosedParticipant(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTroopEvent($app);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
+        $participant = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Closed);
+        $this->logIn($leader);
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            $this->urlFor($app, 'tie-tp-by-tl', $event),
+            'POST',
+            ['tieCode' => $participant->tieCode],
+        ));
+
+        self::assertSame(
+            [[
+                'type' => 'success',
+                'message' => $this->translate($app, 'flash.success.troopParticipantTiedToTroopLeader'),
+            ]],
+            $followed->shownMessages,
+        );
         self::assertSame($leader->id, $this->troopLeaderIdOf($app, $participant));
     }
 
