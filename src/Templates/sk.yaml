@@ -1074,6 +1074,7 @@ flash:
         wrongData: "Registrácia nemôže byť uzavretá, údaje sú neplatné."
         mailError: "Pardon, odoslanie e-mailu zlyhalo. Skús to o pár minút."
         fileNotFound: "Súbor nebol nájdený"
+        requestTooLarge: "Odoslané údaje sú príliš veľké (najviac %max%). Súbory treba zmenšiť alebo ich poslať menej."
         fioConnectionFailed: "Spojenie s Fio bankou zlyhalo, pravdepodobne kvôli zle zadanému API kľúču"
         skautisApiError: "Nepodarilo sa načítať dáta zo Skautisu"
         skautisLoginRequired: "Pre túto funkciu je potrebné prihlásenie cez Skautis"
@@ -1104,4 +1105,3 @@ flash:
         programmePlaceNameTaken: "Miesto s týmto názvom už existuje."
         programmePlaceInvalidCoordinates: "Súradnice sa nepodarilo prečítať. Vložte ich v tvare 50.3408472, 15.9353613."
         programmeInvalidTime: "Dátumy musia byť platné a koniec musí byť po začiatku."
-        programmeRequestTooLarge: "Odoslané údaje sú príliš veľké (najviac %max%). Nahrajte menej fotiek naraz."
