@@ -29,8 +29,12 @@ readonly class TroopService
             throw new RefusalException(TroopRefusal::LeaderNotOpen);
         }
 
-        if ($troopParticipant->troopLeader?->id === $troopLeader->id) {
-            throw new RefusalException(TroopRefusal::AlreadyTied);
+        if ($troopParticipant->getUserButNotNull()->status->canTieToTroop() === false) {
+            throw new RefusalException(TroopRefusal::ParticipantCannotTie);
+        }
+
+        if ($troopParticipant->troopLeader !== null) {
+            throw new RefusalException(TroopRefusal::ParticipantHasTroop);
         }
 
         $troopParticipant->troopLeader = $troopLeader;
