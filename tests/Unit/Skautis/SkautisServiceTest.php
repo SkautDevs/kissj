@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Skautis;
 
 use DateTimeInterface;
-use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Skautis\SkautisFactory;
+use kissj\Skautis\SkautisPrefillResult;
 use kissj\Skautis\SkautisService;
 use kissj\User\UserRegeneration;
 use kissj\User\UserRepository;
@@ -33,7 +33,6 @@ class SkautisServiceTest extends TestCase
     use MockeryPHPUnitIntegration;
 
     private LoggerInterface&MockInterface $logger;
-    private FlashMessagesBySession&MockInterface $flashMessages;
     private ParticipantRepository&MockInterface $participantRepository;
     private SkautisService $service;
 
@@ -42,7 +41,6 @@ class SkautisServiceTest extends TestCase
         // the library's SessionAdapter reads the superglobal directly
         $_SESSION = [];
         $this->logger = Mockery::mock(LoggerInterface::class);
-        $this->flashMessages = Mockery::mock(FlashMessagesBySession::class);
         $this->participantRepository = Mockery::mock(ParticipantRepository::class);
         $this->service = $this->createServiceWithWebServiceFactory(Mockery::mock(WebServiceFactoryInterface::class));
         $this->service->initSkautis('test-app-id');
@@ -163,18 +161,39 @@ class SkautisServiceTest extends TestCase
         self::assertFalse($service->isUserLoggedIn());
     }
 
-    public function testPrefillWithoutSkautisLoginFlashesNotLoggedIn(): void
+    public function testPrefillWithoutSkautisLoginReturnsNotLoggedIn(): void
     {
         $webServiceFactory = Mockery::mock(WebServiceFactoryInterface::class);
         $webServiceFactory->shouldNotReceive('createWebService');
         $service = $this->createServiceWithWebServiceFactory($webServiceFactory);
         $service->initSkautis('test-app-id');
         $participant = self::createStub(Participant::class);
-        $this->flashMessages->expects('error')->with('flash.error.skautisUserNotLoggedIn');
         $this->participantRepository->shouldNotReceive('persist');
         $this->logger->shouldNotReceive('info', 'warning', 'error');
 
-        self::assertSame($participant, $service->prefillDataFromSkautis($participant));
+        self::assertSame(SkautisPrefillResult::NotLoggedIn, $service->prefillDataFromSkautis($participant));
+    }
+
+    public function testPrefillWithFailingUserDetailsReturnsSkautisError(): void
+    {
+        $failure = new WsdlException('boom');
+        $webService = Mockery::mock(WebServiceInterface::class);
+        $webService->allows('LoginUpdateRefresh')->with(['ID' => 'deadbeef'])->andReturn(
+            new class () {
+                public string $DateLogout = '2099-01-01T00:00:00.000';
+            },
+        );
+        $webService->expects('UserDetail')->andThrow($failure);
+        $service = $this->createServiceWithLogin($webService);
+        $service->initSkautis('test-app-id');
+        $participant = self::createStub(Participant::class);
+        $this->participantRepository->shouldNotReceive('persist');
+        $this->logger->expects('error')->with(
+            'Error while getting user details from skautis',
+            ['exception' => $failure],
+        );
+
+        self::assertSame(SkautisPrefillResult::SkautisError, $service->prefillDataFromSkautis($participant));
     }
 
     private function createServiceWithLoginAndRefreshFailure(WsdlException $refreshFailure): SkautisService
@@ -215,7 +234,6 @@ class SkautisServiceTest extends TestCase
             self::createStub(UserService::class),
             self::createStub(UserRegeneration::class),
             Mockery::mock(UserRepository::class),
-            $this->flashMessages,
             $this->logger,
         );
     }

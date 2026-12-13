@@ -10,6 +10,9 @@ use kissj\FlashMessages\MessageSeverity;
 enum UploadRefusal: string implements RefusalReason
 {
     case RequestTooLarge = 'requestTooLarge';
+    case TooBig = 'tooBig';
+    case InvalidType = 'invalidType';
+    case General = 'general';
 
     public function code(): string
     {
@@ -20,6 +23,9 @@ enum UploadRefusal: string implements RefusalReason
     {
         return match ($this) {
             self::RequestTooLarge => 'flash.error.requestTooLarge',
+            self::TooBig => 'flash.warning.fileTooBig',
+            self::InvalidType => 'flash.warning.invalidFileType',
+            self::General => 'flash.warning.fileGeneral',
         };
     }
 
@@ -27,13 +33,16 @@ enum UploadRefusal: string implements RefusalReason
     {
         return match ($this) {
             self::RequestTooLarge => MessageSeverity::Error,
+            self::TooBig, self::InvalidType, self::General => MessageSeverity::Warning,
         };
     }
 
     public function httpStatus(): int
     {
         return match ($this) {
-            self::RequestTooLarge => 413,
+            self::RequestTooLarge, self::TooBig => 413,
+            self::InvalidType => 415,
+            self::General => 400,
         };
     }
 }

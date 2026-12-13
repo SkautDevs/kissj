@@ -93,11 +93,11 @@ class PatrolController extends AbstractController
             $ca->getParticipantEditableItems(),
         );
 
-        $this->participantFileService->handleUploadedFiles(
+        $this->flashNotices($this->participantFileService->handleUploadedFiles(
             $patrolParticipant,
             $request,
             $ca->getParticipantEditableItems(),
-        );
+        ));
 
         $this->patrolParticipantRepository->persist($patrolParticipant);
         $this->flashMessages->success('flash.success.detailsSaved');
@@ -223,11 +223,11 @@ class PatrolController extends AbstractController
             $params,
             $ca->getParticipantEditableItems(),
         );
-        $this->participantFileService->handleUploadedFiles(
+        $this->flashNotices($this->participantFileService->handleUploadedFiles(
             $patrolParticipant,
             $request,
             $ca->getParticipantEditableItems(),
-        );
+        ));
 
         $this->patrolParticipantRepository->persist($patrolParticipant);
         $this->flashMessages->success('flash.success.detailsSaved');

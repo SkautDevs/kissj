@@ -7,6 +7,7 @@ namespace kissj;
 use DI\Attribute\Inject;
 use kissj\Authorization\CheckResult;
 use kissj\Authorization\DTO\ApiErrorDTO;
+use kissj\Authorization\Refusal;
 use kissj\Event\Event;
 use kissj\FileHandler\SaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
@@ -71,7 +72,15 @@ abstract class AbstractController
 
     protected function flashCheckResult(CheckResult $result): void
     {
-        foreach ([...$result->refusals, ...$result->notices] as $refusal) {
+        $this->flashNotices([...$result->refusals, ...$result->notices]);
+    }
+
+    /**
+     * @param list<Refusal> $notices
+     */
+    protected function flashNotices(array $notices): void
+    {
+        foreach ($notices as $refusal) {
             $this->flashMessages->add(
                 $refusal->reason->severity(),
                 $refusal->reason->translationKey(),

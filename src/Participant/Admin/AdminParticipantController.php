@@ -188,7 +188,9 @@ class AdminParticipantController extends AbstractController
         $parsed = $request->getParsedBody();
         $ca = $event->eventType->getContentArbiterForRole($participant->getRoleOrFail());
         $this->participantService->addParamsIntoParticipant($participant, $parsed, $ca->getAllowedItems());
-        $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getAllowedItems());
+        $this->flashNotices(
+            $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getAllowedItems()),
+        );
 
         $this->participantRepository->persist($participant);
         $this->flashMessages->success('flash.success.detailsSaved');

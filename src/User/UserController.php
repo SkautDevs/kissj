@@ -13,6 +13,7 @@ use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\RoleChangeResult;
+use kissj\Skautis\SkautisPrefillResult;
 use kissj\Skautis\SkautisService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -294,10 +295,19 @@ class UserController extends AbstractController
         $participant = $this->userService->createParticipantSetRole($user, $role->value);
 
         if ($user->loginType === UserLoginType::Skautis) {
-            $this->skautisService->prefillDataFromSkautis($participant);
+            $this->flashSkautisPrefill($this->skautisService->prefillDataFromSkautis($participant));
         }
 
         return $this->redirect($request, $response, 'landing');
+    }
+
+    private function flashSkautisPrefill(SkautisPrefillResult $result): void
+    {
+        match ($result) {
+            SkautisPrefillResult::Prefilled => $this->flashMessages->info('flash.info.skautisDataPrefilled'),
+            SkautisPrefillResult::NotLoggedIn => $this->flashMessages->error('flash.error.skautisUserNotLoggedIn'),
+            SkautisPrefillResult::SkautisError => $this->flashMessages->error('flash.error.skautisUserError'),
+        };
     }
 
     public function showLoginHelp(Response $response): Response

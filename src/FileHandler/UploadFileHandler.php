@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace kissj\FileHandler;
 
 use kissj\Application\ImageUtils;
-use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Authorization\Refusal;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Log\LoggerInterface;
 use Slim\Psr7\UploadedFile;
@@ -20,120 +20,96 @@ readonly class UploadFileHandler
     ];
 
     public function __construct(
-        private FlashMessagesBySession $flashMessages,
         private LoggerInterface $logger,
     ) {
     }
 
-    public function resolveUploadedFile(Request $request, string $slug): ?UploadedFile
+    public function resolveUploadedFile(Request $request, string $slug): ResolvedUploads
     {
-        $uploadedFile = $this->getSingleUploadedFile($request, $slug);
+        $uploadedFile = $request->getUploadedFiles()[$slug] ?? null;
+        $candidates = $uploadedFile instanceof UploadedFile ? [$uploadedFile] : [];
 
-        return $uploadedFile === null ? null : $this->checkUploadedFile($uploadedFile, $slug);
+        return $this->resolve($candidates, $slug, false);
     }
 
-    public function resolveUploadedImage(Request $request, string $slug): ?UploadedFile
-    {
-        $uploadedFile = $this->getSingleUploadedFile($request, $slug);
-
-        return $uploadedFile === null ? null : $this->checkUploadedImage($uploadedFile, $slug);
-    }
-
-    /**
-     * Each refused file is dropped with its own flash, the others are kept.
-     *
-     * @return list<UploadedFile>
-     */
-    public function resolveUploadedImages(Request $request, string $slug): array
+    public function resolveUploadedImages(Request $request, string $slug): ResolvedUploads
     {
         $uploaded = $request->getUploadedFiles()[$slug] ?? [];
         $candidates = $uploaded instanceof UploadedFile ? [$uploaded] : $uploaded;
         if (is_array($candidates) === false) {
-            return [];
+            return new ResolvedUploads([], []);
         }
 
-        $images = [];
+        return $this->resolve(
+            array_values(array_filter($candidates, fn (mixed $candidate): bool => $candidate instanceof UploadedFile)),
+            $slug,
+            true,
+        );
+    }
+
+    /**
+     * @param list<UploadedFile> $candidates
+     */
+    private function resolve(array $candidates, string $slug, bool $imagesOnly): ResolvedUploads
+    {
+        $files = [];
+        $notices = [];
         foreach ($candidates as $candidate) {
-            if ($candidate instanceof UploadedFile === false) {
+            if ($candidate->getError() === UPLOAD_ERR_NO_FILE) {
                 continue;
             }
 
-            $image = $this->checkUploadedImage($candidate, $slug);
-            if ($image !== null) {
-                $images[] = $image;
+            $reason = $this->findRefusal($candidate, $slug, $imagesOnly);
+            if ($reason === null) {
+                $files[] = $candidate;
+            } else {
+                $notices[] = new Refusal($reason, ['%name%' => $candidate->getClientFilename() ?? '']);
             }
         }
 
-        return $images;
+        return new ResolvedUploads($files, $notices);
     }
 
-    private function getSingleUploadedFile(Request $request, string $slug): ?UploadedFile
-    {
-        $uploadedFiles = $request->getUploadedFiles();
-        if (!array_key_exists($slug, $uploadedFiles) || !$uploadedFiles[$slug] instanceof UploadedFile) {
-            // problem - too big file -> not save anything, because always got nulls in request fields
-            $this->flashMessages->warning('flash.warning.fileTooBig');
-
-            return null;
-        }
-
-        return $uploadedFiles[$slug];
-    }
-
-    private function checkUploadedImage(UploadedFile $uploadedFile, string $slug): ?UploadedFile
-    {
-        if ($this->checkUploadedFile($uploadedFile, $slug) === null) {
-            return null;
-        }
-
-        $stream = $uploadedFile->getStream();
-        $isSupportedImage = ImageUtils::isSupportedRasterImage((string)$stream);
-        $stream->rewind();
-        if ($isSupportedImage === false) {
-            $this->flashMessages->warning('flash.warning.invalidFileType');
-
-            return null;
-        }
-
-        return $uploadedFile;
-    }
-
-    private function checkUploadedFile(UploadedFile $uploadedFile, string $slug): ?UploadedFile
+    private function findRefusal(UploadedFile $uploadedFile, string $slug, bool $imagesOnly): ?UploadRefusal
     {
         $errorNum = $uploadedFile->getError();
 
         switch ($errorNum) {
             case UPLOAD_ERR_OK:
-                // check for too-big files
                 $fileSize = $uploadedFile->getSize();
                 if ($fileSize === null) {
                     throw new \RuntimeException('Uploaded file size is null.');
                 }
                 if ($fileSize > 10_000_000) { // 10MB
-                    $this->flashMessages->warning('flash.warning.fileTooBig');
-
-                    return null;
+                    return UploadRefusal::TooBig;
                 }
 
                 $contentType = $uploadedFile->getClientMediaType();
-                if ($contentType === null || !in_array($contentType, self::ALLOWED_CONTENT_TYPES, true)) {
-                    $this->flashMessages->warning('flash.warning.invalidFileType');
-
-                    return null;
+                if ($contentType === null || in_array($contentType, self::ALLOWED_CONTENT_TYPES, true) === false) {
+                    return UploadRefusal::InvalidType;
                 }
 
-                return $uploadedFile;
-            case UPLOAD_ERR_INI_SIZE:
-                $this->flashMessages->warning('flash.warning.fileTooBig');
+                if ($imagesOnly && $this->isSupportedRasterImage($uploadedFile) === false) {
+                    return UploadRefusal::InvalidType;
+                }
 
                 return null;
-            case UPLOAD_ERR_NO_FILE:
-                return null;
+            case UPLOAD_ERR_INI_SIZE:
+            case UPLOAD_ERR_FORM_SIZE:
+                return UploadRefusal::TooBig;
             default:
                 $this->logger->warning('Unexpected file upload error', ['error' => $errorNum, 'slug' => $slug]);
-                $this->flashMessages->warning('flash.warning.fileGeneral');
 
-                return null;
+                return UploadRefusal::General;
         }
+    }
+
+    private function isSupportedRasterImage(UploadedFile $uploadedFile): bool
+    {
+        $stream = $uploadedFile->getStream();
+        $isSupportedImage = ImageUtils::isSupportedRasterImage((string)$stream);
+        $stream->rewind();
+
+        return $isSupportedImage;
     }
 }
