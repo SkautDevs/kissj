@@ -65,10 +65,15 @@
                             'ca': caTp,
                             'useShortNaming': true
                         } %}<br/>
-                        <form method="POST" action="{{ url_for('admin-troop-untie', {eventSlug: event.slug}) }}">
-                            <input type="hidden" name="tieCodeParticipant" value="{{ tp.tieCode }}">
-                            <input type="submit" class="btn btn-small btn-mini" value="{{ 'troopManagement-admin.untie' | trans }}">
-                        </form>
+                        {% if not tp.userButNotNull.status.isPaidOrCancelled %}
+                            <form method="POST" action="{{ url_for('admin-troop-untie', {eventSlug: event.slug}) }}">
+                                <input type="hidden" name="tieCodeParticipant" value="{{ tp.tieCode }}">
+                                <input
+                                        type="submit"
+                                        class="btn btn-small btn-mini"
+                                        value="{{ 'troopManagement-admin.untie' | trans }}">
+                            </form>
+                        {% endif %}
                         <br/>
                     {% endfor %}
                 </div>

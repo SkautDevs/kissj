@@ -44,6 +44,7 @@ class TroopController extends AbstractController
             $troopParticipant,
             $troopLeader,
         );
+        $this->flashMessages->success('flash.success.troopParticipantTiedToTroopLeader');
 
         return $this->redirect(
             $request,
@@ -83,6 +84,7 @@ class TroopController extends AbstractController
             $troopParticipant,
             $troopLeader,
         );
+        $this->flashMessages->success('flash.success.troopParticipantTiedToTroopLeader');
 
         return $this->redirect(
             $request,

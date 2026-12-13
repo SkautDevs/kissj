@@ -1182,6 +1182,29 @@ class AppTestCase extends TestCase
     /**
      * @param App<ContainerInterface> $app
      */
+    protected function getTroopEvent(App $app): Event
+    {
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $this->mutateEventForTest($app->getContainer(), $event, ['allowTroops' => true]);
+        $this->initializeMailerSettings($app, $event);
+
+        return $event;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function troopLeaderIdOf(App $app, Participant $participant): ?int
+    {
+        $fresh = $this->getFreshParticipant($app, $participant);
+        self::assertInstanceOf(TroopParticipant::class, $fresh);
+
+        return $fresh->troopLeader?->id;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
     protected function createSubcampParticipant(
         App $app,
         Event $event,
