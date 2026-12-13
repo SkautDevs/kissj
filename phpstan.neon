@@ -45,6 +45,7 @@ rules:
 	- kissj\Phpstan\NoSuperglobalsRule
 	- kissj\Phpstan\NoEnumValueInTestsRule
 	- kissj\Phpstan\StaticLogMessageRule
+	- kissj\Phpstan\FlashWriteOnlyInPresentersRule
 
 includes:
 	- phpstan-baseline.neon

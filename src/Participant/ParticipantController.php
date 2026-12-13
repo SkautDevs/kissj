@@ -136,7 +136,7 @@ class ParticipantController extends AbstractController
         /** @var array<string, string|null> $parsed */
         $parsed = $request->getParsedBody();
         $this->participantService->updateEditableAfterLockFields($participant, $parsed, $editableItems);
-        $this->participantFileService->handleUploadedFiles($participant, $request, $editableItems);
+        $this->flashNotices($this->participantFileService->handleUploadedFiles($participant, $request, $editableItems));
 
         $editedSlugs = array_map(fn (ContentArbiterItem $item) => $item->slug, $editableItems);
         $this->logger->info('Changed details after lock for participant', [
@@ -163,7 +163,11 @@ class ParticipantController extends AbstractController
         $parsed = $request->getParsedBody();
         $ca = $user->event->eventType->getContentArbiterForRole($participant->getRoleOrFail());
         $this->participantService->addParamsIntoParticipant($participant, $parsed, $ca->getParticipantEditableItems());
-        $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getParticipantEditableItems());
+        $this->flashNotices($this->participantFileService->handleUploadedFiles(
+            $participant,
+            $request,
+            $ca->getParticipantEditableItems(),
+        ));
 
         $this->participantRepository->persist($participant);
         $this->flashMessages->success('flash.success.detailsSaved');
