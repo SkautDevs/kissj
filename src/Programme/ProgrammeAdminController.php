@@ -107,10 +107,6 @@ class ProgrammeAdminController extends AbstractController
 
     public function create(Request $request, Response $response, Event $event): Response
     {
-        if ($this->isBodyDroppedAsTooLarge($request)) {
-            return $this->redirect($request, $response, 'admin-programme-new');
-        }
-
         $start = $this->parseDatetime($this->getParameterFromBody($request, 'start'));
         $end = $this->parseDatetime($this->getParameterFromBody($request, 'end'));
         if ($start === null || $end === null || $end <= $start) {
@@ -167,15 +163,6 @@ class ProgrammeAdminController extends AbstractController
     public function update(Request $request, Response $response, Event $event, int $programmeId): Response
     {
         $programme = $this->programmeRepository->getActiveById($programmeId, $event);
-        if ($this->isBodyDroppedAsTooLarge($request)) {
-            return $this->redirect(
-                $request,
-                $response,
-                'admin-programme-edit',
-                ['programmeId' => (string)$programmeId],
-            );
-        }
-
         $start = $this->parseDatetime($this->getParameterFromBody($request, 'start'));
         $end = $this->parseDatetime($this->getParameterFromBody($request, 'end'));
         if ($start === null || $end === null || $end <= $start) {
@@ -408,30 +395,6 @@ class ProgrammeAdminController extends AbstractController
         }
 
         return $event->eventType->canonicalSubcamps($posted);
-    }
-
-    /**
-     * PHP drops the whole body of a POST over post_max_size, which several photos uploaded without
-     * the resize script can reach, so the form fields arrive empty.
-     */
-    private function isBodyDroppedAsTooLarge(Request $request): bool
-    {
-        $parsedBody = $request->getParsedBody();
-        if ($parsedBody !== null && $parsedBody !== []) {
-            return false;
-        }
-
-        $postMaxSize = ini_parse_quantity((string)ini_get('post_max_size'));
-        if ($postMaxSize <= 0 || (int)$request->getHeaderLine('Content-Length') <= $postMaxSize) {
-            return false;
-        }
-
-        $this->flashMessages->error(
-            'flash.error.programmeRequestTooLarge',
-            ['%max%' => max(1, intdiv($postMaxSize, 1_048_576)) . ' MB'],
-        );
-
-        return true;
     }
 
     private function addUploadedImages(Programme $programme, Request $request): void

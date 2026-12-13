@@ -36,6 +36,7 @@ use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\ParticipantOwnerOrAdminMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
 use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
+use kissj\Middleware\RequestTooLargeMiddleware;
 use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Middleware\TicketTransferCsrfMiddleware;
@@ -661,7 +662,7 @@ class Route
                     )->setName('admin-programme-image-thumb');
                 })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
             })->add(EventRequiredMiddleware::class);
-        })->add(WebRefusalMiddleware::class);
+        })->add(RequestTooLargeMiddleware::class)->add(WebRefusalMiddleware::class);
 
         $app->group($app->getBasePath() . '/v3', function (RouteCollectorProxy $app) {
             $app->group('/kissj', function (RouteCollectorProxy $app) {

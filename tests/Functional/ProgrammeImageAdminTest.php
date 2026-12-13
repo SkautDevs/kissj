@@ -20,6 +20,7 @@ use kissj\User\LoginTokenRepository;
 use kissj\User\UserRepository;
 use kissj\User\UserRole;
 use kissj\User\UserService;
+use kissj\User\UserStatus;
 use LogicException;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -186,32 +187,48 @@ class ProgrammeImageAdminTest extends AppTestCase
         }
     }
 
-    public function testCreateWithBodyDroppedOverPostMaxSizeRedirectsToFormWithFlash(): void
+    public function testCreateWithBodyDroppedOverPostMaxSizeIsRefusedAndCreatesNothing(): void
     {
         $app = $this->createLoggedAdmin('image-admin-post-max-create@example.com');
+        $event = $this->getEvent($app);
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
-        $programmeCount = count($programmeRepository->findActiveForEvent($this->getEvent($app)));
+        $programmeCount = count($programmeRepository->findActiveForEvent($event));
 
-        $response = $app->handle($this->createOversizedRequest(self::PROGRAMMES_URL . '/new'));
+        $followed = $this->requestFollowingRedirects($this->createOversizedRequest(self::PROGRAMMES_URL . '/new'));
 
-        self::assertSame(302, $response->getStatusCode());
-        self::assertSame(self::PROGRAMMES_URL . '/new', $response->getHeaderLine('Location'));
-        self::assertSame([$this->expectedTooLargeFlash($app)], $this->flashed($app));
-        self::assertCount($programmeCount, $programmeRepository->findActiveForEvent($this->getEvent($app)));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $event,
+            'admin-programmes',
+            'error',
+            'flash.error.requestTooLarge',
+            ['%max%' => $this->postMaxSizeInMegabytes()],
+        );
+        self::assertCount(1, $followed->shownMessages);
+        self::assertCount($programmeCount, $programmeRepository->findActiveForEvent($event));
     }
 
-    public function testUpdateWithBodyDroppedOverPostMaxSizeRedirectsToFormWithFlash(): void
+    public function testUpdateWithBodyDroppedOverPostMaxSizeIsRefusedAndChangesNothing(): void
     {
         $app = $this->createLoggedAdmin('image-admin-post-max-update@example.com');
-        $programme = $this->createProgramme($app, $this->getEvent($app));
+        $event = $this->getEvent($app);
+        $programme = $this->createProgramme($app, $event);
 
-        $response = $app->handle($this->createOversizedRequest(
+        $followed = $this->requestFollowingRedirects($this->createOversizedRequest(
             self::PROGRAMMES_URL . '/' . $programme->id . '/edit',
         ));
 
-        self::assertSame(302, $response->getStatusCode());
-        self::assertSame(self::PROGRAMMES_URL . '/' . $programme->id . '/edit', $response->getHeaderLine('Location'));
-        self::assertSame([$this->expectedTooLargeFlash($app)], $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $event,
+            'admin-programmes',
+            'error',
+            'flash.error.requestTooLarge',
+            ['%max%' => $this->postMaxSizeInMegabytes()],
+        );
+        self::assertCount(1, $followed->shownMessages);
         $reloaded = $this->getService($app, ProgrammeRepository::class)->get($programme->id);
         self::assertSame('image admin programme', $reloaded->name);
     }
@@ -541,31 +558,6 @@ class ProgrammeImageAdminTest extends AppTestCase
         ];
     }
 
-    /**
-     * PHP hands over an empty body when the request is larger than post_max_size.
-     */
-    private function createOversizedRequest(string $path): ServerRequestInterface
-    {
-        $postMaxSize = ini_parse_quantity((string)ini_get('post_max_size'));
-        self::assertGreaterThan(0, $postMaxSize, 'post_max_size is unlimited');
-
-        return $this->createRequest($path, 'POST')->withHeader('Content-Length', (string)($postMaxSize + 1));
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     */
-    private function expectedTooLargeFlash(App $app): string
-    {
-        $postMaxSize = ini_parse_quantity((string)ini_get('post_max_size'));
-
-        return str_replace(
-            '%max%',
-            max(1, intdiv($postMaxSize, 1_048_576)) . ' MB',
-            $this->translate($app, 'flash.error.programmeRequestTooLarge'),
-        );
-    }
-
     private function upload(
         string $bytes,
         string $clientName,
@@ -700,6 +692,7 @@ class ProgrammeImageAdminTest extends AppTestCase
         $app = $this->getTestApp();
         $user = $this->getService($app, UserService::class)->registerEmailUser($email, $this->getEvent($app));
         $user->role = UserRole::ProgrammeAdmin;
+        $user->status = UserStatus::Open;
         $this->getService($app, UserRepository::class)->persist($user);
 
         $loginToken = new LoginToken();
