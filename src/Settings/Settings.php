@@ -64,6 +64,7 @@ use kissj\Middleware\PaidCancelledStatusOnlyMiddleware;
 use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
 use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
+use kissj\Middleware\RequestTooLargeMiddleware;
 use kissj\Middleware\RoleChoosableOnlyMiddleware;
 use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
@@ -334,6 +335,7 @@ class Settings
             ProgrammeSectionRepository::class => autowire(),
             ProgrammeService::class => autowire(),
             QrCodeService::class => autowire(),
+            RequestTooLargeMiddleware::class => autowire(),
             RoleChoosableOnlyMiddleware::class => autowire(),
             SkautisController::class => autowire(),
             SkautisService::class => autowire(),

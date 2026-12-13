@@ -1075,6 +1075,7 @@ flash:
         wrongData: "Registration cannot be locked, data is not valid"
         mailError: "Pardon, email sending failed. Please try it in a couple of minutes."
         fileNotFound: "File was not found"
+        requestTooLarge: "The submitted data is too large (at most %max%). Upload smaller or fewer files."
         fioConnectionFailed: "Connection to Fio bank failed, probably due to wrong API key"
         skautisApiError: "Failed to load data from Skautis"
         skautisLoginRequired: "Skautis login is required for this feature"
@@ -1105,4 +1106,3 @@ flash:
         programmePlaceNameTaken: "A place with this name already exists."
         programmePlaceInvalidCoordinates: "The coordinates could not be read. Enter them as 50.3408472, 15.9353613."
         programmeInvalidTime: "Dates must be valid and the end must come after the start."
-        programmeRequestTooLarge: "The submitted data is too large (at most %max%). Upload fewer photos at once."

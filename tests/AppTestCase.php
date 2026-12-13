@@ -1382,10 +1382,53 @@ class AppTestCase extends TestCase
 
     /**
      * @param App<ContainerInterface> $app
+     * @param array<string, string> $params
      */
-    protected function translate(App $app, string $key): string
+    protected function translate(App $app, string $key, array $params = []): string
     {
-        return $this->getService($app, TranslatorInterface::class)->trans($key);
+        return $this->getService($app, TranslatorInterface::class)->trans($key, $params);
+    }
+
+    /**
+     * PHP hands over an empty body when the request is larger than post_max_size.
+     */
+    protected function createOversizedRequest(string $path): ServerRequestInterface
+    {
+        $postMaxSize = ini_parse_quantity((string)ini_get('post_max_size'));
+        self::assertGreaterThan(0, $postMaxSize, 'post_max_size is unlimited');
+
+        return $this->createRequest($path, 'POST')->withHeader('Content-Length', (string)($postMaxSize + 1));
+    }
+
+    protected function postMaxSizeInMegabytes(): string
+    {
+        $postMaxSize = ini_parse_quantity((string)ini_get('post_max_size'));
+
+        return max(1, intdiv($postMaxSize, 1_048_576)) . ' MB';
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param array<string, string> $params
+     */
+    protected function assertRefusedTo(
+        App $app,
+        FollowedRequest $followed,
+        Event $event,
+        string $routeName,
+        string $type,
+        string $translationKey,
+        array $params = [],
+    ): void {
+        $trace = implode(' -> ', $followed->paths);
+        self::assertSame(200, $followed->response->getStatusCode(), $trace);
+        self::assertSame($this->urlFor($app, $routeName, $event), $followed->finalPath(), $trace);
+        self::assertContains(
+            ['type' => $type, 'message' => $this->translate($app, $translationKey, $params)],
+            $followed->shownMessages,
+            $trace,
+        );
+        self::assertSame([], $_SESSION['flashMessages'] ?? []);
     }
 
     /**
