@@ -774,26 +774,4 @@ class GuardRefusalTest extends AppTestCase
         self::assertSame($this->urlFor($app, $routeName, $event), $followed->finalPath(), $trace);
         self::assertSame([], $followed->shownMessages, $trace);
     }
-
-    /**
-     * @param App<ContainerInterface> $app
-     */
-    private function assertRefusedTo(
-        App $app,
-        FollowedRequest $followed,
-        Event $event,
-        string $routeName,
-        string $type,
-        string $translationKey,
-    ): void {
-        $trace = implode(' -> ', $followed->paths);
-        self::assertSame(200, $followed->response->getStatusCode(), $trace);
-        self::assertSame($this->urlFor($app, $routeName, $event), $followed->finalPath(), $trace);
-        self::assertContains(
-            ['type' => $type, 'message' => $this->translate($app, $translationKey)],
-            $followed->shownMessages,
-            $trace,
-        );
-        self::assertSame([], $_SESSION['flashMessages'] ?? []);
-    }
 }

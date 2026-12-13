@@ -1082,6 +1082,7 @@ flash:
         wrongData: "Přihláška nelze uložit, informace nejsou platné"
         mailError: "Pardon, odeslání e-mailu selhalo. Zkuste to prosím znovu za pár minut."
         fileNotFound: "Soubor nebyl nalezen"
+        requestTooLarge: "Odeslaná data jsou příliš velká (nejvýš %max%). Soubory je potřeba zmenšit nebo jich poslat méně."
         fioConnectionFailed: "Spojení do Fio banky selhalo, nejspíše kvůli špatně zadanému API klíči"
         skautisApiError: "Nepodařilo se načíst data ze Skautisu - zkus refresh celé stránky pomocí F5 prosím"
         skautisLoginRequired: "Pro tuto funkci je potřeba přihlášení přes Skautis"
@@ -1112,4 +1113,3 @@ flash:
         programmePlaceNameTaken: "Místo s tímto názvem už existuje."
         programmePlaceInvalidCoordinates: "Souřadnice se nepodařilo přečíst. Vložte je ve tvaru 50.3408472, 15.9353613."
         programmeInvalidTime: "Data musí být platná a konec musí být po začátku."
-        programmeRequestTooLarge: "Odeslaná data jsou příliš velká (nejvýš %max%). Nahrajte méně fotek najednou."
