@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use PHPUnit\Framework\Attributes\Group;
@@ -593,12 +594,12 @@ class ParticipantJourneyTest extends AppTestCase
         self::assertSame(UserStatus::Open, $leaderUser->status, 'Leader must be in Open status to accept ties');
 
         // Tie participant 1 to leader
-        $troopParticipant1 = $troopService->tieTroopParticipantToTroopLeader($troopParticipant1, $troopLeader);
+        $troopService->tieTroopParticipantToTroopLeader($troopParticipant1, $troopLeader);
         self::assertNotNull($troopParticipant1->troopLeader, 'Participant 1 should be tied to leader');
         self::assertSame($troopLeader->id, $troopParticipant1->troopLeader->id);
 
         // Tie participant 2 to leader
-        $troopParticipant2 = $troopService->tieTroopParticipantToTroopLeader($troopParticipant2, $troopLeader);
+        $troopService->tieTroopParticipantToTroopLeader($troopParticipant2, $troopLeader);
         self::assertNotNull($troopParticipant2->troopLeader, 'Participant 2 should be tied to leader');
         self::assertSame($troopLeader->id, $troopParticipant2->troopLeader->id);
 
@@ -694,7 +695,7 @@ class ParticipantJourneyTest extends AppTestCase
 
     /**
      * Test tying troop participant to leader using tie codes (the typical user flow).
-     * This tests the tryTieTogetherWithMessages method which uses tie codes.
+     * This tests the tieTogether method which uses tie codes.
      */
     #[Group('troop')]
     public function testTroopTieWithTieCodes(): void
@@ -731,13 +732,7 @@ class ParticipantJourneyTest extends AppTestCase
 
         // Tie using tie codes
         $troopService = $this->getService($app, TroopService::class);
-        $result = $troopService->tryTieTogetherWithMessages(
-            $leaderTieCode,
-            $participantTieCode,
-            $leaderUser->event,
-        );
-
-        self::assertTrue($result, 'Tying should succeed');
+        $troopService->tieTogether($leaderTieCode, $participantTieCode, $leaderUser->event);
 
         // Verify tied
         $troopParticipant = $troopParticipantRepository->get($troopParticipant->id);
@@ -888,7 +883,12 @@ class ParticipantJourneyTest extends AppTestCase
         $tpUser->status = UserStatus::Closed;
         $userRepository->persist($tpUser);
 
-        $troopService->swapTroopLeaderWithParticipant($tp);
+        try {
+            $troopService->swapTroopLeaderWithParticipant($tp);
+            self::fail('Swap with different statuses was not refused');
+        } catch (RefusalException $e) {
+            self::assertSame('swapStatusMismatch', $e->refusal->reason->code());
+        }
 
         // Verify roles unchanged
         $participantRepository = $this->getService($app, ParticipantRepository::class);

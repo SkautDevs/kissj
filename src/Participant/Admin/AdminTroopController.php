@@ -53,11 +53,8 @@ class AdminTroopController extends AbstractController
         $troopLeaderCode = $this->getParameterFromBody($request, 'tieCodeLeader');
         $troopParticipantCode = $this->getParameterFromBody($request, 'tieCodeParticipant');
 
-        $this->troopService->tryTieTogetherWithMessages(
-            $troopLeaderCode,
-            $troopParticipantCode,
-            $event,
-        );
+        $this->troopService->tieTogether($troopLeaderCode, $troopParticipantCode, $event);
+        $this->flashMessages->success('flash.success.troopTied');
 
         return $this->redirect(
             $request,
@@ -74,10 +71,8 @@ class AdminTroopController extends AbstractController
     ): Response {
         $troopParticipantCode = $this->getParameterFromBody($request, 'tieCodeParticipant');
 
-        $this->troopService->tryUntieWithMessages(
-            $troopParticipantCode,
-            $event,
-        );
+        $this->troopService->untie($troopParticipantCode, $event);
+        $this->flashMessages->success('flash.success.participantUntied');
 
         return $this->redirect(
             $request,
@@ -106,6 +101,7 @@ class AdminTroopController extends AbstractController
         }
 
         $this->troopService->swapTroopLeaderWithParticipant($participant);
+        $this->flashMessages->success('flash.success.troopLeaderSwapped');
 
         return $this->redirect(
             $request,
