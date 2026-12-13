@@ -9,6 +9,7 @@ use DateTimeZone;
 use LogicException;
 use kissj\AbstractController;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\Refusal;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
 use kissj\Event\Event;
@@ -17,7 +18,6 @@ use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Image\ProgrammeImageService;
-use kissj\Programme\Image\ProgrammeImageUploadRefusal;
 use kissj\Programme\Import\ProgrammeImportPreview;
 use kissj\Programme\Import\ProgrammeImportService;
 use kissj\Programme\Import\ProgrammeListRow;
@@ -399,17 +399,16 @@ class ProgrammeAdminController extends AbstractController
 
     private function addUploadedImages(Programme $programme, Request $request): void
     {
-        foreach ($this->uploadFileHandler->resolveUploadedImages($request, 'images') as $uploadedImage) {
+        $resolved = $this->uploadFileHandler->resolveUploadedImages($request, 'images');
+        $notices = $resolved->notices;
+        foreach ($resolved->files as $uploadedImage) {
             $refusal = $this->programmeImageService->addUpload($programme, $uploadedImage);
-            if ($refusal === ProgrammeImageUploadRefusal::TooManyPixels) {
-                $this->flashMessages->warning(
-                    'flash.warning.programmeImageTooManyPixels',
-                    ['%name%' => $uploadedImage->getClientFilename() ?? ''],
-                );
-            } elseif ($refusal === ProgrammeImageUploadRefusal::Undecodable) {
-                $this->flashMessages->warning('flash.warning.invalidFileType');
+            if ($refusal !== null) {
+                $notices[] = new Refusal($refusal, ['%name%' => $uploadedImage->getClientFilename() ?? '']);
             }
         }
+
+        $this->flashNotices($notices);
     }
 
     private function redirectToDetail(Request $request, Response $response, int $programmeId): Response

@@ -103,11 +103,7 @@ class ProgrammeImageAdminTest extends AppTestCase
             self::assertNotFalse($full);
             self::assertSame([800, 600], [$full[0], $full[1]]);
             self::assertContains(
-                str_replace(
-                    '%name%',
-                    'huge.png',
-                    $this->translate($app, 'flash.warning.programmeImageTooManyPixels'),
-                ),
+                $this->translate($app, 'flash.warning.programmeImageTooManyPixels', ['%name%' => 'huge.png']),
                 $this->flashed($app),
             );
         } finally {
@@ -134,8 +130,38 @@ class ProgrammeImageAdminTest extends AppTestCase
             self::assertNotFalse($full);
             self::assertSame([800, 600], [$full[0], $full[1]]);
             $flashed = $this->flashed($app);
-            self::assertContains($this->translate($app, 'flash.warning.invalidFileType'), $flashed);
+            self::assertContains(
+                $this->translate($app, 'flash.warning.invalidFileType', ['%name%' => 'broken.png']),
+                $flashed,
+            );
             self::assertContains($this->translate($app, 'flash.success.programmeSaved'), $flashed);
+        } finally {
+            $this->removeStoredFiles($app);
+        }
+    }
+
+    public function testTwoRefusedImagesAreEachNamedAndTheGoodOneIsKept(): void
+    {
+        $app = $this->createLoggedAdmin('image-admin-two-refused@example.com');
+        $name = 'imaged two refused ' . bin2hex(random_bytes(4));
+
+        try {
+            $response = $app->handle($this->createProgrammeRequest($app, $name, [
+                $this->upload(ImageFixtures::jpeg(800, 600), 'photo.jpg', 'image/jpeg'),
+                $this->upload(ImageFixtures::pngHeaderOnly(5000, 4001), 'huge.png', 'image/png'),
+                $this->upload(ImageFixtures::pngHeaderOnly(100, 100), 'broken.png', 'image/png'),
+            ]));
+
+            self::assertSame(302, $response->getStatusCode());
+            self::assertCount(1, $this->imagesOf($app, $this->getProgrammeByName($app, $name)));
+            self::assertSame(
+                [
+                    $this->translate($app, 'flash.warning.programmeImageTooManyPixels', ['%name%' => 'huge.png']),
+                    $this->translate($app, 'flash.warning.invalidFileType', ['%name%' => 'broken.png']),
+                    $this->translate($app, 'flash.success.programmeSaved'),
+                ],
+                $this->flashed($app),
+            );
         } finally {
             $this->removeStoredFiles($app);
         }
@@ -180,7 +206,10 @@ class ProgrammeImageAdminTest extends AppTestCase
             self::assertSame(302, $response->getStatusCode());
             self::assertCount(1, $this->imagesOf($app, $this->getProgrammeByName($app, $name)));
             $flashed = $this->flashed($app);
-            self::assertContains($this->translate($app, 'flash.warning.fileTooBig'), $flashed);
+            self::assertContains(
+                $this->translate($app, 'flash.warning.fileTooBig', ['%name%' => 'too-big.jpg']),
+                $flashed,
+            );
             self::assertContains($this->translate($app, 'flash.success.programmeSaved'), $flashed);
         } finally {
             $this->removeStoredFiles($app);
