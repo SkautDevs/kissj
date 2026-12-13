@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Participant\Troop;
 
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
-use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\ParticipantRole;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
@@ -18,33 +18,23 @@ readonly class TroopService
         private TroopLeaderRepository $troopLeaderRepository,
         private TroopParticipantRepository $troopParticipantRepository,
         private PaymentRepository $paymentRepository,
-        private FlashMessagesBySession $flashMessages,
     ) {
     }
 
     public function tieTroopParticipantToTroopLeader(
         TroopParticipant $troopParticipant,
         TroopLeader $troopLeader,
-    ): TroopParticipant {
-        if (
-            $troopLeader->getUserButNotNull()->status !== UserStatus::Open
-        ) {
-            $this->flashMessages->warning('flash.warning.troopLeaderNotOpen');
-
-            return $troopParticipant;
+    ): void {
+        if ($troopLeader->getUserButNotNull()->status !== UserStatus::Open) {
+            throw new RefusalException(TroopRefusal::LeaderNotOpen);
         }
 
         if ($troopParticipant->troopLeader?->id === $troopLeader->id) {
-            $this->flashMessages->warning('flash.warning.troopParticipantAlreadyTied');
-
-            return $troopParticipant;
+            throw new RefusalException(TroopRefusal::AlreadyTied);
         }
 
         $troopParticipant->troopLeader = $troopLeader;
         $this->troopParticipantRepository->persist($troopParticipant);
-        $this->flashMessages->success('flash.success.troopParticipantTiedToTroopLeader');
-
-        return $troopParticipant;
     }
 
     public function troopParticipantBelongsTroopLeader(
@@ -63,69 +53,53 @@ readonly class TroopService
         return $troopParticipant;
     }
 
-    public function tryTieTogetherWithMessages(
-        string $troopLeaderCode,
-        string $troopParticipantCode,
-        Event $event,
-    ): bool {
-        $valid = true;
-        $tl = $this->troopLeaderRepository->findTroopLeaderFromTieCode($troopLeaderCode, $event);
-        if ($tl === null) {
-            $this->flashMessages->warning('flash.warning.troopLeaderNotFoundTieNotPossible');
-            $valid = false;
+    public function tieTogether(string $troopLeaderCode, string $troopParticipantCode, Event $event): void
+    {
+        $troopLeader = $this->troopLeaderRepository->findTroopLeaderFromTieCode($troopLeaderCode, $event);
+        if ($troopLeader === null) {
+            throw new RefusalException(TroopRefusal::LeaderNotFound);
         }
 
-        if ($tl !== null && $tl->getUserButNotNull()->status->isPaidOrCancelled()) {
-            $this->flashMessages->warning('flash.warning.troopLeaderPaidTieNotPossible');
-            $valid = false;
+        if ($troopLeader->getUserButNotNull()->status->isPaidOrCancelled()) {
+            throw new RefusalException(TroopRefusal::LeaderPaid);
         }
 
-        $tp = $this->troopParticipantRepository->findTroopParticipantFromTieCode($troopParticipantCode, $event);
-        if ($tp === null) {
-            $this->flashMessages->warning('flash.warning.troopParticipantNotFoundTieNotPossible');
-            $valid = false;
+        $troopParticipant = $this->troopParticipantRepository->findTroopParticipantFromTieCode(
+            $troopParticipantCode,
+            $event,
+        );
+        if ($troopParticipant === null) {
+            throw new RefusalException(TroopRefusal::ParticipantNotFound);
         }
 
-        if ($tp !== null && $tp->getUserButNotNull()->status->isPaidOrCancelled()) {
-            $this->flashMessages->warning('flash.warning.troopParticipantPaidTieNotPossible');
-            $valid = false;
+        if ($troopParticipant->getUserButNotNull()->status->isPaidOrCancelled()) {
+            throw new RefusalException(TroopRefusal::ParticipantPaid);
         }
 
-        if ($tp !== null && $tp->troopLeader !== null) {
-            $this->flashMessages->warning('flash.warning.troopParticipantHasTroopTieNotPossible');
-            $valid = false;
+        if ($troopParticipant->troopLeader !== null) {
+            throw new RefusalException(TroopRefusal::ParticipantHasTroop);
         }
 
-        if ($valid && $tp !== null && $tl !== null) {
-            $tp->troopLeader = $tl;
-            $this->troopParticipantRepository->persist($tp);
-            $this->flashMessages->success('flash.success.troopTied');
-        }
-
-        return $valid;
+        $troopParticipant->troopLeader = $troopLeader;
+        $this->troopParticipantRepository->persist($troopParticipant);
     }
 
-    public function tryUntieWithMessages(string $troopParticipantCode, Event $event): bool
+    public function untie(string $troopParticipantCode, Event $event): void
     {
-        $valid = true;
-        $tp = $this->troopParticipantRepository->findTroopParticipantFromTieCode($troopParticipantCode, $event);
-        if ($tp === null) {
-            $this->flashMessages->warning('flash.warning.troopParticipantNotFoundUntieNotPossible');
-            $valid = false;
+        $troopParticipant = $this->troopParticipantRepository->findTroopParticipantFromTieCode(
+            $troopParticipantCode,
+            $event,
+        );
+        if ($troopParticipant === null) {
+            throw new RefusalException(TroopRefusal::UntieParticipantNotFound);
         }
 
-        if ($tp !== null && $tp->getUserButNotNull()->status->isPaidOrCancelled()) {
-            $this->flashMessages->warning('flash.warning.troopParticipantPaidUntieNotPossible');
-            $valid = false;
+        if ($troopParticipant->getUserButNotNull()->status->isPaidOrCancelled()) {
+            throw new RefusalException(TroopRefusal::UntieParticipantPaid);
         }
 
-        if ($valid && $tp !== null) {
-            $tp->troopLeader = null;
-            $this->troopParticipantRepository->persist($tp);
-            $this->flashMessages->success('flash.success.participantUntied');
-        }
-
-        return $valid;
+        $troopParticipant->troopLeader = null;
+        $this->troopParticipantRepository->persist($troopParticipant);
     }
 
     public function swapTroopLeaderWithParticipant(TroopParticipant $troopParticipant): void
@@ -136,9 +110,7 @@ readonly class TroopService
         }
 
         if ($troopLeader->getUserButNotNull()->status !== $troopParticipant->getUserButNotNull()->status) {
-            $this->flashMessages->warning('flash.warning.troopSwapStatusMismatch');
-
-            return;
+            throw new RefusalException(TroopRefusal::SwapStatusMismatch);
         }
 
         // collect data before mutations, exclude the participant being promoted
@@ -158,8 +130,6 @@ readonly class TroopService
                 $newLeaderPayments,
             ),
         );
-
-        $this->flashMessages->success('flash.success.troopLeaderSwapped');
     }
 
     /**
