@@ -6,7 +6,6 @@ namespace Tests\Functional;
 
 use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
-use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
@@ -242,18 +241,6 @@ class TroopLeaderApprovalTest extends AppTestCase
         self::assertSame(1, $matched);
 
         return $matches[0];
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     */
-    private function getTroopEvent(App $app): Event
-    {
-        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
-        $this->mutateEventForTest($app->getContainer(), $event, ['allowTroops' => true]);
-        $this->initializeMailerSettings($app, $event);
-
-        return $event;
     }
 
     /**
