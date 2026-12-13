@@ -6,7 +6,6 @@ namespace kissj\Skautis;
 
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
-use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Participant\Country;
 use kissj\Participant\Gender;
 use kissj\Participant\Participant;
@@ -35,7 +34,6 @@ class SkautisService
         private readonly UserService $userService,
         private readonly UserRegeneration $userRegeneration,
         private readonly UserRepository $userRepository,
-        private readonly FlashMessagesBySession $flashMessages,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -164,19 +162,15 @@ class SkautisService
         return $user;
     }
 
-    public function prefillDataFromSkautis(Participant $participant): Participant
+    public function prefillDataFromSkautis(Participant $participant): SkautisPrefillResult
     {
         if ($this->isUserLoggedIn() === false) {
-            $this->flashMessages->error('flash.error.skautisUserNotLoggedIn');
-
-            return $participant;
+            return SkautisPrefillResult::NotLoggedIn;
         }
 
         $skautisUserData = $this->getUserDetailsFromLoggedSkautisUser();
         if ($skautisUserData === null) {
-            $this->flashMessages->error('flash.error.skautisUserError');
-
-            return $participant;
+            return SkautisPrefillResult::SkautisError;
         }
 
         $participant->firstName = $skautisUserData->firstName;
@@ -195,9 +189,7 @@ class SkautisService
         }
         $this->participantRepository->persist($participant);
 
-        $this->flashMessages->info('flash.info.skautisDataPrefilled');
-
-        return $participant;
+        return SkautisPrefillResult::Prefilled;
     }
 
     public function updateSkautisUserMembership(User $user, SkautisUserData $skautisUserData): User

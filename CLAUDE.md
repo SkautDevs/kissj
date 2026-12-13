@@ -91,12 +91,13 @@ created by SQL). A controller method lists the client types it accepts with `#[A
 - Business rules and entity changes live in services. Controllers do not create, change or persist entities.
 - A service does not present. It never writes flash messages, redirects or builds a response. It returns a result or throws, and the controller presents the outcome.
 - A service method must be callable from both the web and the API.
-- `TroopService`, `SkautisService` and `UploadFileHandler` write flash messages and predate this rule. Do not copy them.
 
 **Refusals:**
 - A refused action throws `RefusalException` with a reason from the enum of its domain (`RefusalReason`). A reason
   gives its code, translation key, severity and HTTP status.
 - A check that can report several reasons returns a `CheckResult`.
+- A thrown refusal means the action did not happen. An action that went through and has something to report
+  returns it: upload notices as a list of `Refusal`, an outcome enum otherwise.
 - The presenters are `WebRefusalMiddleware` (flash message and redirect to `landing`) and `ApiRefusalMiddleware`
   (JSON `{"error", "message"}`). Controllers do not catch refusals.
 - An access guard refuses by throwing `RefusalException` with an `AccessRefusal` reason. It does not write flash

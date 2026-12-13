@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\FileHandler;
 
+use kissj\FileHandler\ResolvedUploads;
 use kissj\FileHandler\UploadFileHandler;
-use kissj\FlashMessages\FlashMessagesBySession;
 use LogicException;
 use Mockery;
 use Mockery\MockInterface;
@@ -17,15 +17,13 @@ use Slim\Psr7\UploadedFile;
 
 class UploadFileHandlerTest extends TestCase
 {
-    private FlashMessagesBySession&MockInterface $flashMessages;
     private UploadFileHandler $handler;
 
     protected function setUp(): void
     {
-        $this->flashMessages = Mockery::mock(FlashMessagesBySession::class);
         $logger = Mockery::mock(LoggerInterface::class);
         $logger->shouldReceive('warning')->byDefault();
-        $this->handler = new UploadFileHandler($this->flashMessages, $logger);
+        $this->handler = new UploadFileHandler($logger);
     }
 
     protected function tearDown(): void
@@ -33,80 +31,47 @@ class UploadFileHandlerTest extends TestCase
         Mockery::close();
     }
 
-    public function testMissingUploadFileKeyReturnsNull(): void
+    public function testMissingUploadFileKeyGivesNoFileAndNoNotice(): void
     {
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns([]);
+        $result = $this->handler->resolveUploadedFile($this->requestWith([]), 'uploadFile');
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.fileTooBig');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertNothingResolved($result);
     }
 
-    public function testNonUploadedFileInstanceReturnsNull(): void
+    public function testNonUploadedFileInstanceGivesNoFileAndNoNotice(): void
     {
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => 'not-an-uploaded-file']);
+        $request = $this->requestWith(['uploadFile' => 'not-an-uploaded-file']);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.fileTooBig');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertNothingResolved($this->handler->resolveUploadedFile($request, 'uploadFile'));
     }
 
     public function testSuccessfulUploadReturnsFile(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('application/pdf');
+        $uploadedFile = $this->fileOf(5_000_000, 'application/pdf');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
+        self::assertSame([], $result->notices);
     }
 
-    public function testFileExceeding10MbReturnsNull(): void
+    public function testFileExceeding10MbGivesTooBigNoticeNamingTheFile(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(10_000_001);
+        $uploadedFile = $this->fileOf(10_000_001, 'application/pdf', 'big.pdf');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.fileTooBig');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertSingleNotice($result, 'tooBig', 'big.pdf');
     }
 
     public function testFileExactly10MbReturnsFile(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(10_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('application/pdf');
+        $uploadedFile = $this->fileOf(10_000_000, 'application/pdf');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
+        self::assertSame([], $result->notices);
     }
 
     public function testNullFileSizeThrowsException(): void
@@ -115,188 +80,141 @@ class UploadFileHandlerTest extends TestCase
         $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
         $uploadedFile->allows('getSize')->andReturns(null);
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
-
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Uploaded file size is null.');
 
-        $this->handler->resolveUploadedFile($request, 'uploadFile');
+        $this->resolveFile($uploadedFile);
     }
 
-    public function testUploadErrIniSizeReturnsNull(): void
+    public function testUploadErrIniSizeGivesTooBigNotice(): void
     {
         $uploadedFile = Mockery::mock(UploadedFile::class);
         $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_INI_SIZE);
+        $uploadedFile->allows('getClientFilename')->andReturns('huge.pdf');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.fileTooBig');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertSingleNotice($result, 'tooBig', 'huge.pdf');
     }
 
-    public function testOtherUploadErrorReturnsNullWithWarning(): void
+    public function testUploadErrFormSizeGivesTooBigNotice(): void
+    {
+        $uploadedFile = Mockery::mock(UploadedFile::class);
+        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_FORM_SIZE);
+        $uploadedFile->allows('getClientFilename')->andReturns('huge.pdf');
+
+        $result = $this->resolveFile($uploadedFile);
+
+        $this->assertSingleNotice($result, 'tooBig', 'huge.pdf');
+    }
+
+    public function testOtherUploadErrorGivesGeneralNoticeAndLogsIt(): void
     {
         $uploadedFile = Mockery::mock(UploadedFile::class);
         $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_PARTIAL);
+        $uploadedFile->allows('getClientFilename')->andReturns('half.pdf');
+        $logger = Mockery::mock(LoggerInterface::class);
+        $logger->shouldReceive('warning')
+            ->once()
+            ->with('Unexpected file upload error', ['error' => UPLOAD_ERR_PARTIAL, 'slug' => 'uploadFile']);
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = (new UploadFileHandler($logger))
+            ->resolveUploadedFile($this->requestWith(['uploadFile' => $uploadedFile]), 'uploadFile');
 
-        $this->flashMessages->shouldReceive('warning')->once()->with('flash.warning.fileGeneral');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertSingleNotice($result, 'general', 'half.pdf');
     }
 
-    public function testNoFileUploadErrorReturnsNullSilently(): void
+    public function testNoFileUploadErrorGivesNoFileAndNoNotice(): void
     {
         $uploadedFile = Mockery::mock(UploadedFile::class);
         $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_NO_FILE);
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $this->flashMessages->shouldNotReceive('warning');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertNothingResolved($result);
     }
 
-    public function testDisallowedContentTypeReturnsNull(): void
+    public function testDisallowedContentTypeGivesInvalidTypeNotice(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('application/x-executable');
+        $uploadedFile = $this->fileOf(5_000_000, 'application/x-executable', 'virus.exe');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.invalidFileType');
-
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertNull($result);
+        $this->assertSingleNotice($result, 'invalidType', 'virus.exe');
     }
 
-    public function testNullContentTypeReturnsNull(): void
+    public function testNullContentTypeGivesInvalidTypeNotice(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns(null);
+        $uploadedFile = $this->fileOf(5_000_000, null, 'unknown.bin');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.invalidFileType');
+        $this->assertSingleNotice($result, 'invalidType', 'unknown.bin');
+    }
 
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
+    public function testFileWithoutClientFilenameGivesNoticeWithEmptyName(): void
+    {
+        $uploadedFile = $this->fileOf(10_000_001, 'application/pdf', null);
 
-        self::assertNull($result);
+        $result = $this->resolveFile($uploadedFile);
+
+        $this->assertSingleNotice($result, 'tooBig', '');
     }
 
     public function testPngContentTypeIsAllowed(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('image/png');
+        $uploadedFile = $this->fileOf(5_000_000, 'image/png');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
     }
 
     public function testJpegContentTypeIsAllowed(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('image/jpeg');
+        $uploadedFile = $this->fileOf(5_000_000, 'image/jpeg');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['uploadFile' => $uploadedFile]);
+        $result = $this->resolveFile($uploadedFile);
 
-        $result = $this->handler->resolveUploadedFile($request, 'uploadFile');
-
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
     }
 
     public function testResolveByCustomKeyReturnsFile(): void
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns(5_000_000);
-        $uploadedFile->allows('getClientMediaType')->andReturns('application/pdf');
+        $uploadedFile = $this->fileOf(5_000_000, 'application/pdf');
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['parentalConsent' => $uploadedFile]);
-
+        $request = $this->requestWith(['parentalConsent' => $uploadedFile]);
         $result = $this->handler->resolveUploadedFile($request, 'parentalConsent');
 
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
     }
 
-    public function testResolveUploadedImageAcceptsRealPngBytesAndRewindsStream(): void
+    public function testResolveByCustomKeyMissingGivesNoFileAndNoNotice(): void
+    {
+        $result = $this->handler->resolveUploadedFile($this->requestWith([]), 'parentalConsent');
+
+        $this->assertNothingResolved($result);
+    }
+
+    public function testResolveUploadedImagesAcceptsRealPngBytesAndRewindsStream(): void
     {
         $stream = $this->streamWith($this->pngBytes());
         $uploadedFile = $this->imageUploadWithStream($stream);
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['image' => $uploadedFile]);
+        $result = $this->handler->resolveUploadedImages($this->requestWith(['image' => $uploadedFile]), 'image');
 
-        $result = $this->handler->resolveUploadedImage($request, 'image');
-
-        self::assertSame($uploadedFile, $result);
+        self::assertSame([$uploadedFile], $result->files);
+        self::assertSame([], $result->notices);
         self::assertSame(0, $stream->tell());
     }
 
-    public function testResolveUploadedImageRejectsHtmlDisguisedAsPng(): void
+    public function testResolveUploadedImagesRefusesHtmlDisguisedAsPng(): void
     {
         $uploadedFile = $this->imageUploadWithStream($this->streamWith('<html><script>alert(1)</script></html>'));
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['image' => $uploadedFile]);
+        $result = $this->handler->resolveUploadedImages($this->requestWith(['image' => $uploadedFile]), 'image');
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.invalidFileType');
-
-        $result = $this->handler->resolveUploadedImage($request, 'image');
-
-        self::assertNull($result);
-    }
-
-    public function testResolveUploadedImageReturnsNullWhenNoFileWasUploaded(): void
-    {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_NO_FILE);
-
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['image' => $uploadedFile]);
-
-        $this->flashMessages->shouldNotReceive('warning');
-
-        $result = $this->handler->resolveUploadedImage($request, 'image');
-
-        self::assertNull($result);
+        $this->assertSingleNotice($result, 'invalidType', 'photo.png');
     }
 
     public function testMultipleImagesAreResolvedInOrder(): void
@@ -304,75 +222,94 @@ class UploadFileHandlerTest extends TestCase
         $first = $this->imageUploadWithStream($this->streamWith($this->pngBytes()));
         $second = $this->imageUploadWithStream($this->streamWith($this->pngBytes()));
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['images' => [$first, $second]]);
+        $result = $this->handler->resolveUploadedImages($this->requestWith(['images' => [$first, $second]]), 'images');
 
-        $this->flashMessages->shouldNotReceive('warning');
-
-        self::assertSame([$first, $second], $this->handler->resolveUploadedImages($request, 'images'));
+        self::assertSame([$first, $second], $result->files);
+        self::assertSame([], $result->notices);
     }
 
     public function testSingleImageUnderTheKeyIsResolvedAsList(): void
     {
         $uploadedFile = $this->imageUploadWithStream($this->streamWith($this->pngBytes()));
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['images' => $uploadedFile]);
+        $result = $this->handler->resolveUploadedImages($this->requestWith(['images' => $uploadedFile]), 'images');
 
-        self::assertSame([$uploadedFile], $this->handler->resolveUploadedImages($request, 'images'));
+        self::assertSame([$uploadedFile], $result->files);
     }
 
-    public function testNoFileChosenGivesEmptyListWithoutFlash(): void
+    public function testNoFileChosenGivesNothingResolved(): void
     {
         $noFile = Mockery::mock(UploadedFile::class);
         $noFile->allows('getError')->andReturns(UPLOAD_ERR_NO_FILE);
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['images' => [$noFile]]);
-        $requestWithoutKey = Mockery::mock(Request::class);
-        $requestWithoutKey->allows('getUploadedFiles')->andReturns([]);
-
-        $this->flashMessages->shouldNotReceive('warning');
-
-        self::assertSame([], $this->handler->resolveUploadedImages($request, 'images'));
-        self::assertSame([], $this->handler->resolveUploadedImages($requestWithoutKey, 'images'));
+        $this->assertNothingResolved(
+            $this->handler->resolveUploadedImages($this->requestWith(['images' => [$noFile]]), 'images'),
+        );
+        $this->assertNothingResolved($this->handler->resolveUploadedImages($this->requestWith([]), 'images'));
     }
 
-    public function testInvalidFileIsDroppedAndOthersKept(): void
+    public function testInvalidImageIsDroppedWithNoticeAndOthersKept(): void
     {
         $disguisedText = $this->imageUploadWithStream($this->streamWith('just some text, not a picture'));
         $valid = $this->imageUploadWithStream($this->streamWith($this->pngBytes()));
 
-        $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns(['images' => [$disguisedText, $valid]]);
+        $result = $this->handler->resolveUploadedImages(
+            $this->requestWith(['images' => [$disguisedText, $valid]]),
+            'images',
+        );
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.invalidFileType');
-
-        self::assertSame([$valid], $this->handler->resolveUploadedImages($request, 'images'));
+        self::assertSame([$valid], $result->files);
+        self::assertCount(1, $result->notices);
+        self::assertSame('invalidType', $result->notices[0]->reason->code());
     }
 
-    public function testResolveByCustomKeyMissingReturnsNull(): void
+    /**
+     * @param array<string, mixed> $uploadedFiles
+     */
+    private function requestWith(array $uploadedFiles): Request&MockInterface
     {
         $request = Mockery::mock(Request::class);
-        $request->allows('getUploadedFiles')->andReturns([]);
+        $request->allows('getUploadedFiles')->andReturns($uploadedFiles);
 
-        $this->flashMessages->shouldReceive('warning')
-            ->once()
-            ->with('flash.warning.fileTooBig');
+        return $request;
+    }
 
-        $result = $this->handler->resolveUploadedFile($request, 'parentalConsent');
+    private function fileOf(
+        int $size,
+        ?string $contentType,
+        ?string $clientName = 'file.pdf',
+    ): UploadedFile&MockInterface {
+        $uploadedFile = Mockery::mock(UploadedFile::class);
+        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
+        $uploadedFile->allows('getSize')->andReturns($size);
+        $uploadedFile->allows('getClientMediaType')->andReturns($contentType);
+        $uploadedFile->allows('getClientFilename')->andReturns($clientName);
 
-        self::assertNull($result);
+        return $uploadedFile;
+    }
+
+    private function resolveFile(UploadedFile $uploadedFile): ResolvedUploads
+    {
+        return $this->handler->resolveUploadedFile($this->requestWith(['uploadFile' => $uploadedFile]), 'uploadFile');
+    }
+
+    private function assertNothingResolved(ResolvedUploads $result): void
+    {
+        self::assertSame([], $result->files);
+        self::assertSame([], $result->notices);
+    }
+
+    private function assertSingleNotice(ResolvedUploads $result, string $code, string $name): void
+    {
+        self::assertSame([], $result->files);
+        self::assertCount(1, $result->notices);
+        self::assertSame($code, $result->notices[0]->reason->code());
+        self::assertSame(['%name%' => $name], $result->notices[0]->translationParams);
     }
 
     private function imageUploadWithStream(Stream $stream): UploadedFile&MockInterface
     {
-        $uploadedFile = Mockery::mock(UploadedFile::class);
-        $uploadedFile->allows('getError')->andReturns(UPLOAD_ERR_OK);
-        $uploadedFile->allows('getSize')->andReturns($stream->getSize());
-        $uploadedFile->allows('getClientMediaType')->andReturns('image/png');
+        $uploadedFile = $this->fileOf((int)$stream->getSize(), 'image/png', 'photo.png');
         $uploadedFile->allows('getStream')->andReturns($stream);
 
         return $uploadedFile;
