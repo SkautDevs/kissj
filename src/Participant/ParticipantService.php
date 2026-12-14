@@ -422,7 +422,10 @@ readonly class ParticipantService
             $this->metrics->count(
                 MetricName::RegistrationsLocked,
                 1,
-                ['role' => $closedParticipant->role->value ?? 'unknown'],
+                [
+                    'role' => $closedParticipant->role->value ?? 'unknown',
+                    'event' => $user->event->slug,
+                ],
             );
         }
 
@@ -490,12 +493,21 @@ readonly class ParticipantService
      */
     public function denyRegistration(Participant $participant, string $reason): Participant
     {
-        if ($participant->getUserButNotNull()->status !== UserStatus::Closed) {
+        $user = $participant->getUserButNotNull();
+        if ($user->status !== UserStatus::Closed) {
             throw new RefusalException(ParticipantRefusal::NotWaitingForApproval);
         }
 
         $this->mailer->sendDeniedRegistration($participant, $reason);
-        $this->userService->setUserOpen($participant->getUserButNotNull());
+        $this->userService->setUserOpen($user);
+        $this->metrics->count(
+            MetricName::RegistrationsDenied,
+            1,
+            [
+                'role' => $participant->role->value ?? 'unknown',
+                'event' => $user->event->slug,
+            ],
+        );
 
         return $participant;
     }
@@ -572,6 +584,14 @@ readonly class ParticipantService
 
         $participant->registrationApproveDate = DateTimeUtils::getDateTime();
         $this->participantRepository->persist($participant);
+        $this->metrics->count(
+            MetricName::RegistrationsApproved,
+            1,
+            [
+                'role' => $participant->role->value ?? 'unknown',
+                'event' => $participant->getUserButNotNull()->event->slug,
+            ],
+        );
     }
 
     public function cancelParticipant(Participant $participant): Participant

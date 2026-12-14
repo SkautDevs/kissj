@@ -20,6 +20,7 @@ use kissj\Participant\TshirtService;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
 use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Telemetry\MetricName;
 use kissj\Telemetry\Metrics;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
@@ -96,6 +97,28 @@ class ParticipantCloseRegistrationRaceTest extends AppTestCase
         self::assertSame(UserStatus::Closed, $reloaded->getUserButNotNull()->status);
         self::assertNotNull($reloaded->registrationCloseDate);
         self::assertCount(1, array_keys($recipients->getArrayCopy(), $ourIst->email, true));
+    }
+
+    public function testUncontendedCloseCountsLockedWithRoleAndEvent(): void
+    {
+        $app = $this->getTestApp();
+        [$ourIst] = $this->prepare($app);
+        $metrics = $this->createMock(Metrics::class);
+        $metrics->expects(self::once())
+            ->method('count')
+            ->willReturnCallback(
+                static function (MetricName $name, int $value, array $attributes): void {
+                    self::assertSame('registrations.locked', $name->value);
+                    self::assertSame(1, $value);
+                    self::assertSame(['role' => 'ist', 'event' => 'test-event-slug'], $attributes);
+                },
+            );
+
+        $service = $this->buildService($app, static function (): void {
+        }, $metrics);
+        $result = $service->closeRegistration($ourIst);
+
+        self::assertTrue($result->isValid);
     }
 
     public function testCloseValidatesRoleChangedSinceEntityWasLoaded(): void
@@ -195,7 +218,7 @@ class ParticipantCloseRegistrationRaceTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function buildService(App $app, Closure $hook): ParticipantService
+    private function buildService(App $app, Closure $hook, ?Metrics $metrics = null): ParticipantService
     {
         $eventRepository = new class (
             $this->getService($app, Connection::class),
@@ -230,7 +253,7 @@ class ParticipantCloseRegistrationRaceTest extends AppTestCase
             $this->getService($app, PaymentService::class),
             $this->getService($app, UserService::class),
             $this->getService($app, Mailer::class),
-            $this->getService($app, Metrics::class),
+            $metrics ?? $this->getService($app, Metrics::class),
             $this->getService($app, TshirtService::class),
             $eventRepository,
             $this->getService($app, UserRepository::class),
