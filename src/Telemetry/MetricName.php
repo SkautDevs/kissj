@@ -31,6 +31,7 @@ enum MetricName: string
     case ProgrammesEnrolmentRefused = 'programmes.enrolment_refused';
     case ProgrammesWithdrawn = 'programmes.withdrawn';
 
+    case RegistrationsApproved = 'registrations.approved';
     case RegistrationsCreated = 'registrations.created';
     case RegistrationsDenied = 'registrations.denied';
     case RegistrationsEditedAfterLock = 'registrations.edited_after_lock';
