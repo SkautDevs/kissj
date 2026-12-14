@@ -10,6 +10,7 @@ use DateTimeInterface;
 use h4kuna\Fio\Exceptions\QueueLimit;
 use h4kuna\Fio\Exceptions\ServiceUnavailable;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\BankPayment\BankServiceProvider;
@@ -84,22 +85,19 @@ class PaymentService
         return $payment;
     }
 
-    public function cancelPayment(Payment $payment, PaymentSource $source = PaymentSource::Unknown): PaymentResult
+    public function cancelPayment(Payment $payment, PaymentSource $source = PaymentSource::Unknown): void
     {
         if ($payment->status === PaymentStatus::Canceled) {
-            return PaymentResult::warning($payment, 'flash.warning.paymentAlreadyCanceled');
+            throw new RefusalException(PaymentRefusal::AlreadyCancelled);
         }
 
         if ($payment->status !== PaymentStatus::Waiting) {
-            throw new \RuntimeException('Payment cancellation is allow only for payments with status '
-                . PaymentStatus::Waiting->value);
+            throw new RefusalException(PaymentRefusal::NotWaiting);
         }
 
         $payment->status = PaymentStatus::Canceled;
         $this->paymentRepository->persist($payment);
         $this->metrics->count(MetricName::PaymentsCancelled, 1, ['source' => $source->value]);
-
-        return new PaymentResult($payment);
     }
 
     public function cancelDuePayments(Event $event, int $limit = 5): PaymentResult
@@ -132,12 +130,11 @@ class PaymentService
     public function confirmPayment(Payment $payment, PaymentSource $source = PaymentSource::Unknown): PaymentResult
     {
         if ($payment->status === PaymentStatus::Paid) {
-            return PaymentResult::warning($payment, 'flash.warning.paymentAlreadyPaid');
+            throw new RefusalException(PaymentRefusal::AlreadyPaid);
         }
 
         if ($payment->status !== PaymentStatus::Waiting) {
-            throw new \RuntimeException('Payment confirmation is allow only for payments with status '
-                . PaymentStatus::Waiting->value);
+            throw new RefusalException(PaymentRefusal::NotWaiting);
         }
 
         $now = DateTimeUtils::getDateTime();
@@ -234,6 +231,7 @@ class PaymentService
                 ) {
                     // match!
                     $this->confirmPayment($payment, PaymentSource::AutoBankMatch);
+                    unset($participantKeydPayments[$bankPayment->variableSymbol ?? '']);
                     $this->metrics->count(MetricName::PaymentsMatched, 1);
                     $this->logger->info('Payment automatically set to new status', [
                         'paymentId' => $payment->id,

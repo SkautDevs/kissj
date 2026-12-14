@@ -1042,7 +1042,7 @@ flash:
         participantNotInCorrectStatusForAddPayment: "Účastník nie je schválený ani zaplatený, teda mu nemôže byť pridaná platba"
         paymentAlreadyPaid: "Platbu nie je možné označiť ako zaplatenú, pretože už zaplatená je"
         paymentAlreadyCanceled: "Platbu nie je možné označiť ako zrušenú, pretože už zrušená je"
-        paymentNotWaiting: "Platbu nemožno potvrdiť, pretože už nie je v stave čakajúca"
+        paymentNotWaiting: "Platbu nemožno zmeniť, pretože už nie je v stave čakajúca"
         paymentNotWaitingCannotChangePrice: "Platba nie je v stave čakania, cenu nemožno zmeniť"
         foodStatsNotAllowed: "Nemáš oprávnenie vidieť štatistiky jedla pre túto akciu."
         capacityOutOfRange: "Kapacita musí byť celé číslo od 0 do 1 000 000, alebo prázdna pre neobmedzené"

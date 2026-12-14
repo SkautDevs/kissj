@@ -517,7 +517,7 @@ class ApiTest extends AppTestCase
         $body = json_decode((string)$response->getBody(), true);
         self::assertIsArray($body);
         self::assertSame(['error', 'message'], array_keys($body));
-        self::assertSame('paymentAlreadyPaid', $body['error']);
+        self::assertSame('alreadyPaid', $body['error']);
     }
 
     public function testConfirmPaymentNotWaiting(): void
@@ -549,7 +549,7 @@ class ApiTest extends AppTestCase
         $body = json_decode((string)$response->getBody(), true);
         self::assertIsArray($body);
         self::assertSame(['error', 'message'], array_keys($body));
-        self::assertSame('paymentNotWaiting', $body['error']);
+        self::assertSame('notWaiting', $body['error']);
     }
 
     private function createBearerRequest(string $path, string $method, ?string $token): Request

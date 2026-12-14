@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Application\DateTimeUtils;
-use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use PHPUnit\Framework\Attributes\Group;
@@ -883,12 +882,7 @@ class ParticipantJourneyTest extends AppTestCase
         $tpUser->status = UserStatus::Closed;
         $userRepository->persist($tpUser);
 
-        try {
-            $troopService->swapTroopLeaderWithParticipant($tp);
-            self::fail('Swap with different statuses was not refused');
-        } catch (RefusalException $e) {
-            self::assertSame('swapStatusMismatch', $e->refusal->reason->code());
-        }
+        $this->assertRefusedWith('swapStatusMismatch', fn () => $troopService->swapTroopLeaderWithParticipant($tp));
 
         // Verify roles unchanged
         $participantRepository = $this->getService($app, ParticipantRepository::class);
@@ -1245,9 +1239,10 @@ class ParticipantJourneyTest extends AppTestCase
         $paidPayment = $paymentRepository->get($originalPayment->id);
         self::assertInstanceOf(Payment::class, $paidPayment);
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Cannot change price of payment that is not in waiting status');
-        $participantService->changePaymentPrice($paidPayment, 300, 'Should fail');
+        $this->assertRefusedWith(
+            'notWaiting',
+            fn () => $participantService->changePaymentPrice($paidPayment, 300, 'Should fail'),
+        );
     }
 
     /**

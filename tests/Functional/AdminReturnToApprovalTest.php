@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventType\Cej\EventTypeCej;
@@ -173,12 +172,11 @@ class AdminReturnToApprovalTest extends AppTestCase
         self::assertTrue($staleParticipant->canReturnToApproval());
 
         $sentTo = $this->captureSentMessageRecipients($app);
-        try {
-            $this->getService($app, ParticipantService::class)->returnToApproval($staleParticipant, 'wrong troop');
-            self::fail('Stale participant with a waiting payment was returned to approval');
-        } catch (RefusalException $e) {
-            self::assertSame('cannotReturnToApproval', $e->refusal->reason->code());
-        }
+        $this->assertRefusedWith(
+            'cannotReturnToApproval',
+            fn () => $this->getService($app, ParticipantService::class)
+                ->returnToApproval($staleParticipant, 'wrong troop'),
+        );
 
         self::assertSame('approved', $this->freshUser($app, $troopParticipant)->status->value);
         self::assertSame(0, $this->countRecipient($sentTo, $troopParticipant));
