@@ -32,6 +32,7 @@ use Psr\Container\ContainerInterface;
 use Slim\App;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\AppTestCase;
+use Tests\Support\FollowedRequest;
 
 class ProgrammeAdminTest extends AppTestCase
 {
@@ -131,8 +132,8 @@ class ProgrammeAdminTest extends AppTestCase
         $mover = $this->createProgramme($app, 'moves into exclusive', $open, 5);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $doubleBooked = $this->createPaidIstWithEmail($app, 'double-booked-mover@example.com');
-        self::assertNull($service->adminAssign($stayer, $doubleBooked)->error);
-        self::assertNull($service->adminAssign($mover, $doubleBooked)->error);
+        $service->adminAssign($stayer, $doubleBooked);
+        $service->adminAssign($mover, $doubleBooked);
 
         $response = $app->handle($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $mover->id . '/edit',
@@ -717,26 +718,21 @@ class ProgrammeAdminTest extends AppTestCase
         $programme = $this->createProgramme($app, 'assignable', null, 1);
         $ist = $this->createPaidIstWithEmail($app, 'assignee@example.com');
 
-        $responseAssign = $app->handle($this->createRequest(
+        $assigned = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
             'POST',
             ['participantId' => (string)$ist->id],
         ));
-        self::assertSame(302, $responseAssign->getStatusCode());
+        $this->assertEndsOnDetail($app, $assigned, $programme, 'success', 'flash.success.programmeParticipantAssigned');
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(1, $enrolmentRepository->countActiveForProgramme($programme));
 
-        $responseDetail = $app->handle($this->createRequest(
-            '/v2/event/test-event-slug/admin/programmes/' . $programme->id,
-        ));
-        self::assertSame(200, $responseDetail->getStatusCode());
-
-        $responseRemove = $app->handle($this->createRequest(
+        $removed = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/remove/' . $ist->id,
             'POST',
         ));
-        self::assertSame(302, $responseRemove->getStatusCode());
+        $this->assertEndsOnDetail($app, $removed, $programme, 'success', 'flash.success.programmeParticipantRemoved');
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
     }
 
@@ -849,16 +845,24 @@ class ProgrammeAdminTest extends AppTestCase
     public function testAssignToAutoenrolledProgrammeIsGracefullyRejected(): void
     {
         $app = $this->getTestApp();
-        $app = $this->createLoggedAdmin($app, 'autoenrolled-assign-admin@example.com');
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app));
         $programme = $this->createProgramme($app, 'ceremony', null, 999, true);
         $ist = $this->createPaidIstWithEmail($app, 'autoenrolled-assignee@example.com');
 
-        $responseAssign = $app->handle($this->createRequest(
+        $followed = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
             'POST',
             ['participantId' => (string)$ist->id],
         ));
-        self::assertSame(302, $responseAssign->getStatusCode());
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->getEvent($app),
+            'admin-dashboard',
+            'warning',
+            'flash.warning.programmeAutoenrolledNoAssign',
+        );
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
@@ -867,7 +871,7 @@ class ProgrammeAdminTest extends AppTestCase
     public function testAssignCancelledParticipantIsGracefullyRejected(): void
     {
         $app = $this->getTestApp();
-        $app = $this->createLoggedAdmin($app, 'cancelled-assign-admin@example.com');
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app));
         $programme = $this->createProgramme($app, 'cancelled-assign workshop', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'cancelled-assignee@example.com');
         $userRepository = $this->getService($app, UserRepository::class);
@@ -875,13 +879,98 @@ class ProgrammeAdminTest extends AppTestCase
         $user->status = UserStatus::Cancelled;
         $userRepository->persist($user);
 
-        $responseAssign = $app->handle($this->createRequest(
+        $followed = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
             'POST',
             ['participantId' => (string)$ist->id],
         ));
-        self::assertSame(302, $responseAssign->getStatusCode());
 
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->getEvent($app),
+            'admin-dashboard',
+            'warning',
+            'flash.warning.programmeCancelledNoAssign',
+        );
+        $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
+        self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
+    }
+
+    public function testAssignAlreadyAssignedParticipantIsRefused(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app));
+        $programme = $this->createProgramme($app, 'already assigned workshop', null, 5);
+        $ist = $this->createPaidIstWithEmail($app, 'already-assigned-assignee@example.com');
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
+            'POST',
+            ['participantId' => (string)$ist->id],
+        ));
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->getEvent($app),
+            'admin-dashboard',
+            'warning',
+            'flash.warning.programmeAlreadyAssigned',
+        );
+        $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
+        self::assertSame(1, $enrolmentRepository->countActiveForProgramme($programme));
+    }
+
+    public function testProgrammeAdminRefusedAssignEndsOnProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app), UserRole::ProgrammeAdmin);
+        $programme = $this->createProgramme($app, 'programme admin refused workshop', null, 5);
+        $ist = $this->createPaidIstWithEmail($app, 'programme-admin-refused-assignee@example.com');
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
+            'POST',
+            ['participantId' => (string)$ist->id],
+        ));
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->getEvent($app),
+            'admin-programmes',
+            'warning',
+            'flash.warning.programmeAlreadyAssigned',
+        );
+        self::assertSame(
+            [['type' => 'warning', 'message' => $this->translate($app, 'flash.warning.programmeAlreadyAssigned')]],
+            $followed->shownMessages,
+        );
+    }
+
+    public function testRemoveNotAssignedParticipantIsRefused(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->loginAdminForEvent($app, $this->getEvent($app));
+        $programme = $this->createProgramme($app, 'not assigned workshop', null, 5);
+        $ist = $this->createPaidIstWithEmail($app, 'not-assigned-removee@example.com');
+
+        $followed = $this->requestFollowingRedirects($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/remove/' . $ist->id,
+            'POST',
+        ));
+
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->getEvent($app),
+            'admin-dashboard',
+            'warning',
+            'flash.warning.programmeNotAssigned',
+        );
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
     }
@@ -892,12 +981,13 @@ class ProgrammeAdminTest extends AppTestCase
         $app = $this->createLoggedAdmin($app, 'unknown-id-assign-admin@example.com');
         $programme = $this->createProgramme($app, 'unknown id workshop', null, 5);
 
-        $responseAssign = $app->handle($this->createRequest(
+        $followed = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
             'POST',
             ['participantId' => '999999'],
         ));
-        self::assertSame(302, $responseAssign->getStatusCode());
+
+        $this->assertEndsOnDetail($app, $followed, $programme, 'warning', 'flash.warning.programmeParticipantNotFound');
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
@@ -911,12 +1001,13 @@ class ProgrammeAdminTest extends AppTestCase
         $otherEvent = $this->getSmallTestEvent($this->getService($app, EventRepository::class));
         $foreigner = $this->createParticipantWithRole($app->getContainer(), 'ist', $otherEvent);
 
-        $responseAssign = $app->handle($this->createRequest(
+        $followed = $this->requestFollowingRedirects($this->createRequest(
             '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/assign',
             'POST',
             ['participantId' => (string)$foreigner->id],
         ));
-        self::assertSame(302, $responseAssign->getStatusCode());
+
+        $this->assertEndsOnDetail($app, $followed, $programme, 'warning', 'flash.warning.programmeParticipantNotFound');
 
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
@@ -1436,6 +1527,32 @@ class ProgrammeAdminTest extends AppTestCase
         $userRepository->persist($user);
 
         return $participant;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assertEndsOnDetail(
+        App $app,
+        FollowedRequest $followed,
+        Programme $programme,
+        string $type,
+        string $translationKey,
+    ): void {
+        self::assertSame(200, $followed->response->getStatusCode());
+        self::assertSame(
+            $this->urlFor(
+                $app,
+                'admin-programme-detail',
+                $this->getEvent($app),
+                ['programmeId' => (string)$programme->id],
+            ),
+            $followed->finalPath(),
+        );
+        self::assertSame(
+            [['type' => $type, 'message' => $this->translate($app, $translationKey)]],
+            $followed->shownMessages,
+        );
     }
 
     /**

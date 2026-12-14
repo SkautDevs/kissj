@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -14,7 +15,6 @@ use kissj\Participant\Patrol\PatrolLeaderRepository;
 use kissj\Participant\Patrol\PatrolParticipantRepository;
 use kissj\Participant\Patrol\PatrolService;
 use kissj\Programme\Programme;
-use kissj\Programme\ProgrammeEnrolmentError;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
@@ -45,11 +45,9 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $first = $this->createPaidIstWithEmail($app, 'first-ist@example.com');
         $second = $this->createPaidIstWithEmail($app, 'second-ist@example.com');
 
-        $resultFirst = $service->enrol($first, $programme->id);
-        self::assertNull($resultFirst->error);
+        $service->enrol($first, $programme->id);
 
-        $resultSecond = $service->enrol($second, $programme->id);
-        self::assertSame(ProgrammeEnrolmentError::Full, $resultSecond->error);
+        $this->assertRefusedWith('full', fn () => $service->enrol($second, $programme->id));
     }
 
     public function testDashboardProgrammesAreShownToPaidParticipant(): void
@@ -59,7 +57,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'dashboard workshop', null, 3);
         $autoenrolled = $this->createProgramme($app, 'dashboard ceremony', null, 3, isAutoenrolled: true);
         $ist = $this->createPaidIstWithEmail($app, 'dashboard-paid-ist@example.com');
-        self::assertNull($service->adminAssign($programme, $ist)->error);
+        $service->adminAssign($programme, $ist);
 
         $enrolments = $service->getDashboardEnrolments($ist);
         self::assertCount(1, $enrolments);
@@ -110,9 +108,9 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'reusable workshop', null, 1);
         $ist = $this->createPaidIstWithEmail($app, 'reuse-ist@example.com');
 
-        self::assertNull($service->enrol($ist, $programme->id)->error);
-        self::assertNull($service->withdraw($ist, $programme->id)->error);
-        self::assertNull($service->enrol($ist, $programme->id)->error);
+        $service->enrol($ist, $programme->id);
+        $service->withdraw($ist, $programme->id);
+        $service->enrol($ist, $programme->id);
     }
 
     public function testEnrolLocksParticipantRow(): void
@@ -132,7 +130,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, LoggerInterface::class),
         );
 
-        self::assertNull($service->enrol($ist, $programme->id)->error);
+        $service->enrol($ist, $programme->id);
     }
 
     public function testEnrolRechecksPaidStatusFromDatabase(): void
@@ -153,9 +151,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'once only', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'dup-ist@example.com');
 
-        self::assertNull($service->enrol($ist, $programme->id)->error);
-        $duplicate = $service->enrol($ist, $programme->id);
-        self::assertSame(ProgrammeEnrolmentError::AlreadyEnrolled, $duplicate->error);
+        $service->enrol($ist, $programme->id);
+        $this->assertRefusedWith('alreadyEnrolled', fn () => $service->enrol($ist, $programme->id));
     }
 
     public function testSameExclusiveSectionOverlapRejectedOthersAllowed(): void
@@ -183,15 +180,14 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
 
         $ist = $this->createPaidIstWithEmail($app, 'overlap-ist@example.com');
 
-        self::assertNull($service->enrol($ist, $morning->id)->error);
+        $service->enrol($ist, $morning->id);
 
-        $conflict = $service->enrol($ist, $overlapping->id);
-        self::assertSame(ProgrammeEnrolmentError::Conflict, $conflict->error);
+        $this->assertRefusedWith('conflict', fn () => $service->enrol($ist, $overlapping->id));
 
-        self::assertNull($service->enrol($ist, $touching->id)->error);
-        self::assertNull($service->enrol($ist, $otherGroup->id)->error);
-        self::assertNull($service->enrol($ist, $ungrouped->id)->error);
-        self::assertNull($service->enrol($ist, $sameOpen->id)->error);
+        $service->enrol($ist, $touching->id);
+        $service->enrol($ist, $otherGroup->id);
+        $service->enrol($ist, $ungrouped->id);
+        $service->enrol($ist, $sameOpen->id);
     }
 
     public function testWrongRoleRejected(): void
@@ -210,8 +206,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $ist = $this->createPaidIstWithEmail($app, 'wrong-role-ist@example.com');
 
-        $result = $service->enrol($ist, $tlOnly->id);
-        self::assertSame(ProgrammeEnrolmentError::WrongRole, $result->error);
+        $this->assertRefusedWith('wrongRole', fn () => $service->enrol($ist, $tlOnly->id));
     }
 
     public function testAutoenrolledCannotBeEnrolled(): void
@@ -231,8 +226,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $ist = $this->createPaidIstWithEmail($app, 'ceremony-ist@example.com');
 
-        $result = $service->enrol($ist, $ceremony->id);
-        self::assertSame(ProgrammeEnrolmentError::NotPossible, $result->error);
+        $this->assertRefusedWith('notPossible', fn () => $service->enrol($ist, $ceremony->id));
     }
 
     public function testAutoenrolledCannotBeWithdrawn(): void
@@ -243,9 +237,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $ceremony = $this->createProgramme($app, 'closing ceremony', null, 1, isAutoenrolled: true);
         $ist = $this->createPaidIstWithEmail($app, 'ceremony-withdraw-ist@example.com');
 
-        $result = $service->withdraw($ist, $ceremony->id);
-
-        self::assertSame(ProgrammeEnrolmentError::NotPossible, $result->error);
+        $this->assertRefusedWith('notPossible', fn () => $service->withdraw($ist, $ceremony->id));
     }
 
     public function testAutoenrolledDoesNotConflict(): void
@@ -267,7 +259,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $ist = $this->createPaidIstWithEmail($app, 'during-ceremony-ist@example.com');
 
-        self::assertNull($service->enrol($ist, $workshop->id)->error);
+        $service->enrol($ist, $workshop->id);
     }
 
     public function testAdminAssignBypassesEverythingAndRemoveWorks(): void
@@ -278,17 +270,13 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         $full = $this->createProgramme($app, 'full one', null, 1);
         $blocker = $this->createPaidIstWithEmail($app, 'blocker-ist@example.com');
-        self::assertNull($service->enrol($blocker, $full->id)->error);
+        $service->enrol($blocker, $full->id);
 
         $overridden = $this->createPaidIstWithEmail($app, 'override-ist@example.com');
-        $assigned = $service->adminAssign($full, $overridden);
-        self::assertNull($assigned->error);
-        self::assertSame('flash.success.programmeParticipantAssigned', $assigned->flashKey());
+        $service->adminAssign($full, $overridden);
         self::assertSame(2, $enrolmentRepository->countActiveForProgramme($full));
 
-        $removed = $service->adminRemove($full, $overridden);
-        self::assertNull($removed->error);
-        self::assertSame('flash.success.programmeParticipantRemoved', $removed->flashKey());
+        $service->adminRemove($full, $overridden);
         self::assertSame(1, $enrolmentRepository->countActiveForProgramme($full));
     }
 
@@ -300,27 +288,23 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'double assign', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'double-assign-ist@example.com');
 
-        $first = $service->adminAssign($programme, $ist);
-        $second = $service->adminAssign($programme, $ist);
+        $service->adminAssign($programme, $ist);
 
-        self::assertNull($first->error);
-        self::assertSame('flash.warning.programmeAlreadyAssigned', $second->flashKey());
+        $this->assertRefusedWith('alreadyAssigned', fn () => $service->adminAssign($programme, $ist));
         self::assertSame(1, $enrolmentRepository->countActiveForProgramme($programme));
     }
 
-    public function testAdminRemoveOfNotAssignedParticipantReturnsWarning(): void
+    public function testAdminRemoveOfNotAssignedParticipantIsRefused(): void
     {
         $app = $this->getTestApp();
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $programme = $this->createProgramme($app, 'remove unassigned', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'remove-unassigned-ist@example.com');
 
-        $result = $service->adminRemove($programme, $ist);
-
-        self::assertSame('flash.warning.programmeNotAssigned', $result->flashKey());
+        $this->assertRefusedWith('notAssigned', fn () => $service->adminRemove($programme, $ist));
     }
 
-    public function testAdminAssignOnAutoenrolledProgrammeReturnsWarning(): void
+    public function testAdminAssignOnAutoenrolledProgrammeIsRefused(): void
     {
         $app = $this->getTestApp();
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
@@ -336,12 +320,10 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $ist = $this->createPaidIstWithEmail($app, 'admin-assign-ceremony-ist@example.com');
 
-        $result = $service->adminAssign($ceremony, $ist);
-
-        self::assertSame('flash.warning.programmeAutoenrolledNoAssign', $result->flashKey());
+        $this->assertRefusedWith('autoenrolledNoAssign', fn () => $service->adminAssign($ceremony, $ist));
     }
 
-    public function testAdminAssignOnCancelledParticipantReturnsWarning(): void
+    public function testAdminAssignOnCancelledParticipantIsRefused(): void
     {
         $app = $this->getTestApp();
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
@@ -353,9 +335,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $user->status = UserStatus::Cancelled;
         $userRepository->persist($user);
 
-        $result = $service->adminAssign($programme, $ist);
-
-        self::assertSame('flash.warning.programmeCancelledNoAssign', $result->flashKey());
+        $this->assertRefusedWith('cancelledNoAssign', fn () => $service->adminAssign($programme, $ist));
     }
 
     public function testAdminAssignRechecksCancelledStatusFromDatabase(): void
@@ -369,14 +349,13 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         self::assertTrue($userRepository->claimStatusChange($freshUser, UserStatus::Paid, UserStatus::Cancelled));
         self::assertSame(UserStatus::Paid, $ist->getUserButNotNull()->status);
 
-        $result = $service->adminAssign($programme, $ist);
+        $this->assertRefusedWith('cancelledNoAssign', fn () => $service->adminAssign($programme, $ist));
 
-        self::assertSame('flash.warning.programmeCancelledNoAssign', $result->flashKey());
         self::assertSame(0, $this->getService($app, ProgrammeEnrolmentRepository::class)
             ->countActiveForProgramme($programme));
     }
 
-    public function testAdminAssignOnProgrammeDeletedMeanwhileReturnsNotFound(): void
+    public function testAdminAssignOnProgrammeDeletedMeanwhileIsRefusedAsNotFound(): void
     {
         $app = $this->getTestApp();
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
@@ -387,25 +366,22 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $staleProgramme = $programmeRepository->get($programme->id);
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
-        $result = $service->adminAssign($staleProgramme, $ist);
+        $this->assertRefusedWith('notFound', fn () => $service->adminAssign($staleProgramme, $ist));
 
-        self::assertSame('flash.error.programmeNotFound', $result->flashKey());
         self::assertSame(0, $enrolmentRepository->countActiveForProgramme($programme));
     }
 
-    public function testEnrolOnNonexistentProgrammeReturnsNotFoundWithoutThrowing(): void
+    public function testEnrolOnNonexistentProgrammeIsRefusedAsNotFound(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $ist = $this->createPaidIstWithEmail($app, 'nonexistent-enrol-ist@example.com');
 
-        $result = $service->enrol($ist, PHP_INT_MAX);
-
-        self::assertSame('flash.error.programmeNotFound', $result->flashKey());
+        $this->assertRefusedWith('notFound', fn () => $service->enrol($ist, PHP_INT_MAX));
     }
 
-    public function testEnrolOnSoftDeletedProgrammeReturnsNotFound(): void
+    public function testEnrolOnSoftDeletedProgrammeIsRefusedAsNotFound(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
@@ -414,37 +390,30 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $ist = $this->createPaidIstWithEmail($app, 'deleted-enrol-ist@example.com');
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
-        $result = $service->enrol($ist, $programme->id);
-
-        self::assertSame('flash.error.programmeNotFound', $result->flashKey());
+        $this->assertRefusedWith('notFound', fn () => $service->enrol($ist, $programme->id));
     }
 
-    public function testWithdrawOnNonexistentProgrammeReturnsNotFoundWithoutThrowing(): void
+    public function testWithdrawOnNonexistentProgrammeIsRefusedAsNotFound(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $ist = $this->createPaidIstWithEmail($app, 'nonexistent-withdraw-ist@example.com');
 
-        $result = $service->withdraw($ist, PHP_INT_MAX);
-
-        self::assertSame('flash.error.programmeNotFound', $result->flashKey());
+        $this->assertRefusedWith('notFound', fn () => $service->withdraw($ist, PHP_INT_MAX));
     }
 
-    public function testWithdrawOnSoftDeletedProgrammeReturnsNotFound(): void
+    public function testWithdrawOnSoftDeletedProgrammeIsRefusedAsNotFound(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $programme = $this->createProgramme($app, 'deleted before withdraw', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'deleted-withdraw-ist@example.com');
-        self::assertNull($service->enrol($ist, $programme->id)->error);
+        $service->enrol($ist, $programme->id);
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
-        $result = $service->withdraw($ist, $programme->id);
-
-        self::assertSame(ProgrammeEnrolmentError::NotFound, $result->error);
-        self::assertSame('flash.error.programmeNotFound', $result->flashKey());
+        $this->assertRefusedWith('notFound', fn () => $service->withdraw($ist, $programme->id));
     }
 
     public function testUnpaidParticipantIsRefusedFirst(): void
@@ -454,10 +423,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $user = $this->registerUser($app, 'not-paid-ist@example.com');
         $ist = $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
 
-        foreach ([$service->enrol($ist, PHP_INT_MAX), $service->withdraw($ist, PHP_INT_MAX)] as $result) {
-            self::assertSame('notPaid', $result->error?->value);
-            self::assertSame(ProgrammeEnrolmentError::NotPaid, $result->error);
-        }
+        $this->assertRefusedWith('notPaid', fn () => $service->enrol($ist, PHP_INT_MAX));
+        $this->assertRefusedWith('notPaid', fn () => $service->withdraw($ist, PHP_INT_MAX));
     }
 
     public function testRefusedWritesAreCountedAsRefusals(): void
@@ -492,8 +459,43 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, LoggerInterface::class),
         );
 
-        $service->enrol($ist, PHP_INT_MAX);
-        $service->withdraw($ist, PHP_INT_MAX);
+        $this->assertRefusedWith('notPaid', fn () => $service->enrol($ist, PHP_INT_MAX));
+        $this->assertRefusedWith('notPaid', fn () => $service->withdraw($ist, PHP_INT_MAX));
+    }
+
+    public function testRefusalFromInsideTheWithdrawTransactionIsCountedOnce(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $programme = $this->createProgramme($app, 'counted withdraw workshop', null, 5);
+        $ist = $this->createPaidIstWithEmail($app, 'counted-withdraw-ist@example.com');
+        $metrics = $this->createMock(Metrics::class);
+        $metrics->expects(self::once())
+            ->method('count')
+            ->willReturnCallback(
+                static function (MetricName $name, int $value, array $attributes): void {
+                    self::assertSame('programmes.enrolment_refused', $name->value);
+                    self::assertSame(1, $value);
+                    self::assertSame(
+                        [
+                            'event' => self::TEST_EVENT_SLUG,
+                            'error' => 'notEnrolled',
+                            'action' => 'programmes.withdrawn',
+                        ],
+                        $attributes,
+                    );
+                },
+            );
+        $service = new ProgrammeEnrolmentService(
+            $this->getService($app, ProgrammeRepository::class),
+            $this->getService($app, ProgrammeEnrolmentRepository::class),
+            $this->getService($app, ParticipantRepository::class),
+            $this->getService($app, UserRepository::class),
+            $metrics,
+            $this->getService($app, LoggerInterface::class),
+        );
+
+        $this->assertRefusedWith('notEnrolled', fn () => $service->withdraw($ist, $programme->id));
     }
 
     public function testClosedWindowIsRefusedBeforeProgrammeLookup(): void
@@ -507,10 +509,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         ]);
         $ist = $this->createPaidIstWithEmail($app, 'closed-window-ist@example.com');
 
-        foreach ([$service->enrol($ist, PHP_INT_MAX), $service->withdraw($ist, PHP_INT_MAX)] as $result) {
-            self::assertSame('closed', $result->error?->value);
-            self::assertSame(ProgrammeEnrolmentError::Closed, $result->error);
-        }
+        $this->assertRefusedWith('closed', fn () => $service->enrol($ist, PHP_INT_MAX));
+        $this->assertRefusedWith('closed', fn () => $service->withdraw($ist, PHP_INT_MAX));
     }
 
     public function testDeletingPatrolParticipantRemovesTheirEnrolments(): void
@@ -548,7 +548,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         $programme = $this->createProgramme($app, 'freed on cancel', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'cancelled-ist@example.com');
-        self::assertNull($service->enrol($ist, $programme->id)->error);
+        $service->enrol($ist, $programme->id);
 
         $participantService->cancelParticipant($ist);
 
@@ -593,11 +593,17 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $programme = $this->createProgramme($app, 'refused logged workshop', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'refused-logged-ist@example.com');
+        $fullProgramme = $this->createProgramme($app, 'full logged workshop', null, 1);
+        $service->enrol($this->createPaidIstWithEmail($app, 'full-logged-ist@example.com'), $fullProgramme->id);
+        $loggedEnrolments = count($this->getLoggedContexts('Enrolled participant in programme'));
 
-        $service->withdraw($ist, $programme->id);
-        $service->adminRemove($programme, $ist);
+        $this->assertRefusedWith('full', fn () => $service->enrol($ist, $fullProgramme->id));
+        self::assertCount($loggedEnrolments, $this->getLoggedContexts('Enrolled participant in programme'));
+
+        $this->assertRefusedWith('notEnrolled', fn () => $service->withdraw($ist, $programme->id));
+        $this->assertRefusedWith('notAssigned', fn () => $service->adminRemove($programme, $ist));
         $service->adminAssign($programme, $ist);
-        $service->adminAssign($programme, $ist);
+        $this->assertRefusedWith('alreadyAssigned', fn () => $service->adminAssign($programme, $ist));
 
         self::assertSame(
             [['programmeId' => $programme->id, 'participantId' => $ist->id]],
@@ -634,9 +640,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'green only', null, 5, subcamps: ['green']);
         $leader = $this->createPaidGroupMember($app, 'tl', 'orange');
 
-        $result = $service->enrol($leader, $programme->id);
+        $this->assertRefusedWith('wrongSubcamp', fn () => $service->enrol($leader, $programme->id));
 
-        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $result->error);
         self::assertSame(0, $this->getService($app, ProgrammeEnrolmentRepository::class)
             ->countActiveForProgramme($programme));
     }
@@ -649,7 +654,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'orange green', null, 5, subcamps: ['orange', 'green']);
         $leader = $this->createPaidGroupMember($app, 'tl', 'green');
 
-        self::assertNull($service->enrol($leader, $programme->id)->error);
+        $service->enrol($leader, $programme->id);
     }
 
     public function testTroopMemberEnrolsThroughLeaderSubcamp(): void
@@ -662,7 +667,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $member = $this->createPaidGroupMember($app, 'tp', null);
         $this->tieToTroop($app, $member, $leader);
 
-        self::assertNull($service->enrol($this->getFreshParticipant($app, $member), $programme->id)->error);
+        $service->enrol($this->getFreshParticipant($app, $member), $programme->id);
     }
 
     public function testParticipantWithoutSubcampRefusedOnlyByLimitedProgramme(): void
@@ -682,10 +687,10 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $ist = $this->createPaidIstWithEmail($app, 'no-subcamp-ist@example.com');
         $orphanMember = $this->createPaidGroupMember($app, 'tp', null);
 
-        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($ist, $limited->id)->error);
-        self::assertNull($service->enrol($ist, $unlimited->id)->error);
-        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($orphanMember, $limited->id)->error);
-        self::assertNull($service->enrol($orphanMember, $unlimited->id)->error);
+        $this->assertRefusedWith('wrongSubcamp', fn () => $service->enrol($ist, $limited->id));
+        $service->enrol($ist, $unlimited->id);
+        $this->assertRefusedWith('wrongSubcamp', fn () => $service->enrol($orphanMember, $limited->id));
+        $service->enrol($orphanMember, $unlimited->id);
     }
 
     public function testIstWithStaleSubcampRefusedByLimitedProgramme(): void
@@ -696,7 +701,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'green only', null, 5, subcamps: ['green']);
         $ist = $this->createPaidGroupMember($app, 'ist', 'green');
 
-        self::assertSame(ProgrammeEnrolmentError::WrongSubcamp, $service->enrol($ist, $programme->id)->error);
+        $this->assertRefusedWith('wrongSubcamp', fn () => $service->enrol($ist, $programme->id));
     }
 
     public function testRoleIsCheckedBeforeSubcamp(): void
@@ -714,7 +719,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $ist = $this->createPaidIstWithEmail($app, 'role-first-ist@example.com');
 
-        self::assertSame(ProgrammeEnrolmentError::WrongRole, $service->enrol($ist, $programme->id)->error);
+        $this->assertRefusedWith('wrongRole', fn () => $service->enrol($ist, $programme->id));
     }
 
     public function testDashboardAutoenrolledFilteredBySubcamp(): void
@@ -762,7 +767,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $programme = $this->createProgramme($app, 'orange only', null, 5, subcamps: ['orange']);
         $leader = $this->createPaidGroupMember($app, 'tl', 'green');
 
-        self::assertNull($service->adminAssign($programme, $leader)->error);
+        $service->adminAssign($programme, $leader);
     }
 
     /**
@@ -836,11 +841,22 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         self::assertNotSame($freshUser, $ist->getUserButNotNull());
         self::assertSame(UserStatus::Paid, $ist->getUserButNotNull()->status);
 
-        $result = $service->enrol($ist, $programme->id);
-
-        self::assertSame('notPaid', $result->error?->value);
+        $this->assertRefusedWith('notPaid', fn () => $service->enrol($ist, $programme->id));
         self::assertSame(0, $this->getService($app, ProgrammeEnrolmentRepository::class)
             ->countActiveForProgramme($programme));
+    }
+
+    private function assertRefusedWith(string $code, callable $action): void
+    {
+        try {
+            $action();
+        } catch (RefusalException $exception) {
+            self::assertSame($code, $exception->refusal->reason->code());
+
+            return;
+        }
+
+        self::fail('The action was not refused with ' . $code);
     }
 
     /**
