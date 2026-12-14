@@ -982,6 +982,7 @@ flash:
         fileNotUploaded: "File was not uploaded."
         invalidFileType: "The file %name% is of a type that is not allowed. Please upload a PDF or an image (JPEG, PNG, GIF)."
         notApproved: "Participant is not approved, because it already has approved status"
+        notWaitingForApproval: "The participant is not waiting for approval, reload the page"
         cannotReturnToApproval: "Participant cannot be returned to approval: not approved or has a waiting payment"
         troopParticipantsNotApproved: "Troop leader can be approved only after all troop participants are approved"
         registrationNotAllowed: "Lock your registration is not yet allowed. We're opening after %difference%"
