@@ -69,6 +69,14 @@ class ParticipantServicePhoneTest extends TestCase
             'double zero slovak compact' => ['00421903123456', '+421 903 123 456'],
             'double zero foreign keeps grouping' => ['0049 30 1234567', '+49 30 1234567'],
             'bare 420 prefix' => ['420603123456', '+420 603 123 456'],
+            'bare 421 prefix' => ['421903123456', '+421 903 123 456'],
+            'bare 421 prefix spaced' => ['421 903 123 456', '+421 903 123 456'],
+            'bare 421 prefix hyphenated' => ['421-903-123-456', '+421 903 123 456'],
+            'invalid bare 421 prefix untouched' => ['421000000000', '421000000000'],
+            'letters rejected and untouched' => ['603 abc def', '603 abc def'],
+            'unicode letters rejected and untouched' => ['603 ábc def', '603 ábc def'],
+            'czech gibberish word rejected' => ['bramboračka', 'bramboračka'],
+            'international with letters rejected' => ['+420 603 abc def', '+420 603 abc def'],
             'non-breaking spaces' => ["603\u{00A0}123\u{00A0}456", '+420 603 123 456'],
             'wrong digit count stays' => ['+420 60312345', '+420 60312345'],
         ];
@@ -124,14 +132,35 @@ class ParticipantServicePhoneTest extends TestCase
         $ca = new ContentArbiterGuest();
         $ca->phone->allowed = true;
 
-        foreach (['603123456', '00420603123456', '+420 603 123 456'] as $valid) {
+        $validPhones = [
+            '603123456',
+            '00420603123456',
+            '+420 603 123 456',
+            '421903123456',
+            '421 903 123 456',
+            '421-903-123-456',
+        ];
+        foreach ($validPhones as $valid) {
             self::assertNotContains(
                 $ca->phone,
                 $service->getInvalidItemsForClose($this->createGuestWithPhone($valid), $ca),
             );
         }
 
-        foreach (['0905 123 456', '12345', '+1', '+123', '+06301742099', '+420 60312345'] as $invalid) {
+        $invalidPhones = [
+            '0905 123 456',
+            '12345',
+            '+1',
+            '+123',
+            '+06301742099',
+            '+420 60312345',
+            '421000000000',
+            '603 abc def',
+            '603 ábc def',
+            '+420 603 abc def',
+            'bramboračka',
+        ];
+        foreach ($invalidPhones as $invalid) {
             self::assertContains(
                 $ca->phone,
                 $service->getInvalidItemsForClose($this->createGuestWithPhone($invalid), $ca),

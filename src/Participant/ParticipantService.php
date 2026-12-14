@@ -139,9 +139,9 @@ readonly class ParticipantService
         }
     }
 
-    private function trimToNull(mixed $value): ?string
+    private function trimToNull(?string $value): ?string
     {
-        if (!is_string($value)) {
+        if ($value === null) {
             return null;
         }
 

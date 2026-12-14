@@ -454,10 +454,19 @@ class Participant extends EntityDatetime
 
     private static function parseValidTelephoneNumber(string $collapsed): ?PhoneNumber
     {
+        if (preg_match('/\p{L}/u', $collapsed) !== 0) {
+            return null;
+        }
+
+        $compact = str_replace([' ', '-'], '', $collapsed);
+        $candidate = preg_match('/^42[01][0-9]{9}$/', $compact) === 1
+            ? '+' . $compact
+            : $collapsed;
+
         $phoneUtil = PhoneNumberUtil::getInstance();
 
         try {
-            $parsed = $phoneUtil->parse($collapsed, 'CZ');
+            $parsed = $phoneUtil->parse($candidate, 'CZ');
 
             return $phoneUtil->isValidNumber($parsed) ? $parsed : null;
         } catch (NumberParseException) {

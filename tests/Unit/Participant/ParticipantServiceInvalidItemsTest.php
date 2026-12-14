@@ -137,13 +137,15 @@ class ParticipantServiceInvalidItemsTest extends TestCase
                 'firstName' => '  Jan  ',
                 'lastName' => "\tNovak\n",
                 'email' => '   ',
+                'nickname' => null,
             ],
-            [$ca->firstName, $ca->lastName, $ca->email],
+            [$ca->firstName, $ca->lastName, $ca->email, $ca->nickname],
         );
 
         self::assertSame('Jan', $participant->firstName);
         self::assertSame('Novak', $participant->lastName);
         self::assertNull($participant->email);
+        self::assertNull($participant->nickname);
     }
 
     private function createValidGuest(): Guest
