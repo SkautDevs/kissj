@@ -1043,7 +1043,7 @@ flash:
         participantNotInCorrectStatusForAddPayment: "Participant is not in approved or paid status, therefore is uneligible for new payment"
         paymentAlreadyPaid: "Payment cannot be marked as paid, because it is already paid"
         paymentAlreadyCanceled: "Payment cannot be marked as cancelled, because it is already cancelled"
-        paymentNotWaiting: "Payment cannot be confirmed because it is no longer in waiting status"
+        paymentNotWaiting: "Payment cannot be changed, because it is no longer waiting"
         paymentNotWaitingCannotChangePrice: "Payment is not in waiting status, price cannot be changed"
         foodStatsNotAllowed: "You are not allowed to see food stats for this event."
         capacityOutOfRange: "Capacity must be a whole number between 0 and 1,000,000, or empty for unlimited"

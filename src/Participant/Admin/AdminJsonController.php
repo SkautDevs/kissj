@@ -8,7 +8,6 @@ use kissj\AbstractController;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
 use kissj\Event\Event;
-use kissj\FlashMessages\MessageSeverity;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Payment\PaymentRepository;
@@ -16,7 +15,6 @@ use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use RuntimeException;
 use stdClass;
 
 class AdminJsonController extends AbstractController
@@ -50,18 +48,7 @@ class AdminJsonController extends AbstractController
     ): Response {
         $payment = $this->paymentRepository->getById($paymentId, $event);
 
-        try {
-            $result = $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
-        } catch (RuntimeException) {
-            return $this->conflictJsonResponse($response, 'paymentNotWaiting', 'flash.warning.paymentNotWaiting');
-        }
-
-        foreach ($result->messages as $message) {
-            if ($message->severity === MessageSeverity::Warning) {
-                return $this->conflictJsonResponse($response, 'paymentAlreadyPaid', $message->translationKey);
-            }
-        }
-
+        $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
         $this->logger->info('Payment manually confirmed as paid', ['paymentId' => $paymentId]);
 
         return $this->successfulJsonResponse($response);

@@ -6,7 +6,6 @@ namespace Tests\Unit\Participant\Admin;
 
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\Refusal;
-use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Admin\PaymentTransferService;
@@ -317,12 +316,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $sentTo = $this->captureSentMessageRecipients($app);
         $this->expectLog(Level::Warning, 'Refused payment transfer');
 
-        try {
-            $service->transferPayment($from, $to);
-            self::fail('A sender that is not paid transferred the payment');
-        } catch (RefusalException $e) {
-            self::assertSame('transferFailed', $e->refusal->reason->code());
-        }
+        $this->assertRefusedWith('transferFailed', fn () => $service->transferPayment($from, $to));
 
         self::assertSame('open', $userRepository->get($from->getUserButNotNull()->id)->status->value);
         self::assertSame('approved', $userRepository->get($to->getUserButNotNull()->id)->status->value);
@@ -350,12 +344,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $sentTo = $this->captureSentMessageRecipients($app);
         $this->expectLog(Level::Warning, 'Refused payment transfer');
 
-        try {
-            $service->transferPayment($from, $staleRecipient);
-            self::fail('A recipient that is no longer approved received the payment');
-        } catch (RefusalException $e) {
-            self::assertSame('transferFailed', $e->refusal->reason->code());
-        }
+        $this->assertRefusedWith('transferFailed', fn () => $service->transferPayment($from, $staleRecipient));
 
         self::assertSame('paid', $userRepository->get($from->getUserButNotNull()->id)->status->value);
         self::assertSame('open', $userRepository->get($to->getUserButNotNull()->id)->status->value);
