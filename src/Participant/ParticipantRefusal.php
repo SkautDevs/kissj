@@ -12,6 +12,7 @@ enum ParticipantRefusal: string implements RefusalReason
     case AlreadyApproved = 'alreadyApproved';
     case TroopParticipantsNotApproved = 'troopParticipantsNotApproved';
     case CannotReturnToApproval = 'cannotReturnToApproval';
+    case NotWaitingForApproval = 'notWaitingForApproval';
 
     public function code(): string
     {
@@ -24,6 +25,7 @@ enum ParticipantRefusal: string implements RefusalReason
             self::AlreadyApproved => 'flash.warning.notApproved',
             self::TroopParticipantsNotApproved => 'flash.warning.troopParticipantsNotApproved',
             self::CannotReturnToApproval => 'flash.warning.cannotReturnToApproval',
+            self::NotWaitingForApproval => 'flash.warning.notWaitingForApproval',
         };
     }
 

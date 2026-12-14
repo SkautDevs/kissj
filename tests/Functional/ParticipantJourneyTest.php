@@ -972,7 +972,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $user->event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($ist);
+        $userService->setUserClosed($ist->getUserButNotNull());
 
         $participantService->approveRegistration($ist);
 
@@ -1023,7 +1023,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($ot);
+        $userService->setUserClosed($ot->getUserButNotNull());
         $participantService->approveRegistration($ot);
 
         $userRepository = $this->getService($app, UserRepository::class);
@@ -1070,7 +1070,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($guest);
+        $userService->setUserClosed($guest->getUserButNotNull());
         $participantService->approveRegistration($guest);
 
         $userRepository = $this->getService($app, UserRepository::class);
@@ -1114,7 +1114,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($ist);
+        $userService->setUserClosed($ist->getUserButNotNull());
         $participantService->approveRegistration($ist);
 
         // Verify initial payment
@@ -1174,7 +1174,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($ist);
+        $userService->setUserClosed($ist->getUserButNotNull());
         $participantService->approveRegistration($ist);
 
         $ist = $istRepository->get($ist->id);
@@ -1225,7 +1225,7 @@ class ParticipantJourneyTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         $participantService = $this->getService($app, ParticipantService::class);
-        $participantService->closeRegistration($ist);
+        $userService->setUserClosed($ist->getUserButNotNull());
         $participantService->approveRegistration($ist);
 
         $ist = $istRepository->get($ist->id);

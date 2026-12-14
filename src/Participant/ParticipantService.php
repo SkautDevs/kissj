@@ -485,8 +485,15 @@ readonly class ParticipantService
         return $newPayment;
     }
 
+    /**
+     * @throws RefusalException
+     */
     public function denyRegistration(Participant $participant, string $reason): Participant
     {
+        if ($participant->getUserButNotNull()->status !== UserStatus::Closed) {
+            throw new RefusalException(ParticipantRefusal::NotWaitingForApproval);
+        }
+
         $this->mailer->sendDeniedRegistration($participant, $reason);
         $this->userService->setUserOpen($participant->getUserButNotNull());
 
@@ -523,6 +530,10 @@ readonly class ParticipantService
     {
         if ($participant->getUserButNotNull()->status === UserStatus::Approved) {
             throw new RefusalException(ParticipantRefusal::AlreadyApproved);
+        }
+
+        if ($participant->getUserButNotNull()->status !== UserStatus::Closed) {
+            throw new RefusalException(ParticipantRefusal::NotWaitingForApproval);
         }
 
         if (

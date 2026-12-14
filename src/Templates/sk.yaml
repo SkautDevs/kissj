@@ -982,6 +982,7 @@ flash:
         fileNotUploaded: "Súbor nebol nahraný."
         invalidFileType: "Súbor %name% má nepovolený typ. Nahraj prosím PDF alebo obrázok (JPEG, PNG, GIF)."
         notApproved: "Účastník akcie nebol schválený, pretože už schválený je"
+        notWaitingForApproval: "Účastník nečaká na schválenie, obnov si stránku"
         cannotReturnToApproval: "Účastníka nejde vrátiť na schválenie: nie je schválený alebo má čakajúcu platbu"
         troopParticipantsNotApproved: "Vedúceho skupiny je možné schváliť až po schválení všetkých účastníkov skupiny"
         registrationNotAllowed: "Uzamknúť registráciu zatiaľ nie je povolené. Otvárame za %difference%"

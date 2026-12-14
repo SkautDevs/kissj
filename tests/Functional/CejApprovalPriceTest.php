@@ -11,6 +11,7 @@ use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
+use kissj\User\UserService;
 use kissj\User\UserStatus;
 use LogicException;
 use Psr\Container\ContainerInterface;
@@ -52,10 +53,9 @@ class CejApprovalPriceTest extends AppTestCase
     public function testApprovingRoleWithoutCejPriceKeepsUserStatusUnchanged(): void
     {
         $app = $this->getTestApp();
-        $container = $app->getContainer();
         $event = $this->getTypedTestEvent($app, 'cej', 'cej-approval-guest');
         $this->initializeMailerSettings($app, $event);
-        $guest = $this->createParticipantWithRole($container, 'guest', $event);
+        $guest = $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Closed);
         $statusBefore = $guest->getUserButNotNull()->status;
 
         try {
@@ -91,6 +91,7 @@ class CejApprovalPriceTest extends AppTestCase
         $ist->country = 'detail.countryCzechRepublic';
         $ist->contingent = $contingent;
         $istRepository->persist($ist);
+        $this->getService($app, UserService::class)->setUserClosed($ist->getUserButNotNull());
 
         return $ist;
     }
