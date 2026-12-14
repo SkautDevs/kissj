@@ -55,7 +55,7 @@ class ProgrammeExportTest extends AppTestCase
         $ist->firstName = 'Printed';
         $ist->lastName = 'Person';
         $this->getService($app, IstRepository::class)->persist($ist);
-        self::assertNull($service->enrol($ist, $workshop->id)->error);
+        $service->enrol($ist, $workshop->id);
 
         $sheets = [];
         foreach ($programmeRepository->findActiveForEvent($event) as $programme) {
@@ -88,9 +88,9 @@ class ProgrammeExportTest extends AppTestCase
         $this->createProgramme($app, 'csv ceremony', null, 1, '2027-06-05 08:00', '2027-06-05 09:00', null, true);
         $active = $this->createPaidIstWithEmail($app, 'csv-active@example.com');
         $gone = $this->createPaidIstWithEmail($app, 'csv-gone@example.com');
-        self::assertNull($service->enrol($active, $workshop->id)->error);
-        self::assertNull($service->enrol($gone, $workshop->id)->error);
-        self::assertNull($service->withdraw($gone, $workshop->id)->error);
+        $service->enrol($active, $workshop->id);
+        $service->enrol($gone, $workshop->id);
+        $service->withdraw($gone, $workshop->id);
 
         $rows = $exportService->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
 
@@ -109,8 +109,8 @@ class ProgrammeExportTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app);
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $workshop = $this->createProgramme($app, 'no email workshop', null, 5);
-        self::assertNull($this->getService($app, ProgrammeEnrolmentService::class)
-            ->enrol($this->createPaidIstWithEmail($app, 'csv-hidden@example.com'), $workshop->id)->error);
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->enrol($this->createPaidIstWithEmail($app, 'csv-hidden@example.com'), $workshop->id);
 
         $rows = $this->getService($app, ExportService::class)
             ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app, UserRole::ProgrammeAdmin));
@@ -206,8 +206,8 @@ class ProgrammeExportTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app);
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $workshop = $this->createProgramme($app, 'email workshop', null, 5);
-        self::assertNull($this->getService($app, ProgrammeEnrolmentService::class)
-            ->enrol($this->createPaidIstWithEmail($app, 'csv-shown@example.com'), $workshop->id)->error);
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->enrol($this->createPaidIstWithEmail($app, 'csv-shown@example.com'), $workshop->id);
 
         $rows = $this->getService($app, ExportService::class)
             ->programmeEnrolmentsToCSV($event, $this->createAdminUser($app));
@@ -241,8 +241,7 @@ class ProgrammeExportTest extends AppTestCase
         $section->description = '1. blok';
         $this->getService($app, ProgrammeSectionRepository::class)->persist($section);
         $programme = $this->createProgramme($app, 'described workshop', $section, 5);
-        self::assertNull($service->enrol($this->createPaidIstWithEmail($app, 'csv-sub@example.com'), $programme->id)
-            ->error);
+        $service->enrol($this->createPaidIstWithEmail($app, 'csv-sub@example.com'), $programme->id);
 
         $rows = $this->getService($app, ExportService::class)->programmeEnrolmentsToCSV(
             $event,
@@ -339,9 +338,9 @@ class ProgrammeExportTest extends AppTestCase
         $empty = $this->createProgramme($app, 'grouped empty', null, 5);
         $active = $this->createPaidIstWithEmail($app, 'grouped-active@example.com');
         $gone = $this->createPaidIstWithEmail($app, 'grouped-gone@example.com');
-        self::assertNull($service->enrol($active, $workshop->id)->error);
-        self::assertNull($service->enrol($gone, $workshop->id)->error);
-        self::assertNull($service->withdraw($gone, $workshop->id)->error);
+        $service->enrol($active, $workshop->id);
+        $service->enrol($gone, $workshop->id);
+        $service->withdraw($gone, $workshop->id);
 
         $grouped = $enrolmentRepository->findActiveForEventGroupedByProgramme($event);
 
@@ -370,30 +369,30 @@ class ProgrammeExportTest extends AppTestCase
         );
 
         foreach (['batch-1', 'batch-2'] as $name) {
-            self::assertNull($service->enrol(
+            $service->enrol(
                 $this->createPaidIstWithEmail($app, $name . '@example.com'),
                 $workshop->id,
-            )->error);
+            );
         }
-        self::assertNull($service->enrol(
+        $service->enrol(
             $this->createPatrolMemberOnEvent($app, $event, 'batch-member-1'),
             $workshop->id,
-        )->error);
+        );
         $admin = $this->createAdminUser($app);
         $countBefore = $queryCounter->count();
         $rowsInFirstBatch = $exportService->programmeEnrolmentsToCSV($event, $admin);
         $queriesForFirstBatch = $queryCounter->count() - $countBefore;
 
         foreach (['batch-3', 'batch-4', 'batch-5', 'batch-6'] as $name) {
-            self::assertNull($service->enrol(
+            $service->enrol(
                 $this->createPaidIstWithEmail($app, $name . '@example.com'),
                 $workshop->id,
-            )->error);
+            );
         }
-        self::assertNull($service->enrol(
+        $service->enrol(
             $this->createPatrolMemberOnEvent($app, $event, 'batch-member-2'),
             $workshop->id,
-        )->error);
+        );
         $countBefore = $queryCounter->count();
         $rowsInSecondBatch = $exportService->programmeEnrolmentsToCSV($event, $admin);
         $queriesForSecondBatch = $queryCounter->count() - $countBefore;

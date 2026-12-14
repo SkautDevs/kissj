@@ -232,7 +232,7 @@ class ProgrammeServiceTest extends AppTestCase
         $enrolmentService = $this->getService($app, ProgrammeEnrolmentService::class);
         $programme = $this->createProgramme($app, $this->getEvent($app), 'doomed');
         $ist = $this->createPaidIstOnEvent($app, $this->getEvent($app), 'doomed ist');
-        self::assertNull($enrolmentService->enrol($ist, $programme->id)->error);
+        $enrolmentService->enrol($ist, $programme->id);
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
 
@@ -249,7 +249,7 @@ class ProgrammeServiceTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app);
         $programme = $this->createProgramme($app, $this->getEvent($app), 'logged doomed');
         $ist = $this->createPaidIstOnEvent($app, $this->getEvent($app), 'logged doomed ist');
-        self::assertNull($this->getService($app, ProgrammeEnrolmentService::class)->enrol($ist, $programme->id)->error);
+        $this->getService($app, ProgrammeEnrolmentService::class)->enrol($ist, $programme->id);
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
 

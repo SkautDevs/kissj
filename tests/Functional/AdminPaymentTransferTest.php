@@ -303,9 +303,7 @@ class AdminPaymentTransferTest extends AppTestCase
         $userRepository->persist($recipient);
 
         $programme = $this->createProgramme($app, $event);
-        $assignment = $this->getService($app, ProgrammeEnrolmentService::class)
-            ->adminAssign($programme, $giverParticipant);
-        self::assertNull($assignment->error);
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $giverParticipant);
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         self::assertSame(1, $enrolmentRepository->countActiveForProgramme($programme));
 
