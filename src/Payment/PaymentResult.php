@@ -22,11 +22,6 @@ readonly class PaymentResult
         return new self($payment, [new PaymentResultMessage(MessageSeverity::Success, $messageKey)]);
     }
 
-    public static function warning(Payment $payment, string $messageKey): self
-    {
-        return new self($payment, [new PaymentResultMessage(MessageSeverity::Warning, $messageKey)]);
-    }
-
     /**
      * @param PaymentResultMessage[] $messages
      */

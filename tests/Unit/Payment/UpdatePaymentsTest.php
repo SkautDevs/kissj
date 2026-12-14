@@ -179,6 +179,33 @@ class UpdatePaymentsTest extends TestCase
         $this->assertHasMessage($result, MessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
     }
 
+    public function testSecondBankPaymentWithSameVariableSymbolIsMarkedUnknown(): void
+    {
+        $event = new Event();
+        $firstBankPayment = $this->bankPayment('1234567890', '7700');
+        $secondBankPayment = $this->bankPayment('1234567890', '7700');
+        $payment = $this->waitingPayment('1234567890', '7700');
+
+        $this->bankPaymentRepository->shouldReceive('getBankPaymentsOrderedWithStatus')
+            ->andReturn([$firstBankPayment, $secondBankPayment]);
+        $this->bankPaymentRepository->shouldReceive('persist')->once()->with($firstBankPayment);
+        $this->bankPaymentRepository->shouldReceive('persist')->once()->with($secondBankPayment);
+        $this->paymentRepository->shouldReceive('getWaitingPaymentsKeydByVariableSymbols')
+            ->andReturn(['1234567890' => $payment]);
+
+        $service = $this->service();
+        $service->shouldReceive('confirmPayment')->once()
+            ->with($payment, PaymentSource::AutoBankMatch)
+            ->andReturn(new PaymentResult());
+
+        $result = $service->updatePayments($event);
+
+        self::assertSame(BankPayment::STATUS_PAIRED, $firstBankPayment->status);
+        self::assertSame(BankPayment::STATUS_UNKNOWN, $secondBankPayment->status);
+        $this->assertHasMessage($result, MessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
+        $this->assertHasMessage($result, MessageSeverity::Info, 'flash.info.adminPaymentsUnrecognized', '1');
+    }
+
     public function testMatchingVsButDifferentPriceMarksUnknown(): void
     {
         $event = new Event();

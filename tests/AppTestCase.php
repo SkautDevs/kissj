@@ -12,6 +12,7 @@ use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\ApplicationGetter;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Device\DevicePairing;
@@ -1464,5 +1465,18 @@ class AppTestCase extends TestCase
             $this->getService($app, FlashMessagesBySession::class)->dumpMessagesIntoArray(),
             'message',
         );
+    }
+
+    protected function assertRefusedWith(string $code, callable $action): void
+    {
+        try {
+            $action();
+        } catch (RefusalException $exception) {
+            self::assertSame($code, $exception->refusal->reason->code());
+
+            return;
+        }
+
+        self::fail('The action was not refused with ' . $code);
     }
 }

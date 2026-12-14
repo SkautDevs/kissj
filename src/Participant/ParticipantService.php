@@ -23,6 +23,7 @@ use kissj\Participant\Troop\TroopParticipant;
 use kissj\Participant\Troop\TroopParticipantRepository;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
+use kissj\Payment\PaymentRefusal;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use kissj\Payment\PaymentStatus;
@@ -466,7 +467,7 @@ readonly class ParticipantService
     public function changePaymentPrice(Payment $oldPayment, int $newPrice, string $reason): Payment
     {
         if ($oldPayment->status !== PaymentStatus::Waiting) {
-            throw new \RuntimeException('Cannot change price of payment that is not in waiting status');
+            throw new RefusalException(PaymentRefusal::NotWaiting);
         }
 
         $participant = $oldPayment->participant;

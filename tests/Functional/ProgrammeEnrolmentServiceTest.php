@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Application\DateTimeUtils;
-use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -844,19 +843,6 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->assertRefusedWith('notPaid', fn () => $service->enrol($ist, $programme->id));
         self::assertSame(0, $this->getService($app, ProgrammeEnrolmentRepository::class)
             ->countActiveForProgramme($programme));
-    }
-
-    private function assertRefusedWith(string $code, callable $action): void
-    {
-        try {
-            $action();
-        } catch (RefusalException $exception) {
-            self::assertSame($code, $exception->refusal->reason->code());
-
-            return;
-        }
-
-        self::fail('The action was not refused with ' . $code);
     }
 
     /**
