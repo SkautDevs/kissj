@@ -9,6 +9,7 @@ use DateTimeInterface;
 use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -132,7 +133,7 @@ readonly class DevicePairingService
         string $enteredCode,
         Event $event,
         Participant $participant,
-    ): ?DevicePairingRefusal {
+    ): void {
         $result = $this->devicePairingRepository->transactional(
             function () use ($enteredCode, $event, $participant): DevicePairing|DevicePairingRefusal {
                 $this->participantRepository->lock($participant);
@@ -159,7 +160,7 @@ readonly class DevicePairingService
             },
         );
         if ($result instanceof DevicePairingRefusal) {
-            return $result;
+            throw new RefusalException($result);
         }
 
         $this->logger->info('Device pairing approved', [
@@ -167,8 +168,6 @@ readonly class DevicePairingService
             'participantId' => $participant->id,
         ]);
         $this->metrics->count(MetricName::PairingsApproved, 1, ['event' => $result->event->slug]);
-
-        return null;
     }
 
     public function revokeSession(DeviceSession $session): void
