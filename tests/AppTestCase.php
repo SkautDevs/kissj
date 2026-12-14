@@ -37,6 +37,8 @@ use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentStatus;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
+use kissj\Telemetry\MetricName;
+use kissj\Telemetry\Metrics;
 use kissj\User\User;
 use kissj\User\UserLoginType;
 use kissj\User\UserRepository;
@@ -1478,5 +1480,27 @@ class AppTestCase extends TestCase
         }
 
         self::fail('The action was not refused with ' . $code);
+    }
+
+    /**
+     * @param array<string, string> $attributes
+     */
+    protected function expectOneCount(string $name, array $attributes = []): Metrics
+    {
+        $metrics = $this->createMock(Metrics::class);
+        $metrics->expects(self::once())
+            ->method('count')
+            ->willReturnCallback(
+                static function (MetricName $metricName, int $value, array $actualAttributes) use (
+                    $name,
+                    $attributes,
+                ): void {
+                    self::assertSame($name, $metricName->value);
+                    self::assertSame(1, $value);
+                    self::assertSame($attributes, $actualAttributes);
+                },
+            );
+
+        return $metrics;
     }
 }

@@ -25,8 +25,6 @@ use kissj\PdfGenerator\PdfGenerator;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolment;
 use kissj\Programme\ProgrammeEnrolmentService;
-use kissj\Telemetry\MetricName;
-use kissj\Telemetry\Metrics;
 use kissj\User\User;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
@@ -46,7 +44,6 @@ class ParticipantController extends AbstractController
         private readonly TechnicalTeamParticipantRepository $technicalTeamParticipantRepository,
         private readonly DealRepository $dealRepository,
         private readonly PdfGenerator $pdfGenerator,
-        private readonly Metrics $metrics,
         private readonly PaymentTransferService $paymentTransferService,
         private readonly ProgrammeEnrolmentService $programmeEnrolmentService,
         private readonly UserService $userService,
@@ -143,11 +140,6 @@ class ParticipantController extends AbstractController
             'userId' => $user->id,
             'fields' => $editedSlugs,
         ]);
-        $this->metrics->count(
-            MetricName::RegistrationsEditedAfterLock,
-            1,
-            ['role' => $participant->getRoleOrFail()->value],
-        );
 
         $this->flashMessages->success('flash.success.detailsSaved');
 
