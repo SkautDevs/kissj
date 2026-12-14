@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Programme;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Telemetry\MetricName;
@@ -26,10 +27,10 @@ readonly class ProgrammeEnrolmentService
     ) {
     }
 
-    public function enrol(Participant $participant, int $programmeId): ProgrammeEnrolmentResult
+    public function enrol(Participant $participant, int $programmeId): void
     {
-        $result = $this->programmeRepository->transactional(
-            function () use ($participant, $programmeId): ProgrammeEnrolmentResult {
+        $refusal = $this->programmeRepository->transactional(
+            function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
                 $this->participantRepository->lock($participant);
 
                 $refusal = $this->findSelfServiceRefusal(
@@ -45,162 +46,162 @@ readonly class ProgrammeEnrolmentService
                     $programme === null
                     || $programme->event->id !== $participant->getUserButNotNull()->event->id
                 ) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotFound);
+                    return ProgrammeEnrolmentRefusal::NotFound;
                 }
 
                 if ($programme->isAutoenrolled) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotPossible);
+                    return ProgrammeEnrolmentRefusal::NotPossible;
                 }
 
                 if ($programme->isForRole($participant->getRoleOrFail()) === false) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::WrongRole);
+                    return ProgrammeEnrolmentRefusal::WrongRole;
                 }
 
                 if ($programme->isForSubcamp($participant->getGroupSubcamp()) === false) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::WrongSubcamp);
+                    return ProgrammeEnrolmentRefusal::WrongSubcamp;
                 }
 
                 if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::AlreadyEnrolled);
+                    return ProgrammeEnrolmentRefusal::AlreadyEnrolled;
                 }
 
                 foreach ($this->programmeEnrolmentRepository->findActiveForParticipant($participant) as $existing) {
                     if ($programme->isExclusiveWith($existing->programme)) {
-                        return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::Conflict);
+                        return ProgrammeEnrolmentRefusal::Conflict;
                     }
                 }
 
                 $taken = $this->programmeEnrolmentRepository->countActiveForProgramme($programme);
                 if ($taken >= $programme->capacity) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::Full);
+                    return ProgrammeEnrolmentRefusal::Full;
                 }
 
                 $this->programmeEnrolmentRepository->create($programme, $participant);
 
-                return ProgrammeEnrolmentResult::success();
+                return null;
             },
         );
 
-        $this->countOutcome($participant, $result, MetricName::ProgrammesEnrolled);
-        if ($result->error === null) {
-            $this->logger->info(
-                'Enrolled participant in programme',
-                ['programmeId' => $programmeId, 'participantId' => $participant->id],
-            );
+        $this->countOutcome($participant, $refusal, MetricName::ProgrammesEnrolled);
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
-        return $result;
+        $this->logger->info(
+            'Enrolled participant in programme',
+            ['programmeId' => $programmeId, 'participantId' => $participant->id],
+        );
     }
 
-    public function withdraw(Participant $participant, int $programmeId): ProgrammeEnrolmentResult
+    public function withdraw(Participant $participant, int $programmeId): void
     {
         $refusal = $this->findSelfServiceRefusal($participant->getUserButNotNull());
         if ($refusal !== null) {
             $this->countOutcome($participant, $refusal, MetricName::ProgrammesWithdrawn);
 
-            return $refusal;
+            throw new RefusalException($refusal);
         }
 
-        $result = $this->programmeRepository->transactional(
-            function () use ($participant, $programmeId): ProgrammeEnrolmentResult {
+        $refusal = $this->programmeRepository->transactional(
+            function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
                 $programme = $this->programmeRepository->findWithLock($programmeId);
 
                 if (
                     $programme === null
                     || $programme->event->id !== $participant->getUserButNotNull()->event->id
                 ) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotFound);
+                    return ProgrammeEnrolmentRefusal::NotFound;
                 }
 
                 if ($programme->isAutoenrolled) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotPossible);
+                    return ProgrammeEnrolmentRefusal::NotPossible;
                 }
 
                 $enrolment = $this->programmeEnrolmentRepository->findActive($programme, $participant);
                 if ($enrolment === null) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotEnrolled);
+                    return ProgrammeEnrolmentRefusal::NotEnrolled;
                 }
 
                 $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
 
-                return ProgrammeEnrolmentResult::success();
+                return null;
             },
         );
 
-        $this->countOutcome($participant, $result, MetricName::ProgrammesWithdrawn);
-        if ($result->error === null) {
-            $this->logger->info(
-                'Withdrew participant from programme',
-                ['programmeId' => $programmeId, 'participantId' => $participant->id],
-            );
+        $this->countOutcome($participant, $refusal, MetricName::ProgrammesWithdrawn);
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
-        return $result;
+        $this->logger->info(
+            'Withdrew participant from programme',
+            ['programmeId' => $programmeId, 'participantId' => $participant->id],
+        );
     }
 
-    public function adminAssign(Programme $programme, Participant $participant): ProgrammeEnrolmentResult
+    public function adminAssign(Programme $programme, Participant $participant): void
     {
         if ($programme->isAutoenrolled) {
-            return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::AutoenrolledNoAssign);
+            throw new RefusalException(ProgrammeEnrolmentRefusal::AutoenrolledNoAssign);
         }
 
-        $result = $this->programmeRepository->transactional(
-            function () use ($programme, $participant): ProgrammeEnrolmentResult {
+        $refusal = $this->programmeRepository->transactional(
+            function () use ($programme, $participant): ?ProgrammeEnrolmentRefusal {
                 $this->participantRepository->lock($participant);
 
                 $user = $this->userRepository->get($participant->getUserButNotNull()->id);
                 if ($user->status === UserStatus::Cancelled) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::CancelledNoAssign);
+                    return ProgrammeEnrolmentRefusal::CancelledNoAssign;
                 }
 
                 if ($this->programmeRepository->findWithLock($programme->id) === null) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotFound);
+                    return ProgrammeEnrolmentRefusal::NotFound;
                 }
 
                 if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::AlreadyAssigned);
+                    return ProgrammeEnrolmentRefusal::AlreadyAssigned;
                 }
 
                 $this->programmeEnrolmentRepository->create($programme, $participant);
 
-                return ProgrammeEnrolmentResult::success('flash.success.programmeParticipantAssigned');
+                return null;
             },
         );
 
-        if ($result->error === null) {
-            $this->logger->info(
-                'Assigned participant to programme',
-                ['programmeId' => $programme->id, 'participantId' => $participant->id],
-            );
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
-        return $result;
+        $this->logger->info(
+            'Assigned participant to programme',
+            ['programmeId' => $programme->id, 'participantId' => $participant->id],
+        );
     }
 
-    public function adminRemove(Programme $programme, Participant $participant): ProgrammeEnrolmentResult
+    public function adminRemove(Programme $programme, Participant $participant): void
     {
-        $result = $this->programmeRepository->transactional(
-            function () use ($programme, $participant): ProgrammeEnrolmentResult {
+        $refusal = $this->programmeRepository->transactional(
+            function () use ($programme, $participant): ?ProgrammeEnrolmentRefusal {
                 $this->programmeRepository->findWithLock($programme->id);
                 $enrolment = $this->programmeEnrolmentRepository->findActive($programme, $participant);
                 if ($enrolment === null) {
-                    return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotAssigned);
+                    return ProgrammeEnrolmentRefusal::NotAssigned;
                 }
 
                 $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
 
-                return ProgrammeEnrolmentResult::success('flash.success.programmeParticipantRemoved');
+                return null;
             },
         );
 
-        if ($result->error === null) {
-            $this->logger->info(
-                'Removed participant from programme',
-                ['programmeId' => $programme->id, 'participantId' => $participant->id],
-            );
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
-        return $result;
+        $this->logger->info(
+            'Removed participant from programme',
+            ['programmeId' => $programme->id, 'participantId' => $participant->id],
+        );
     }
 
     public function freeAllProgrammes(Participant $participant): void
@@ -251,14 +252,14 @@ readonly class ProgrammeEnrolmentService
         return $this->findSelfServiceRefusal($participant->getUserButNotNull()) === null;
     }
 
-    private function findSelfServiceRefusal(User $user): ?ProgrammeEnrolmentResult
+    private function findSelfServiceRefusal(User $user): ?ProgrammeEnrolmentRefusal
     {
         if ($user->status !== UserStatus::Paid) {
-            return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::NotPaid);
+            return ProgrammeEnrolmentRefusal::NotPaid;
         }
 
         if ($user->event->isProgrammeEnrolmentOpen() === false) {
-            return ProgrammeEnrolmentResult::failure(ProgrammeEnrolmentError::Closed);
+            return ProgrammeEnrolmentRefusal::Closed;
         }
 
         return null;
@@ -266,12 +267,12 @@ readonly class ProgrammeEnrolmentService
 
     private function countOutcome(
         Participant $participant,
-        ProgrammeEnrolmentResult $result,
+        ?ProgrammeEnrolmentRefusal $refusal,
         MetricName $successMetric,
     ): void {
         $attributes = ['event' => $participant->getUserButNotNull()->event->slug];
 
-        if ($result->error === null) {
+        if ($refusal === null) {
             $this->metrics->count($successMetric, 1, $attributes);
 
             return;
@@ -280,7 +281,7 @@ readonly class ProgrammeEnrolmentService
         $this->metrics->count(
             MetricName::ProgrammesEnrolmentRefused,
             1,
-            [...$attributes, 'error' => $result->error->value, 'action' => $successMetric->value],
+            [...$attributes, 'error' => $refusal->value, 'action' => $successMetric->value],
         );
     }
 }

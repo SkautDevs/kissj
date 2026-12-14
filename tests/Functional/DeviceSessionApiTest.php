@@ -436,8 +436,20 @@ class DeviceSessionApiTest extends AppTestCase
         $section = $this->createSection($app, $event, true);
         $plain = $this->createProgramme($app, $event, $section);
 
-        $this->assertError($app, 'closed', '/v3/programme/' . $plain->id . '/enrol', $token);
-        $this->assertError($app, 'closed', '/v3/programme/' . $plain->id . '/withdraw', $token);
+        $this->assertError(
+            $app,
+            'closed',
+            'flash.warning.programmeEnrolmentClosed',
+            '/v3/programme/' . $plain->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'closed',
+            'flash.warning.programmeEnrolmentClosed',
+            '/v3/programme/' . $plain->id . '/withdraw',
+            $token,
+        );
 
         $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
         $autoenrolled = $this->createProgramme($app, $event, $section, autoenrolled: true);
@@ -449,25 +461,91 @@ class DeviceSessionApiTest extends AppTestCase
         $otherEvent = $this->getTypedTestEvent($app, 'default', self::OTHER_EVENT_SLUG);
         $foreign = $this->createProgramme($app, $otherEvent, $this->createSection($app, $otherEvent, false));
 
-        $this->assertError($app, 'notFound', '/v3/programme/99999999/enrol', $token);
-        $this->assertError($app, 'notFound', '/v3/programme/99999999/withdraw', $token);
-        $this->assertError($app, 'notFound', '/v3/programme/' . $foreign->id . '/enrol', $token);
-        $this->assertError($app, 'notFound', '/v3/programme/' . $deleted->id . '/enrol', $token);
-        $this->assertError($app, 'notFound', '/v3/programme/' . $deleted->id . '/withdraw', $token);
-        $this->assertError($app, 'notPossible', '/v3/programme/' . $autoenrolled->id . '/enrol', $token);
-        $this->assertError($app, 'notPossible', '/v3/programme/' . $autoenrolled->id . '/withdraw', $token);
-        $this->assertError($app, 'wrongRole', '/v3/programme/' . $guestOnly->id . '/enrol', $token);
-        $this->assertError($app, 'wrongSubcamp', '/v3/programme/' . $greenOnly->id . '/enrol', $token);
-        $this->assertError($app, 'notEnrolled', '/v3/programme/' . $plain->id . '/withdraw', $token);
+        $this->assertError($app, 'notFound', 'flash.error.programmeNotFound', '/v3/programme/99999999/enrol', $token);
+        $this->assertError(
+            $app,
+            'notFound',
+            'flash.error.programmeNotFound',
+            '/v3/programme/99999999/withdraw',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notFound',
+            'flash.error.programmeNotFound',
+            '/v3/programme/' . $foreign->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notFound',
+            'flash.error.programmeNotFound',
+            '/v3/programme/' . $deleted->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notFound',
+            'flash.error.programmeNotFound',
+            '/v3/programme/' . $deleted->id . '/withdraw',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notPossible',
+            'flash.warning.programmeNotPossible',
+            '/v3/programme/' . $autoenrolled->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notPossible',
+            'flash.warning.programmeNotPossible',
+            '/v3/programme/' . $autoenrolled->id . '/withdraw',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'wrongRole',
+            'flash.warning.programmeWrongRole',
+            '/v3/programme/' . $guestOnly->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'wrongSubcamp',
+            'flash.warning.programmeWrongSubcamp',
+            '/v3/programme/' . $greenOnly->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notEnrolled',
+            'flash.warning.programmeNotEnrolled',
+            '/v3/programme/' . $plain->id . '/withdraw',
+            $token,
+        );
 
         self::assertSame(
             200,
             $this->handle($app, '/v3/programme/' . $plain->id . '/enrol', $token, 'POST')->getStatusCode(),
         );
-        $this->assertError($app, 'alreadyEnrolled', '/v3/programme/' . $plain->id . '/enrol', $token);
+        $this->assertError(
+            $app,
+            'alreadyEnrolled',
+            'flash.warning.programmeAlreadyEnrolled',
+            '/v3/programme/' . $plain->id . '/enrol',
+            $token,
+        );
 
         $overlapping = $this->createProgramme($app, $event, $section);
-        $this->assertError($app, 'conflict', '/v3/programme/' . $overlapping->id . '/enrol', $token);
+        $this->assertError(
+            $app,
+            'conflict',
+            'flash.warning.programmeConflict',
+            '/v3/programme/' . $overlapping->id . '/enrol',
+            $token,
+        );
 
         $otherSection = $this->createSection($app, $event, false);
         $capped = $this->createProgramme($app, $event, $otherSection, capacity: 1);
@@ -477,17 +555,60 @@ class DeviceSessionApiTest extends AppTestCase
             200,
             $this->handle($app, '/v3/programme/' . $capped->id . '/enrol', $otherToken, 'POST')->getStatusCode(),
         );
-        $this->assertError($app, 'full', '/v3/programme/' . $capped->id . '/enrol', $token);
+        $this->assertError(
+            $app,
+            'full',
+            'flash.warning.programmeFull',
+            '/v3/programme/' . $capped->id . '/enrol',
+            $token,
+        );
 
         $this->setUserStatus($app, $participant, UserStatus::Open);
         $this->mutateEventForTest($app->getContainer(), $event, [
             'programmeEnrolmentStart' => DateTimeUtils::getDateTime('-2 hours'),
             'programmeEnrolmentEnd' => DateTimeUtils::getDateTime('-1 hour'),
         ]);
-        $this->assertError($app, 'notPaid', '/v3/programme/' . $capped->id . '/enrol', $token);
+        $this->assertError(
+            $app,
+            'notPaid',
+            'flash.warning.programmeNotPaid',
+            '/v3/programme/' . $capped->id . '/enrol',
+            $token,
+        );
         $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
-        $this->assertError($app, 'notPaid', '/v3/programme/' . $capped->id . '/enrol', $token);
-        $this->assertError($app, 'notPaid', '/v3/programme/' . $plain->id . '/withdraw', $token);
+        $this->assertError(
+            $app,
+            'notPaid',
+            'flash.warning.programmeNotPaid',
+            '/v3/programme/' . $capped->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'notPaid',
+            'flash.warning.programmeNotPaid',
+            '/v3/programme/' . $plain->id . '/withdraw',
+            $token,
+        );
+    }
+
+    public function testRefusedEnrolAnswersCodeAndMessage(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
+        $capped = $this->createProgramme($app, $event, $this->createSection($app, $event, false), capacity: 1);
+        $this->enrol($app, $capped, $this->createPaidIstOnEvent($app, $event, 'Takes the spot'));
+        $token = $this->createSession($app, $this->createPaidIstOnEvent($app, $event, 'Comes late'));
+        $path = '/v3/programme/' . $capped->id . '/enrol';
+
+        $response = $this->handle($app, $path, $token, 'POST');
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame(
+            ['error' => 'full', 'message' => $this->translate($app, 'flash.warning.programmeFull')],
+            $this->decodeJson($response),
+        );
     }
 
     public function testWriteWithoutSessionIs401BeforeAnyCode(): void
@@ -647,13 +768,20 @@ class DeviceSessionApiTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function assertError(App $app, string $code, string $path, string $token): void
+    private function assertError(App $app, string $code, string $translationKey, string $path, string $token): void
     {
         $response = $this->handle($app, $path, $token, 'POST');
 
         self::assertSame(400, $response->getStatusCode(), $code . ' on ' . $path);
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
-        self::assertSame('{"error":"' . $code . '"}', (string)$response->getBody(), $path);
+        self::assertSame(
+            [
+                'error' => $code,
+                'message' => $this->translate($app, $translationKey),
+            ],
+            $this->decodeJson($response),
+            $path,
+        );
     }
 
     /**
