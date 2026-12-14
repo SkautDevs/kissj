@@ -142,11 +142,6 @@ class AdminParticipantController extends AbstractController
             'role' => $participant->role?->value,
             'reason' => $reason,
         ]);
-        $this->metrics->count(
-            MetricName::RegistrationsDenied,
-            1,
-            ['role' => $participant->role->value ?? 'unknown role'],
-        );
 
         return $this->redirect($request, $response, 'admin-show-approving');
     }
