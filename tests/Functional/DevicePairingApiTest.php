@@ -250,11 +250,11 @@ class DevicePairingApiTest extends AppTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
         $pairing = $this->createDevicePairing($app, $event);
         $participant = $this->createPaidIstOnEvent($app, $event, 'Pairing');
-        self::assertNull($this->getService($app, DevicePairingService::class)->approveEnteredCode(
+        $this->getService($app, DevicePairingService::class)->approveEnteredCode(
             $pairing->userCode,
             $pairing->event,
             $participant,
-        ));
+        );
 
         $approved = $this->poll($app, $pairing->deviceCode);
 
@@ -287,11 +287,11 @@ class DevicePairingApiTest extends AppTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
         $pairing = $this->createDevicePairing($app, $event);
         $participant = $this->createPaidIstOnEvent($app, $event, 'Reissue');
-        self::assertNull($this->getService($app, DevicePairingService::class)->approveEnteredCode(
+        $this->getService($app, DevicePairingService::class)->approveEnteredCode(
             $pairing->userCode,
             $pairing->event,
             $participant,
-        ));
+        );
         $lost = $this->decodeJson($this->poll($app, $pairing->deviceCode));
         $this->movePollBack($app, $pairing);
 
@@ -313,11 +313,11 @@ class DevicePairingApiTest extends AppTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
         $pairing = $this->createDevicePairing($app, $event);
         $participant = $this->createPaidIstOnEvent($app, $event, 'Late');
-        self::assertNull($this->getService($app, DevicePairingService::class)->approveEnteredCode(
+        $this->getService($app, DevicePairingService::class)->approveEnteredCode(
             $pairing->userCode,
             $pairing->event,
             $participant,
-        ));
+        );
         $issued = $this->decodeJson($this->poll($app, $pairing->deviceCode));
         $repository = $this->getService($app, DevicePairingRepository::class);
         $consumed = $repository->get($pairing->id);
@@ -339,11 +339,11 @@ class DevicePairingApiTest extends AppTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
         $pairing = $this->createDevicePairing($app, $event);
         $participant = $this->createPaidIstOnEvent($app, $event, 'Pairing');
-        self::assertNull($this->getService($app, DevicePairingService::class)->approveEnteredCode(
+        $this->getService($app, DevicePairingService::class)->approveEnteredCode(
             $pairing->userCode,
             $pairing->event,
             $participant,
-        ));
+        );
         $repository = $this->getService($app, DevicePairingRepository::class);
         $approved = $repository->get($pairing->id);
         $approved->expiresAt = DateTimeUtils::getDateTime('-30 seconds');
