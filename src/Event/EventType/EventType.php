@@ -469,9 +469,17 @@ abstract class EventType
     /**
      * @return list<EventDeal>
      */
-    public function getEventDeals(Participant $participant): array
+    public function getEventDeals(ParticipantRole $role): array
     {
         return [];
+    }
+
+    public function isDealRequired(ParticipantRole $role, string $slug): bool
+    {
+        return array_any(
+            $this->getEventDeals($role),
+            static fn (EventDeal $eventDeal): bool => $eventDeal->slug === $slug,
+        );
     }
 
     public function getRosterTemplateName(): string

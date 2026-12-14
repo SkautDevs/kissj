@@ -7,7 +7,7 @@ namespace Tests\Unit\Event\EventType;
 use kissj\Event\ContentArbiter\AgeGroup;
 use kissj\Event\EventType\EventTypeDefault;
 use kissj\Event\EventType\Obrok\EventTypeObrok;
-use kissj\Participant\Troop\TroopLeader;
+use kissj\Participant\ParticipantRole;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 
@@ -248,12 +248,9 @@ class ObrokFieldsTest extends TestCase
         self::assertSame('Mental health and needs', $english['detail']['psychicalIssues']);
     }
 
-    public function testOffersNoDeals(): void
+    public function testPatrolParticipantHasNoDeals(): void
     {
-        $troopLeader = new TroopLeader();
-        $troopLeader->tieCode = 'ABC123';
-
-        self::assertSame([], (new EventTypeObrok())->getEventDeals($troopLeader));
+        self::assertSame([], (new EventTypeObrok())->getEventDeals(ParticipantRole::from('pp')));
     }
 
     public function testPrintedHandbookLabelPrefersPrint(): void
