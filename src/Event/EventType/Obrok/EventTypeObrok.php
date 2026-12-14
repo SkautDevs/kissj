@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Event\EventType\Obrok;
 
+use kissj\Deal\EventDeal;
 use kissj\Event\ContentArbiter\AgeGroup;
 use kissj\Event\ContentArbiterGuest;
 use kissj\Event\ContentArbiterIst;
@@ -14,10 +15,32 @@ use kissj\Event\ContentArbiterOrganizingTeam;
 use kissj\Event\EventType\EventType;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRole;
 use kissj\Participant\Troop\TroopLeader;
 
 class EventTypeObrok extends EventType
 {
+    /**
+     * @return list<EventDeal>
+     */
+    #[\Override]
+    public function getEventDeals(ParticipantRole $role): array
+    {
+        return match ($role) {
+            ParticipantRole::PatrolLeader,
+            ParticipantRole::TroopLeader,
+            ParticipantRole::TroopParticipant,
+            ParticipantRole::Ist,
+            ParticipantRole::OrganizingTeam,
+            ParticipantRole::TechnicalTeamLeader,
+            ParticipantRole::TechnicalTeamParticipant => [
+                new EventDeal(self::SLUG_SFH, 'https://skautdevs.github.io/sfh-velke-akce/obrok/'),
+            ],
+            ParticipantRole::PatrolParticipant,
+            ParticipantRole::Guest => [],
+        };
+    }
+
     #[\Override]
     public function getPrice(Participant $participant): int
     {

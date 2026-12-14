@@ -15,6 +15,7 @@ use kissj\Participant\Participant;
  * @property bool                   $isDone
  * @property DateTimeInterface|null $doneAt m:passThru(dateFromString|dateToString)
  * @property string                 $data
+ * @property string|null            $token
  *
  * @property Participant            $participant m:hasOne
  */
