@@ -69,7 +69,7 @@
                 {% endfor %}
             {% else %}
                 {# TODO fix for combination of participant deals with event deals #}
-                {% for eventDeal in event.eventType.getEventDeals(participant) %}
+                {% for eventDeal in event.eventType.getEventDeals(participant.getRoleOrFail()) %}
                     {{ eventDeal.slug }} ❌
                     <form
                             method="POST"

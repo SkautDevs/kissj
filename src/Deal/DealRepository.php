@@ -15,7 +15,7 @@ class DealRepository extends Repository
      */
     public function obtainAllDealsForParticipant(Participant $participant): array
     {
-        $eventDeals = $participant->getUserButNotNull()->event->eventType->getEventDeals($participant);
+        $eventDeals = $participant->getUserButNotNull()->event->eventType->getEventDeals($participant->getRoleOrFail());
         $allActiveDeals = [];
 
         foreach ($eventDeals as $eventDeal) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Event\EventType\Navigamus;
 
 use kissj\Application\DateTimeUtils;
+use kissj\Deal\EventDeal;
 use kissj\Event\ContentArbiterIst;
 use kissj\Event\ContentArbiterOrganizingTeam;
 use kissj\Event\ContentArbiterPatrolLeader;
@@ -13,6 +14,7 @@ use kissj\Event\ContentArbiter\ContentArbiterItem;
 use kissj\Event\EventType\EventType;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRole;
 use kissj\Participant\Patrol\PatrolLeader;
 
 class EventTypeNavigamus extends EventType
@@ -30,6 +32,27 @@ class EventTypeNavigamus extends EventType
         'detail.subcamp.green',
         'detail.subcamp.blue',
     ];
+
+    /**
+     * @return list<EventDeal>
+     */
+    #[\Override]
+    public function getEventDeals(ParticipantRole $role): array
+    {
+        return match ($role) {
+            ParticipantRole::PatrolLeader,
+            ParticipantRole::TroopLeader,
+            ParticipantRole::TroopParticipant,
+            ParticipantRole::Ist,
+            ParticipantRole::OrganizingTeam,
+            ParticipantRole::TechnicalTeamLeader,
+            ParticipantRole::TechnicalTeamParticipant => [
+                new EventDeal(self::SLUG_SFH, 'https://skautdevs.github.io/sfh-velke-akce/navigamus/'),
+            ],
+            ParticipantRole::PatrolParticipant,
+            ParticipantRole::Guest => [],
+        };
+    }
 
     public function getPrice(Participant $participant): int
     {
