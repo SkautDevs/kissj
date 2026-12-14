@@ -9,13 +9,24 @@ use PHPUnit\Framework\TestCase;
 
 class DevicePairingRefusalTest extends TestCase
 {
-    public function testEachRefusalHasItsWarning(): void
+    public function testEachRefusalHasItsCodeKeyStatusAndSeverity(): void
     {
-        self::assertSame(
-            'flash.warning.devicePairingTooManyAttempts',
-            DevicePairingRefusal::TooManyAttempts->flashKey(),
-        );
-        self::assertSame('flash.warning.devicePairingCodeInvalid', DevicePairingRefusal::InvalidCode->flashKey());
-        self::assertSame('flash.warning.devicePairingCodeUsed', DevicePairingRefusal::CodeAlreadyUsed->flashKey());
+        $expected = [
+            [
+                DevicePairingRefusal::TooManyAttempts,
+                'tooManyAttempts',
+                'flash.warning.devicePairingTooManyAttempts',
+                429,
+            ],
+            [DevicePairingRefusal::InvalidCode, 'invalidCode', 'flash.warning.devicePairingCodeInvalid', 400],
+            [DevicePairingRefusal::CodeAlreadyUsed, 'codeAlreadyUsed', 'flash.warning.devicePairingCodeUsed', 409],
+        ];
+
+        foreach ($expected as [$reason, $code, $key, $status]) {
+            self::assertSame($code, $reason->code());
+            self::assertSame($key, $reason->translationKey());
+            self::assertSame($status, $reason->httpStatus());
+            self::assertSame('warning', $reason->severity()->value);
+        }
     }
 }

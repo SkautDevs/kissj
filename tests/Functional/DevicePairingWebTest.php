@@ -8,8 +8,8 @@ use DateTimeInterface;
 use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\Device\DevicePairingAttemptRepository;
-use kissj\Device\DevicePairingRefusal;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
 use kissj\Device\DevicePairingStatus;
@@ -31,6 +31,7 @@ use kissj\User\UserStatus;
 use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
 use Slim\Exception\HttpMethodNotAllowedException;
@@ -42,7 +43,6 @@ class DevicePairingWebTest extends AppTestCase
     private const string TEST_EVENT_SLUG = 'test-event-slug';
     private const string PAIRING_PATH = '/v2/event/test-event-slug/participant/pairing';
     private const string DASHBOARD_PATH = '/v2/event/test-event-slug/participant/dashboard';
-    private const string DASHBOARD_RETRY_PATH = '/v2/event/test-event-slug/participant/dashboard?pairingRetry=1';
     private const string ADMIN_PROGRAMMES_PATH = '/v2/event/test-event-slug/admin/programmes';
     private const string PURGE_PATH = '/v2/event/test-event-slug/admin/programmes/pairings/purge';
 
@@ -73,8 +73,8 @@ class DevicePairingWebTest extends AppTestCase
         $this->setEventKey($app, 'pairing-web-event-key');
         $pairing = $this->createDevicePairing($app, $this->testEvent($app), '390157');
         $participant = $this->createPaidIstParticipant($app);
-        self::assertNull($this->getService($app, DevicePairingService::class)
-            ->approveEnteredCode('390157', $pairing->event, $participant));
+        $this->getService($app, DevicePairingService::class)
+            ->approveEnteredCode('390157', $pairing->event, $participant);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
@@ -91,26 +91,6 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString('id="devicePairing"', $body);
     }
 
-    public function testFailedCodeKeepsConnectAnotherFormOpen(): void
-    {
-        $app = $this->getTestApp();
-        $this->setEventKey($app, 'pairing-web-event-key');
-        $pairing = $this->createDevicePairing($app, $this->testEvent($app), '390157');
-        $participant = $this->createPaidIstParticipant($app);
-        self::assertNull($this->getService($app, DevicePairingService::class)
-            ->approveEnteredCode('390157', $pairing->event, $participant));
-        $app = $this->loginAs($app, $participant->getUserButNotNull());
-
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '000000']);
-
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        $retryRequest = $this->createRequest(self::DASHBOARD_PATH)->withQueryParams(['pairingRetry' => '1']);
-        $retryBody = (string)$app->handle($retryRequest)->getBody();
-        self::assertStringContainsString('<details open>', $retryBody);
-        $plainBody = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
-        self::assertStringContainsString('<details>', $plainBody);
-    }
-
     public function testDashboardWithoutEventAppUrlHasNoAppLink(): void
     {
         $this->setEnv('EVENT_APP_URL', '');
@@ -119,8 +99,8 @@ class DevicePairingWebTest extends AppTestCase
         $pairing = $this->createDevicePairing($app, $this->testEvent($app), '390157');
         $participant = $this->createPaidIstParticipant($app);
         $notConnected = $this->createPaidIstParticipant($app);
-        self::assertNull($this->getService($app, DevicePairingService::class)
-            ->approveEnteredCode('390157', $pairing->event, $participant));
+        $this->getService($app, DevicePairingService::class)
+            ->approveEnteredCode('390157', $pairing->event, $participant);
 
         $connectedApp = $this->loginAs($app, $participant->getUserButNotNull());
         $connectedBody = (string)$connectedApp->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
@@ -232,10 +212,18 @@ class DevicePairingWebTest extends AppTestCase
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '000000']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '000000']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeInvalid'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeInvalid',
+        );
         self::assertSame(1, $this->countAttempts($app, $participant));
     }
 
@@ -255,6 +243,8 @@ class DevicePairingWebTest extends AppTestCase
             $this->getService($app, Metrics::class),
             $this->getService($app, EnvSettings::class),
         );
+
+        $this->expectException(RefusalException::class);
 
         $service->approveEnteredCode('000000', $participant->getUserButNotNull()->event, $participant);
     }
@@ -277,7 +267,7 @@ class DevicePairingWebTest extends AppTestCase
 
         foreach (['48329', '48a291'] as $index => $entered) {
             $response = $this->post($app, self::PAIRING_PATH, ['code' => $entered]);
-            $this->assertRedirectsToDashboardWithFormOpen($response);
+            $this->assertRedirectedToLanding($app, $this->testEvent($app), $response);
             self::assertSame($index + 1, $this->countAttempts($app, $participant), $entered);
         }
     }
@@ -291,10 +281,18 @@ class DevicePairingWebTest extends AppTestCase
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '715302']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '715302']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeInvalid'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeInvalid',
+        );
         self::assertSame(1, $this->countAttempts($app, $participant));
     }
 
@@ -325,10 +323,18 @@ class DevicePairingWebTest extends AppTestCase
 
         $this->post($app, self::PAIRING_PATH, ['code' => '572940']);
         $this->flashed($app);
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '572940']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '572940']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeUsed'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeUsed',
+        );
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('approved', $stored->status->value);
         self::assertSame(0, $this->countAttempts($app, $participant));
@@ -344,10 +350,18 @@ class DevicePairingWebTest extends AppTestCase
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $this->getService($app, DevicePairingService::class)->start($event, $pairing->deviceId);
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '618304']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '618304']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeUsed'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeUsed',
+        );
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('replaced', $stored->status->value);
         self::assertNull($stored->participant);
@@ -362,12 +376,14 @@ class DevicePairingWebTest extends AppTestCase
         $intruder = $this->createPaidIstParticipant($app);
         $service = $this->getService($app, DevicePairingService::class);
 
-        self::assertNull($service->approveEnteredCode('407215', $pairing->event, $participant));
+        $service->approveEnteredCode('407215', $pairing->event, $participant);
 
-        self::assertSame(
-            DevicePairingRefusal::CodeAlreadyUsed,
-            $service->approveEnteredCode('407215', $pairing->event, $intruder),
-        );
+        try {
+            $service->approveEnteredCode('407215', $pairing->event, $intruder);
+            self::fail('The second participant was not refused');
+        } catch (RefusalException $exception) {
+            self::assertSame('codeAlreadyUsed', $exception->refusal->reason->code());
+        }
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('approved', $stored->status->value);
         self::assertSame($participant->id, $stored->participant?->id);
@@ -401,10 +417,18 @@ class DevicePairingWebTest extends AppTestCase
         $this->post($app, self::PAIRING_PATH, ['code' => '730915']);
         $this->flashed($app);
         $this->getService($app, DevicePairingService::class)->poll($pairing->deviceCode, $event);
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '730915']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730915']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeUsed'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeUsed',
+        );
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('consumed', $stored->status->value);
         self::assertSame(0, $this->countAttempts($app, $participant));
@@ -418,10 +442,18 @@ class DevicePairingWebTest extends AppTestCase
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '730916']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730916']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeUsed'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeUsed',
+        );
         self::assertSame(0, $this->countAttempts($app, $participant));
     }
 
@@ -458,10 +490,18 @@ class DevicePairingWebTest extends AppTestCase
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
-        $response = $this->post($app, self::PAIRING_PATH, ['code' => '730917']);
+        $followed = $this->requestFollowingRedirects(
+            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730917']),
+        );
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
-        self::assertContains($this->translate($app, 'flash.warning.devicePairingCodeInvalid'), $this->flashed($app));
+        $this->assertRefusedTo(
+            $app,
+            $followed,
+            $this->testEvent($app),
+            'dashboard',
+            'warning',
+            'flash.warning.devicePairingCodeInvalid',
+        );
         self::assertSame(1, $this->countAttempts($app, $participant));
     }
 
@@ -481,7 +521,7 @@ class DevicePairingWebTest extends AppTestCase
 
         $response = $this->post($app, self::PAIRING_PATH, ['code' => '730918']);
 
-        $this->assertRedirectsToDashboardWithFormOpen($response);
+        $this->assertRedirectedToLanding($app, $this->testEvent($app), $response);
         self::assertContains(
             $this->translate($app, 'flash.warning.devicePairingTooManyAttempts'),
             $this->flashed($app),
@@ -521,10 +561,11 @@ class DevicePairingWebTest extends AppTestCase
             $this->post($app, self::PAIRING_PATH, ['code' => '000000']);
         }
         $this->flashed($app);
+        self::assertSame(10, $this->countAttempts($app, $participant));
 
         $lockedOut = $this->post($app, self::PAIRING_PATH, ['code' => '935126']);
 
-        $this->assertRedirectsToDashboardWithFormOpen($lockedOut);
+        $this->assertRedirectedToLanding($app, $this->testEvent($app), $lockedOut);
         self::assertContains(
             $this->translate($app, 'flash.warning.devicePairingTooManyAttempts'),
             $this->flashed($app),
@@ -621,22 +662,25 @@ class DevicePairingWebTest extends AppTestCase
         self::assertSame(self::DASHBOARD_PATH, $response->getHeaderLine('Location'));
     }
 
-    private function assertRedirectsToDashboardWithFormOpen(ResponseInterface $response): void
-    {
-        self::assertSame(302, $response->getStatusCode());
-        self::assertSame(self::DASHBOARD_RETRY_PATH, $response->getHeaderLine('Location'));
-    }
-
     /**
      * @param App<ContainerInterface> $app
      * @param array<string, string> $body
      */
     private function post(App $app, string $path, array $body): ResponseInterface
     {
+        return $app->handle($this->postRequest($app, $path, $body));
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param array<string, string> $body
+     */
+    private function postRequest(App $app, string $path, array $body): ServerRequestInterface
+    {
         /** @var array<string, string> $csrf */
         $csrf = $this->getService($app, DevicePairingCsrfMiddleware::class)->generateToken();
 
-        return $app->handle($this->createRequest($path, 'POST', $body + $csrf));
+        return $this->createRequest($path, 'POST', $body + $csrf);
     }
 
     /**
