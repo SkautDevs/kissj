@@ -16,8 +16,6 @@ use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use kissj\Payment\PaymentStatus;
-use kissj\Telemetry\MetricName;
-use kissj\Telemetry\Metrics;
 use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserStatus;
@@ -36,7 +34,6 @@ class AdminPaymentController extends AbstractController
         private readonly AdminService $adminService,
         private readonly PaymentTransferService $paymentTransferService,
         private readonly UserRepository $userRepository,
-        private readonly Metrics $metrics,
     ) {
     }
 
@@ -181,7 +178,6 @@ class AdminPaymentController extends AbstractController
             'newPrice' => $newPrice,
             'reason' => $reason,
         ]);
-        $this->metrics->count(MetricName::PaymentsPriceChanged, 1);
 
         return $this->redirect($request, $response, 'admin-show-payments');
     }
@@ -261,7 +257,6 @@ class AdminPaymentController extends AbstractController
         $notice = $this->getParameterFromBody($request, 'notice', true);
         $this->paymentService->setBankPaymentPaired($bankPaymentId, $event);
         $this->logger->info('Bank payment marked as paired', ['bankPaymentId' => $bankPaymentId, 'notice' => $notice]);
-        $this->metrics->count(MetricName::PaymentsMarkedPaired, 1);
         $this->flashMessages->info('flash.info.markedAsPaired');
 
         return $this->redirect(
@@ -280,7 +275,6 @@ class AdminPaymentController extends AbstractController
     ): Response {
         $this->paymentService->setBankPaymentUnrelated($bankPaymentId, $event);
         $this->logger->info('Bank payment marked as unrelated', ['bankPaymentId' => $bankPaymentId]);
-        $this->metrics->count(MetricName::PaymentsMarkedUnrelated, 1);
         $this->flashMessages->info('flash.info.markedAsUnrelated');
 
         return $this->redirect(

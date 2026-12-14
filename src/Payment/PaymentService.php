@@ -343,6 +343,7 @@ class PaymentService
         $bankPayment = $this->bankPaymentRepository->getById($paymentId, $event);
         $bankPayment->status = BankPayment::STATUS_PAIRED;
         $this->bankPaymentRepository->persist($bankPayment);
+        $this->metrics->count(MetricName::PaymentsMarkedPaired, 1);
 
         return $bankPayment;
     }
@@ -352,6 +353,7 @@ class PaymentService
         $bankPayment = $this->bankPaymentRepository->getById($paymentId, $event);
         $bankPayment->status = BankPayment::STATUS_UNRELATED;
         $this->bankPaymentRepository->persist($bankPayment);
+        $this->metrics->count(MetricName::PaymentsMarkedUnrelated, 1);
 
         return $bankPayment;
     }

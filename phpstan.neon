@@ -46,6 +46,7 @@ rules:
 	- kissj\Phpstan\NoEnumValueInTestsRule
 	- kissj\Phpstan\StaticLogMessageRule
 	- kissj\Phpstan\FlashWriteOnlyInPresentersRule
+	- kissj\Phpstan\MetricsNotInControllersRule
 
 includes:
 	- phpstan-baseline.neon

@@ -18,8 +18,6 @@ use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\RoleChangeResult;
-use kissj\Telemetry\MetricName;
-use kissj\Telemetry\Metrics;
 use kissj\User\User;
 use kissj\User\UserStatus;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -33,7 +31,6 @@ class AdminParticipantController extends AbstractController
         private readonly ParticipantFileService $participantFileService,
         private readonly AdminService $adminService,
         private readonly SubcampAssignmentService $subcampAssignmentService,
-        private readonly Metrics $metrics,
     ) {
     }
 
@@ -182,18 +179,15 @@ class AdminParticipantController extends AbstractController
         /** @var array<string, string|null> $parsed */
         $parsed = $request->getParsedBody();
         $ca = $event->eventType->getContentArbiterForRole($participant->getRoleOrFail());
-        $this->participantService->addParamsIntoParticipant($participant, $parsed, $ca->getAllowedItems());
         $this->flashNotices(
             $this->participantFileService->handleUploadedFiles($participant, $request, $ca->getAllowedItems()),
         );
-
-        $this->participantRepository->persist($participant);
+        $this->participantService->changeDetailsByAdmin($participant, $parsed, $ca->getAllowedItems());
         $this->flashMessages->success('flash.success.detailsSaved');
         $this->logger->info('Participant details changed by user', [
             'participantId' => $participantId,
             'userId' => $user->id,
         ]);
-        $this->metrics->count(MetricName::ParticipantsAdminEdited, 1);
 
         return $this->redirect(
             $request,
