@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -209,13 +208,11 @@ class TroopLeaderApprovalTest extends AppTestCase
         $leader = $this->createClosedTroopLeader($app, $event);
         $this->createTiedTroopParticipant($app, $event, $leader, $participantStatus);
 
-        try {
-            $this->getService($app, ParticipantService::class)
-                ->approveRegistration($this->getFreshParticipant($app, $leader));
-            self::fail('Troop leader with unapproved troop participant was approved');
-        } catch (RefusalException $e) {
-            self::assertSame('troopParticipantsNotApproved', $e->refusal->reason->code());
-        }
+        $this->assertRefusedWith(
+            'troopParticipantsNotApproved',
+            fn () => $this->getService($app, ParticipantService::class)
+                ->approveRegistration($this->getFreshParticipant($app, $leader)),
+        );
 
         self::assertSame('closed', $this->freshStatus($app, $leader));
     }

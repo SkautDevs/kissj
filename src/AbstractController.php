@@ -6,7 +6,6 @@ namespace kissj;
 
 use DI\Attribute\Inject;
 use kissj\Authorization\CheckResult;
-use kissj\Authorization\DTO\ApiErrorDTO;
 use kissj\Authorization\Refusal;
 use kissj\Event\Event;
 use kissj\FileHandler\SaveFileHandler;
@@ -116,17 +115,6 @@ abstract class AbstractController
         return $response
             ->withHeader('Location', $this->getRouter($request)->urlFor('eventList', $arguments))
             ->withStatus(302);
-    }
-
-    // Writes the same 409 {"error", "message"} body as ApiRefusalMiddleware, for services that do not throw
-    // RefusalException yet. Delete it when PaymentService and programme enrolment throw refusals.
-    protected function conflictJsonResponse(Response $response, string $code, string $translationKey): Response
-    {
-        return $this->getResponseWithJson(
-            $response,
-            new ApiErrorDTO($code, $this->translator->trans($translationKey)),
-            409,
-        );
     }
 
     protected function getResponseWithJson(Response $response, object $json, int $statusCode = 200): Response

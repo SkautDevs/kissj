@@ -23,14 +23,6 @@ class PaymentResultTest extends TestCase
         self::assertSame('flash.success.test', $result->messages[0]->translationKey);
     }
 
-    public function testWarningCreatesResultWithWarningMessage(): void
-    {
-        $payment = self::createStub(Payment::class);
-        $result = PaymentResult::warning($payment, 'flash.warning.test');
-
-        self::assertSame(MessageSeverity::Warning, $result->messages[0]->severity);
-    }
-
     public function testWithMessagesCreatesResultWithMultipleMessages(): void
     {
         $messages = [

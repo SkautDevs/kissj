@@ -378,12 +378,10 @@ class DevicePairingWebTest extends AppTestCase
 
         $service->approveEnteredCode('407215', $pairing->event, $participant);
 
-        try {
-            $service->approveEnteredCode('407215', $pairing->event, $intruder);
-            self::fail('The second participant was not refused');
-        } catch (RefusalException $exception) {
-            self::assertSame('codeAlreadyUsed', $exception->refusal->reason->code());
-        }
+        $this->assertRefusedWith(
+            'codeAlreadyUsed',
+            fn () => $service->approveEnteredCode('407215', $pairing->event, $intruder),
+        );
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('approved', $stored->status->value);
         self::assertSame($participant->id, $stored->participant?->id);
