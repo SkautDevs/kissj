@@ -77,10 +77,3 @@ detail:
     notice-helptext: "Bereš s sebou děti do školky? Napiš sem jejich počet a věk, případně jméno partnera, pokud bude na akci. Vyplňuje jen jeden z rodičů. Údaje jsou orientační, finální přihlášení do školky proběhne blíž před akcí."
     parentalConsent: "Souhlas zákonného zástupce s účastí na akci"
     parentalConsent-helptext: "PDF nebo obrázek, max 10 MB. Vzor ke stažení najdeš na <a href=\"https://obrok.skaut.cz/souhlas\" target=\"_blank\">obrok.skaut.cz/souhlas</a>."
-
-deal:
-    sfh: "Safe From Harm"
-    sfh-missing: "Chybí Safe From Harm, prosím vyplň ho"
-    sfh-button: "Vyplnit dotazník Safe From Harm"
-    sfh-doneBadly: "Safe From Harm je vyplněn, ale bohužel nebyl vyplněn správně (%date%). Prosím zkus ho vyplnit znovu"
-    sfh-done: "Safe From Harm je vyplněn, děkujeme!"
