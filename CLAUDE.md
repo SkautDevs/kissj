@@ -90,6 +90,7 @@ created by SQL). A controller method lists the client types it accepts with `#[A
 **Services:**
 - Business rules and entity changes live in services. Controllers do not create, change or persist entities.
 - A service does not present. It never writes flash messages, redirects or builds a response. It returns a result or throws, and the controller presents the outcome.
+- Metrics are counted in the service method that makes the change, never in a controller.
 - A service method must be callable from both the web and the API.
 
 **Refusals:**

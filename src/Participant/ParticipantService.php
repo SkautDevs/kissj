@@ -76,6 +76,24 @@ readonly class ParticipantService
     ): Participant {
         $this->applyItemsFromParams($participant, $params, $editableItems);
         $this->participantRepository->persist($participant);
+        $this->metrics->count(
+            MetricName::RegistrationsEditedAfterLock,
+            1,
+            ['role' => $participant->getRoleOrFail()->value],
+        );
+
+        return $participant;
+    }
+
+    /**
+     * @param array<string, string|null> $params
+     * @param list<ContentArbiterItem>   $allowedItems
+     */
+    public function changeDetailsByAdmin(Participant $participant, array $params, array $allowedItems): Participant
+    {
+        $this->applyItemsFromParams($participant, $params, $allowedItems);
+        $this->participantRepository->persist($participant);
+        $this->metrics->count(MetricName::ParticipantsAdminEdited, 1);
 
         return $participant;
     }
@@ -484,6 +502,8 @@ readonly class ParticipantService
         } else {
             $this->mailer->sendPaymentPriceChanged($participant, $newPayment, $reason);
         }
+
+        $this->metrics->count(MetricName::PaymentsPriceChanged, 1);
 
         return $newPayment;
     }
