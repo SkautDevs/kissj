@@ -481,6 +481,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $paymentService = $this->getService($app, PaymentService::class);
 
         $senderUser = $this->createIst($app, $event);
+        $this->getService($app, UserService::class)->setUserClosed($senderUser);
         $sender = $participantRepository->getParticipantFromUser($senderUser);
         $participantService->approveRegistration($sender);
         $payment = $participantRepository->getParticipantFromUser($senderUser)->getPayments()[0];
@@ -488,6 +489,7 @@ class PaymentTransferServiceTest extends AppTestCase
         $from = $participantRepository->getParticipantFromUser($senderUser);
 
         $recipientUser = $this->createIst($app, $event);
+        $this->getService($app, UserService::class)->setUserClosed($recipientUser);
         $recipient = $participantRepository->getParticipantFromUser($recipientUser);
         $participantService->approveRegistration($recipient);
         $to = $participantRepository->getParticipantFromUser($recipientUser);
