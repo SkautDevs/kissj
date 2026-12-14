@@ -21,16 +21,11 @@ class DevicePairingController extends AbstractController
 
     public function pair(Request $request, Response $response, Event $event, User $user): Response
     {
-        $refusal = $this->devicePairingService->approveEnteredCode(
+        $this->devicePairingService->approveEnteredCode(
             $this->getParameterFromBody($request, 'code'),
             $event,
             $this->participantRepository->getParticipantFromUser($user),
         );
-        if ($refusal !== null) {
-            $this->flashMessages->warning($refusal->flashKey());
-
-            return $this->redirect($request, $response, 'dashboard', [], ['pairingRetry' => '1']);
-        }
 
         $this->flashMessages->success('flash.success.devicePaired');
 

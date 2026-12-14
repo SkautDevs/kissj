@@ -90,7 +90,6 @@ class ParticipantController extends AbstractController
             : null;
         if ($devicePairingAvailable) {
             $templateData['connectedDevices'] = $this->devicePairingService->countConnectedDevices($participant);
-            $templateData['pairingFormOpen'] = ($request->getQueryParams()['pairingRetry'] ?? null) === '1';
         }
         $templateData['csrfName'] = $csrfName;
         $templateData['csrfValue'] = $csrfValue;
