@@ -57,7 +57,6 @@ use kissj\Programme\Image\ProgrammeImageController;
 use kissj\Programme\Place\ProgrammePlaceAdminController;
 use kissj\Programme\ProgrammeAdminController;
 use kissj\Programme\ProgrammeApiController;
-use kissj\Programme\ProgrammeJsonController;
 use kissj\Programme\ProgrammeSectionAdminController;
 use kissj\Skautis\SkautisController;
 use kissj\User\UserController;
@@ -799,14 +798,6 @@ class Route
                             ->setName('admin-confirm-payment-json');
                     });
                 })->add(AdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
-
-                $app->group('/admin/programmes', function (RouteCollectorProxy $app) {
-                    $app->post('/{programmeId}/assign/{participantId}', ProgrammeJsonController::class . '::assign')
-                        ->setName('admin-programme-assign-json');
-
-                    $app->post('/{programmeId}/remove/{participantId}', ProgrammeJsonController::class . '::remove')
-                        ->setName('admin-programme-remove-json');
-                })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
             })->add(ApiEventRequiredMiddleware::class);
         })->add(ApiRefusalMiddleware::class);
 
