@@ -148,6 +148,7 @@
                                                     class="material-icons">edit_calendar</i></a>
                                     {% endif %}
                                 {% endif %}
+                                {% include 'widgets/memberDeals.twig' with {'deals': memberDeals[p.id] ?? []} %}
                             {% elseif person is TroopLeader %}
                                 {% set participantUserStatus = p.user.status.value %}
                                 <span class="{% if participantUserStatus == 'open' %}highlight{% endif %}">
@@ -168,6 +169,7 @@
                                     <a href="{{ url_for('tp-showUntie', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
                                                 class="material-icons">delete</i></a>
                                 {% endif %}
+                                {% include 'widgets/memberDeals.twig' with {'deals': memberDeals[p.id] ?? []} %}
                             {% endif %}
                         </li>
                         {% set count = count + 1 %}

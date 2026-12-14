@@ -12,6 +12,7 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\Troop\TroopParticipant;
 use kissj\AbstractController;
+use kissj\Deal\DealService;
 use kissj\Event\Event;
 use kissj\Participant\ParticipantFileService;
 use kissj\Participant\ParticipantRepository;
@@ -31,6 +32,7 @@ class AdminParticipantController extends AbstractController
         private readonly ParticipantFileService $participantFileService,
         private readonly AdminService $adminService,
         private readonly SubcampAssignmentService $subcampAssignmentService,
+        private readonly DealService $dealService,
     ) {
     }
 
@@ -321,6 +323,7 @@ class AdminParticipantController extends AbstractController
     #[AllowIstAdmin]
     #[AllowContingentAdmins]
     public function mendParticipant(
+        Request $request,
         Response $response,
         Event $event,
         int $participantId,
@@ -333,6 +336,7 @@ class AdminParticipantController extends AbstractController
             [
                 'participant' => $participant,
                 'ca' => $event->eventType->getContentArbiterForRole($participant->getRoleOrFail()),
+                'deals' => $this->dealService->getDealsForAdmin($participant, $this->getPublicBaseUrl($request)),
             ],
         );
     }

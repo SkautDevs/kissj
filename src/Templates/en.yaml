@@ -76,8 +76,15 @@ dashboard:
     lockRegistration: "Lock registration"
     downloadReceipt: "Download receipt in PDF"
 deal:
-    fillAgain: "Filled it in wrong? Fill it in again"
-    filledAt: "filled %date%"
+    doneAt: "done %date%"
+    statusDone: "done"
+    statusMissing: "missing"
+    memberLink: "link for the member"
+    sfh: "Safe From Harm"
+    sfh-missing: "Complete the Safe From Harm training before the event"
+    sfh-button: "Start the training"
+    sfh-done: "You have completed the Safe From Harm training, thank you!"
+    sfh-again: "Go through it again"
 changeDetails:
     editDetails: "Edit details"
     editDetailsAfterLock: "Edit details"
@@ -701,6 +708,7 @@ mend-admin:
     headline: "Participant detail"
     leave: "Leave from event"
     setDealAsDone: "Set deal as completed"
+    dealLink: "link for the participant"
     swapLeader: "Promote participant to leader"
     tieCode: "Personal code"
     uncancelParticipant: "Mark participant as going, from state when he is not going"
@@ -1068,6 +1076,7 @@ flash:
         devicePairingCodeInvalid: "The code does not match or has already expired."
         devicePairingCodeUsed: "This code has already been used."
         devicePairingTooManyAttempts: "Too many failed attempts. Try again in an hour."
+        dealUnknown: "The participant does not have this deal"
     error:
         actionFailed: "Action failed. Please try again."
         adminOnly: "Sorry bro, admins only"

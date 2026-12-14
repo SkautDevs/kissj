@@ -15,7 +15,7 @@ use kissj\Event\Event;
 class DealController extends AbstractController
 {
     public function __construct(
-        private readonly DealRepository $dealRepository,
+        private readonly DealService $dealService,
         private readonly ParticipantRepository $participantRepository,
     ) {
     }
@@ -30,7 +30,7 @@ class DealController extends AbstractController
         string $dealSlug,
     ): Response {
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
-        $this->dealRepository->setDealAsDone($participant, $dealSlug);
+        $this->dealService->markAsDoneByAdmin($participant, $dealSlug);
 
         return $this->redirect(
             $request,

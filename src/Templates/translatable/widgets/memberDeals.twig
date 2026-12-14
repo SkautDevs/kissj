@@ -1,0 +1,12 @@
+{% for deal in deals %}
+    <br/>
+    {{ ('deal.' ~ deal.slug)|trans }}:
+    {% if deal.isDone %}
+        ✅ {{ 'deal.statusDone'|trans }}
+    {% else %}
+        ❌ {{ 'deal.statusMissing'|trans }}
+    {% endif %}
+    {% if deal.link is not null %}
+        <a href="{{ deal.link }}" target="_blank" rel="noopener">{{ 'deal.memberLink'|trans }}</a>
+    {% endif %}
+{% endfor %}

@@ -15,6 +15,7 @@ use kissj\BankPayment\BankPaymentRepository;
 use kissj\BankPayment\FioBankPaymentService;
 use kissj\BankPayment\FioBankReaderFactory;
 use kissj\BankPayment\TatraBankPaymentService;
+use kissj\Deal\DealService;
 use kissj\Device\DeviceApiController;
 use kissj\Device\DevicePairingAttemptRepository;
 use kissj\Device\DevicePairingController;
@@ -263,6 +264,7 @@ class Settings
             ContentArbiterTroopLeader::class => autowire(),
             ContentArbiterTroopParticipant::class => autowire(),
             ContextMiddleware::class => autowire(),
+            DealService::class => autowire(),
             DeviceApiController::class => autowire(),
             DevicePairingAllowedOnlyMiddleware::class => autowire(),
             DevicePairingAttemptRepository::class => autowire(),

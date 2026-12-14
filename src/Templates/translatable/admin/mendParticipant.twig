@@ -54,32 +54,21 @@
             {% endif %}
             <br/>
             <br/>
-            {% if participant.deals %}
-                -
-                {% for participantDeal in participant.deals %}
-                    {{ participantDeal.slug }}{% if not participantDeal.isDone %}
+            {% for deal in deals %}
+                {{ deal.slug }}{% if deal.isDone %} ✅{% else %}
                     ❌
                     <form
                             method="POST"
-                            action="{{ url_for('admin-set-deal-as-done', {'eventSlug': event.slug, 'participantId': participant.id, 'dealSlug': participantDeal.slug}) }}"
+                            action="{{ url_for('admin-set-deal-as-done', {'eventSlug': event.slug, 'participantId': participant.id, 'dealSlug': deal.slug}) }}"
                     >
                         <input type="submit" class="btn btn-mini" value="{{ 'mend-admin.setDealAsDone' | trans }}">
                     </form>
-                {% else %} ✅{% endif %}{{ not loop.last ? ' | ' }}
-                {% endfor %}
-            {% else %}
-                {# TODO fix for combination of participant deals with event deals #}
-                {% for eventDeal in event.eventType.getEventDeals(participant.getRoleOrFail()) %}
-                    {{ eventDeal.slug }} ❌
-                    <form
-                            method="POST"
-                            action="{{ url_for('admin-set-deal-as-done', {'eventSlug': event.slug, 'participantId': participant.id, 'dealSlug': eventDeal.slug}) }}"
-                    >
-                        <input type="submit" class="btn btn-mini" value="{{ 'mend-admin.setDealAsDone' | trans }}">
-                    </form>
-                    {{ not loop.last ? ' | ' }}
-                {% endfor %}
-            {% endif %}
+                {% endif %}
+                {% if deal.link is not null %}
+                    <a href="{{ deal.link }}">{{ 'mend-admin.dealLink' | trans }}</a>
+                {% endif %}
+                {{ not loop.last ? ' | ' }}
+            {% endfor %}
         </div>
         <br/>
         {% include 'widgets/paymentList.twig' with {'payments': participant.getPayments} %}

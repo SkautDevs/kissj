@@ -75,10 +75,3 @@ detail:
     notice-helptext: "Are you bringing children to the kindergarten? Write their number and ages here, and your partner's name if they will be at the event. Only one of the parents fills this in. The details are indicative, the final kindergarten registration will happen closer to the event."
     parentalConsent: "Parental consent for participation in the event"
     parentalConsent-helptext: "PDF or image, max 10 MB. You can download the template at <a href=\"https://obrok.skaut.cz/souhlas\" target=\"_blank\">obrok.skaut.cz/souhlas</a>."
-
-deal:
-    sfh: "Safe From Harm"
-    sfh-missing: "Safe From Harm is missing, please fill it in"
-    sfh-button: "Fill in the Safe From Harm questionnaire"
-    sfh-doneBadly: "Safe From Harm is filled in, but unfortunately not correctly (%date%). Please try to fill it in again"
-    sfh-done: "Safe From Harm is filled in, thank you!"

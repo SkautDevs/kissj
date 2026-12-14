@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use kissj\Deal\DealRepository;
+use kissj\Application\DateTimeUtils;
+use kissj\Deal\DealService;
 use kissj\Event\EventRepository;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\Ist\IstRepository;
@@ -39,13 +40,18 @@ class DealTest extends AppTestCase
         $app = $this->getTestApp();
         $container = $this->getContainer($app);
         $this->setCejEventType($container);
+        $this->mutateEventForTest(
+            $container,
+            $this->getTestSlugEvent($this->getService($app, EventRepository::class)),
+            ['endDay' => DateTimeUtils::getDateTime('+10 days')],
+        );
         $ist = $this->createCejIst($container, 'deal-no-forms-test');
 
         $response = $this->loadDashboardAs($ist);
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringNotContainsString('docs.google.com/forms', (string)$response->getBody());
-        self::assertSame([], $this->getDealRepository($container)->obtainAllDealsForParticipant($ist));
+        self::assertSame([], $this->getDealService($container)->getOfferedDeals($ist, 'http://localhost'));
     }
 
     /**
@@ -101,12 +107,12 @@ class DealTest extends AppTestCase
         return $istRepository->get($ist->id);
     }
 
-    private function getDealRepository(ContainerInterface $container): DealRepository
+    private function getDealService(ContainerInterface $container): DealService
     {
-        /** @var DealRepository $dealRepository */
-        $dealRepository = $container->get(DealRepository::class);
+        /** @var DealService $dealService */
+        $dealService = $container->get(DealService::class);
 
-        return $dealRepository;
+        return $dealService;
     }
 
     private function getIstRepository(ContainerInterface $container): IstRepository
