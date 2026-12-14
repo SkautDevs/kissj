@@ -125,7 +125,6 @@ use kissj\Programme\ProgrammeAdminController;
 use kissj\Programme\ProgrammeApiController;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
-use kissj\Programme\ProgrammeJsonController;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSectionAdminController;
 use kissj\Programme\ProgrammeSectionRepository;
@@ -324,7 +323,6 @@ class Settings
             ProgrammeImageRepository::class => autowire(),
             ProgrammeImageService::class => autowire(),
             ProgrammeImportService::class => autowire(),
-            ProgrammeJsonController::class => autowire(),
             ProgrammePlaceAdminController::class => autowire(),
             ProgrammePlaceRepository::class => autowire(),
             ProgrammePlaceService::class => autowire(),

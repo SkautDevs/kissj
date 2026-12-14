@@ -485,28 +485,6 @@ class GuardRefusalTest extends AppTestCase
         self::assertSame([], $_SESSION['flashMessages'] ?? []);
     }
 
-    public function testParticipantOnProgrammeAdminApiRouteIsRefused(): void
-    {
-        $app = $this->getTestApp();
-        $event = $this->getTestEvent($app);
-        $participant = $this->createParticipantWithRole($app->getContainer(), 'ist', $event);
-        $this->logIn($participant);
-
-        $response = $this->handleApi(
-            $app,
-            'admin-programme-assign-json',
-            $event,
-            ['programmeId' => '1', 'participantId' => (string)$participant->id],
-        );
-
-        self::assertSame(403, $response->getStatusCode());
-        self::assertSame(
-            ['error' => 'programmeAdminOnly', 'message' => $this->translate($app, 'flash.error.programmeAdminOnly')],
-            $this->decodeJson($response),
-        );
-        self::assertSame([], $_SESSION['flashMessages'] ?? []);
-    }
-
     /**
      * @return iterable<string, array{string, string, string, string}>
      */
