@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 2.0.0
+  version: 2.1.0
 paths:
   /v3/kissj/health:
     get:
@@ -559,11 +559,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
-          description: 'The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full.'
+          description: 'The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant. alreadyEnrolled: the participant already has the programme. conflict: it overlaps with a programme of the same exclusive section the participant has. full: no capacity is left.'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProgrammeApiErrorDTO'
+                $ref: '#/components/schemas/ApiErrorDTO'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -593,11 +593,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
-          description: 'The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, notEnrolled.'
+          description: 'The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, notEnrolled. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. notEnrolled: the participant does not have the programme.'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProgrammeApiErrorDTO'
+                $ref: '#/components/schemas/ApiErrorDTO'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -648,6 +648,18 @@ components:
           example: ok
       required:
         - status
+    ApiErrorDTO:
+      type: object
+      properties:
+        error:
+          type: string
+          description: 'Code of the refusal. Each operation lists its codes.'
+        message:
+          type: string
+          description: 'The refusal as a text for a person. Its language is not negotiated yet: for now it is Czech.'
+      required:
+        - error
+        - message
     DeviceApiOkDTO:
       type: object
       properties:
@@ -1148,25 +1160,6 @@ components:
       required:
         - start
         - end
-    ProgrammeApiErrorDTO:
-      type: object
-      properties:
-        error:
-          type: string
-          description: 'Code of the refusal. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant. alreadyEnrolled and notEnrolled: the participant already has, or does not have, the programme. conflict: it overlaps with a programme of the same exclusive section the participant has. full: no capacity is left.'
-          enum:
-            - notPaid
-            - closed
-            - notFound
-            - notPossible
-            - wrongRole
-            - wrongSubcamp
-            - alreadyEnrolled
-            - notEnrolled
-            - conflict
-            - full
-      required:
-        - error
     ProgrammeApiImageDTO:
       type: object
       properties:

@@ -31,9 +31,9 @@ class ProgrammeEnrolmentMigrationTest extends AppTestCase
         $active = $this->persistProgramme($app, $event, '2027-06-05 10:00');
         $withdrawn = $this->persistProgramme($app, $event, '2027-06-06 10:00');
         $ist = $this->createPaidIst($app->getContainer(), 'Migrated', 'Enrolment');
-        self::assertNull($service->enrol($ist, $active->id)->error);
-        self::assertNull($service->enrol($ist, $withdrawn->id)->error);
-        self::assertNull($service->withdraw($ist, $withdrawn->id)->error);
+        $service->enrol($ist, $active->id);
+        $service->enrol($ist, $withdrawn->id);
+        $service->withdraw($ist, $withdrawn->id);
 
         $rowsBefore = $this->fetchDeletedAtOfParticipant($connection, 'programme_enrolment', $ist->id);
         $startBefore = $this->fetchEventColumn($connection, 'programme_enrolment_start', $event->id);
@@ -106,7 +106,7 @@ class ProgrammeEnrolmentMigrationTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app, $event->slug);
         $programme = $this->persistProgramme($app, $event, '2027-06-05 10:00');
         $ist = $this->createPaidIst($app->getContainer(), 'Cascaded', 'Enrolment');
-        self::assertNull($service->enrol($ist, $programme->id)->error);
+        $service->enrol($ist, $programme->id);
 
         $this->runPhinx(['command' => 'rollback', '--target' => self::PREVIOUS_MIGRATION_VERSION]);
         $this->runPhinx(['command' => 'migrate']);

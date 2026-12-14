@@ -8,12 +8,12 @@ use kissj\AbstractController;
 use kissj\ApiClient\AcceptsApiClients;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\DTO\ApiErrorDTO;
 use kissj\Event\Event;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentWindowDTO;
-use kissj\Programme\DTO\ProgrammeApiErrorDTO;
 use kissj\Programme\DTO\ProgrammeApiImageDTO;
 use kissj\Programme\DTO\ProgrammeApiListDTO;
 use kissj\Programme\DTO\ProgrammeApiOkDTO;
@@ -132,8 +132,13 @@ class ProgrammeApiController extends AbstractController
                 response: 400,
                 description: 'The enrolment is refused. The error is the first that applies, in this order:'
                     . ' notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled,'
-                    . ' conflict, full.',
-                content: new OA\Schema(ref: ProgrammeApiErrorDTO::class),
+                    . ' conflict, full. notPaid: the participant has not paid. closed: the enrolment window is not'
+                    . ' set or now is outside it. notFound: the event has no such programme or it is deleted.'
+                    . ' notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is'
+                    . ' not meant for the role or subcamp of the participant. alreadyEnrolled: the participant'
+                    . ' already has the programme. conflict: it overlaps with a programme of the same exclusive'
+                    . ' section the participant has. full: no capacity is left.',
+                content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
@@ -142,10 +147,9 @@ class ProgrammeApiController extends AbstractController
     #[AcceptsApiClients(ApiClientType::Event)]
     public function enrol(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
-        return $this->presentEnrolmentResult(
-            $response,
-            $this->programmeEnrolmentService->enrol($sessionParticipant, $programmeId),
-        );
+        $this->programmeEnrolmentService->enrol($sessionParticipant, $programmeId);
+
+        return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
     }
 
     #[OA\Operation\Post(
@@ -169,8 +173,11 @@ class ProgrammeApiController extends AbstractController
             new OA\Response(
                 response: 400,
                 description: 'The withdrawal is refused. The error is the first that applies, in this order:'
-                    . ' notPaid, closed, notFound, notPossible, notEnrolled.',
-                content: new OA\Schema(ref: ProgrammeApiErrorDTO::class),
+                    . ' notPaid, closed, notFound, notPossible, notEnrolled. notPaid: the participant has not paid.'
+                    . ' closed: the enrolment window is not set or now is outside it. notFound: the event has no'
+                    . ' such programme or it is deleted. notPossible: the programme is autoenrolled. notEnrolled:'
+                    . ' the participant does not have the programme.',
+                content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
@@ -179,10 +186,9 @@ class ProgrammeApiController extends AbstractController
     #[AcceptsApiClients(ApiClientType::Event)]
     public function withdraw(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
-        return $this->presentEnrolmentResult(
-            $response,
-            $this->programmeEnrolmentService->withdraw($sessionParticipant, $programmeId),
-        );
+        $this->programmeEnrolmentService->withdraw($sessionParticipant, $programmeId);
+
+        return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
     }
 
     #[OA\Operation\Get(
@@ -368,15 +374,6 @@ class ProgrammeApiController extends AbstractController
             $place->lat === null ? null : (float)$place->lat,
             $place->lng === null ? null : (float)$place->lng,
         );
-    }
-
-    private function presentEnrolmentResult(Response $response, ProgrammeEnrolmentResult $result): Response
-    {
-        if ($result->error === null) {
-            return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
-        }
-
-        return $this->getResponseWithJson($response, new ProgrammeApiErrorDTO($result->error->value), 400);
     }
 
     private function presentEnrolmentWindow(Event $event): ProgrammeApiEnrolmentWindowDTO

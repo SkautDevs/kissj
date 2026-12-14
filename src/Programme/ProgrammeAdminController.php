@@ -255,8 +255,8 @@ class ProgrammeAdminController extends AbstractController
             return $this->redirectToDetail($request, $response, $programmeId);
         }
 
-        $result = $this->programmeEnrolmentService->adminAssign($programme, $participant);
-        $this->flash($result);
+        $this->programmeEnrolmentService->adminAssign($programme, $participant);
+        $this->flashMessages->success('flash.success.programmeParticipantAssigned');
 
         return $this->redirectToDetail($request, $response, $programmeId);
     }
@@ -270,21 +270,10 @@ class ProgrammeAdminController extends AbstractController
     ): Response {
         $programme = $this->programmeRepository->getActiveById($programmeId, $event);
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
-        $result = $this->programmeEnrolmentService->adminRemove($programme, $participant);
-        $this->flash($result);
+        $this->programmeEnrolmentService->adminRemove($programme, $participant);
+        $this->flashMessages->success('flash.success.programmeParticipantRemoved');
 
         return $this->redirectToDetail($request, $response, $programmeId);
-    }
-
-    private function flash(ProgrammeEnrolmentResult $result): void
-    {
-        if ($result->error === null) {
-            $this->flashMessages->success($result->flashKey());
-
-            return;
-        }
-
-        $this->flashMessages->warning($result->flashKey());
     }
 
     private function renderImport(

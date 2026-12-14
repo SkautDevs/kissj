@@ -60,7 +60,8 @@ Programme enrolment in eventApp:
 
 1. Call `programme-api-list` to show the sections, places and programmes and the enrolment window.
 2. Call `programme-api-participant-by-session` to show the participant and the programmes they are enrolled in.
-3. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. A refusal answers 400 with an error code.
+3. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. A refusal answers 400 with `error`,
+   a code listed in the operation, and `message`, a text for a person.
 4. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
    `participant-api-roles` or `participant-api-subcamps`.
 5. Load the images of programmes directly from the URLs in the list.
