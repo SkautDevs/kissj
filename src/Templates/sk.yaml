@@ -76,8 +76,15 @@ dashboard:
     lockRegistration: "Uzamknúť registráciu"
     downloadReceipt: "Stiahnuť potvrdenie o zaplatení v PDF"
 deal:
-    fillAgain: "Vyplnené zle? Vyplňte znova"
-    filledAt: "vyplnené %date%"
+    doneAt: "splnené %date%"
+    statusDone: "splnené"
+    statusMissing: "chýba"
+    memberLink: "odkaz pre člena"
+    sfh: "Safe From Harm"
+    sfh-missing: "Pred akciou si prejdi školenie Safe From Harm"
+    sfh-button: "Spustiť školenie"
+    sfh-done: "Školenie Safe From Harm máš za sebou, ďakujeme!"
+    sfh-again: "Prejsť znova"
 changeDetails:
     editDetails: "Upraviť údaje"
     editDetailsAfterLock: "Upraviť údaje"
@@ -701,6 +708,7 @@ mend-admin:
     headline: "Detail účastníka"
     leave: "Odchod z akcie"
     setDealAsDone: "Označiť deal ako splnený"
+    dealLink: "odkaz pre účastníka"
     swapLeader: "Povýšiť účastníka na vedúceho"
     tieCode: "Osobný kód"
     uncancelParticipant: "Označiť účastníka, že opäť príde"
@@ -1067,6 +1075,7 @@ flash:
         devicePairingCodeInvalid: "Kód nesedí alebo už vypršal."
         devicePairingCodeUsed: "Tento kód už bol použitý."
         devicePairingTooManyAttempts: "Príliš veľa neúspešných pokusov. Skús to o hodinu."
+        dealUnknown: "Túto úlohu účastník nemá"
     error:
         actionFailed: "Akcia zlyhala. Skúste to prosím znova."
         adminOnly: "Sorry bro, sem môžu len admini"

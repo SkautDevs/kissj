@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Export;
 
+use kissj\Deal\Deal;
 use kissj\Event\Event;
 use kissj\Orm\Order;
 use kissj\Participant\Guest\Guest;
@@ -416,6 +417,14 @@ readonly class ExportService
                 $part = sprintf('%s=pending', $deal->slug);
             }
             $parts[] = $part;
+        }
+
+        $dealSlugsWithRow = array_map(static fn (Deal $deal): string => $deal->slug, $participant->deals);
+        $eventType = $participant->getUserButNotNull()->event->eventType;
+        foreach ($eventType->getEventDeals($participant->getRoleOrFail()) as $eventDeal) {
+            if (in_array($eventDeal->slug, $dealSlugsWithRow, true) === false) {
+                $parts[] = sprintf('%s=pending', $eventDeal->slug);
+            }
         }
 
         return implode(' | ', $parts);

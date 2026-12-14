@@ -6,7 +6,7 @@ namespace kissj\Participant;
 
 use Exception;
 use kissj\AbstractController;
-use kissj\Deal\Deal;
+use kissj\Deal\ParticipantDeal;
 use kissj\Device\DevicePairingService;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
@@ -20,7 +20,7 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamParticipantRepository;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
 use kissj\Participant\Troop\TroopParticipantRepository;
-use kissj\Deal\DealRepository;
+use kissj\Deal\DealService;
 use kissj\PdfGenerator\PdfGenerator;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolment;
@@ -42,7 +42,7 @@ class ParticipantController extends AbstractController
         private readonly PatrolParticipantRepository $patrolParticipantRepository,
         private readonly TroopParticipantRepository $troopParticipantRepository,
         private readonly TechnicalTeamParticipantRepository $technicalTeamParticipantRepository,
-        private readonly DealRepository $dealRepository,
+        private readonly DealService $dealService,
         private readonly PdfGenerator $pdfGenerator,
         private readonly PaymentTransferService $paymentTransferService,
         private readonly ProgrammeEnrolmentService $programmeEnrolmentService,
@@ -65,6 +65,9 @@ class ParticipantController extends AbstractController
         }
 
         $templateData = $this->getTemplateData($participant);
+        $apiBaseUrl = $this->getPublicBaseUrl($request);
+        $templateData['deals'] = $this->dealService->getOfferedDeals($participant, $apiBaseUrl);
+        $templateData['memberDeals'] = $this->getMemberDeals($participant, $apiBaseUrl);
         $templateData['celebrate'] = ($request->getQueryParams()['celebrate'] ?? null) === '1';
         $templateData['minimalPpCount'] = $participant instanceof PatrolLeader
             ? $user->event->getMinimalPpCount($participant)
@@ -339,7 +342,7 @@ class ParticipantController extends AbstractController
      *     string,
      *     User|Participant|AbstractContentArbiter|bool
      *     |PatrolParticipant[]|TroopParticipant[]|TechnicalTeamParticipant[]
-     *     |Deal[]|ProgrammeEnrolment[]|Programme[]
+     *     |ProgrammeEnrolment[]|Programme[]
      * >
      */
     private function getTemplateData(Participant $participant): array
@@ -362,13 +365,33 @@ class ParticipantController extends AbstractController
             'participants' => $participants,
             'ca' => $ca,
             'detailsEditableAfterLock' => $this->isDetailsEditableAfterLock($participant, $ca),
-            'deals' => $this->dealRepository->obtainAllDealsForParticipant($participant),
             'ownerTicketTransferAllowed' => $participant->canTransferOwnerTicket(),
             'enrolledProgrammes' => $this->programmeEnrolmentService->getDashboardEnrolments($participant),
             'autoenrolledProgrammes' => $this->programmeEnrolmentService
                 ->getDashboardAutoenrolledProgrammes($participant),
             'programmeSelfEnrolmentOpen' => $this->programmeEnrolmentService->isSelfEnrolmentOpenFor($participant),
         ];
+    }
+
+    /**
+     * @return array<int, list<ParticipantDeal>>
+     */
+    private function getMemberDeals(Participant $leader, string $apiBaseUrl): array
+    {
+        if ($leader instanceof TechnicalTeamLeader) {
+            $members = $this->technicalTeamParticipantRepository->findAllForTechnicalTeamLeader($leader);
+            $getDeals = fn (Participant $member): array => $this->dealService->getOfferedDeals($member, $apiBaseUrl);
+        } elseif ($leader instanceof TroopLeader) {
+            $members = $this->troopParticipantRepository->findAllTroopParticipantsForTroopLeader($leader);
+            $getDeals = $this->dealService->getOfferedDealMarks(...);
+        } else {
+            return [];
+        }
+
+        return array_combine(
+            array_map(static fn (Participant $member): int => $member->id, $members),
+            array_map($getDeals, $members),
+        );
     }
 
     private function isDetailsEditableAfterLock(Participant $participant, AbstractContentArbiter $ca): bool

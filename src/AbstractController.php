@@ -16,6 +16,7 @@ use kissj\Payment\PaymentResult;
 use Monolog\Logger;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use Psr\Http\Message\UriInterface;
 use Slim\Interfaces\RouteParserInterface;
 use Slim\Routing\RouteContext;
 use Slim\Views\Twig;
@@ -144,6 +145,43 @@ abstract class AbstractController
     protected function getRouter(Request $request): RouteParserInterface
     {
         return RouteContext::fromRequest($request)->getRouteParser();
+    }
+
+    /**
+     * TLS ends at the ingress, so PHP sees plain http, and eventApp drops image URLs that are not https.
+     * Caddy overwrites X-Forwarded-Proto with its own scheme, so the ingress's X-Forwarded-Scheme and X-Scheme,
+     * which Caddy passes through, are read too.
+     */
+    protected function getPublicUri(Request $request): UriInterface
+    {
+        $uri = $request->getUri();
+        if ($this->isForwardedAsHttps($request) === false) {
+            return $uri;
+        }
+
+        $httpsUri = $uri->withScheme('https');
+
+        return $uri->getPort() === null ? $httpsUri->withPort(null) : $httpsUri;
+    }
+
+    private function isForwardedAsHttps(Request $request): bool
+    {
+        foreach (['X-Forwarded-Proto', 'X-Forwarded-Scheme', 'X-Scheme'] as $headerName) {
+            $firstValue = explode(',', $request->getHeaderLine($headerName))[0];
+            if (strtolower(trim($firstValue)) === 'https') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function getPublicBaseUrl(Request $request): string
+    {
+        $uri = $this->getPublicUri($request);
+
+        return $uri->getScheme() . '://' . $uri->getAuthority()
+            . RouteContext::fromRequest($request)->getBasePath();
     }
 
     protected function getEvent(Request $request): Event
