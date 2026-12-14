@@ -21,8 +21,6 @@ class ApiContractCoverageTest extends AppTestCase
         'admin-change-note',
         'admin-approve-json',
         'admin-confirm-payment-json',
-        'admin-programme-assign-json',
-        'admin-programme-remove-json',
     ];
 
     public function testEveryAppRouteIsAnOperation(): void

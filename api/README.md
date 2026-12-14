@@ -80,6 +80,5 @@ while an event that uses it is running. The history of the contract is `git log 
 
 ## Not in the contract
 
-Five routes under `/v3` are used only by the first-party web client, not by apps: `admin-change-note`,
-`admin-approve-json`, `admin-confirm-payment-json`, `admin-programme-assign-json` and
-`admin-programme-remove-json`. They can change without a version.
+Three routes under `/v3` are used only by the first-party web client, not by apps: `admin-change-note`,
+`admin-approve-json` and `admin-confirm-payment-json`. They can change without a version.
