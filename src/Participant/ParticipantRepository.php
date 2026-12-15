@@ -13,6 +13,7 @@ use kissj\Entry\EntryParticipant;
 use kissj\Entry\EntryStatus;
 use kissj\Event\Event;
 use kissj\Event\EventType\Cej\EventTypeCej;
+use kissj\Event\EventType\EventType;
 use kissj\Orm\EntityNotFoundException;
 use kissj\Orm\Order;
 use kissj\Orm\Repository;
@@ -777,7 +778,7 @@ class ParticipantRepository extends Repository
             $role = $row['role'];
             /** @var string $id */
             $id = $row['id'];
-            $participants[$role][$id] = $this->mapDataToEntryParticipant($row);
+            $participants[$role][$id] = $this->mapDataToEntryParticipant($row, $event);
         }
 
         $rowsDependableParticipants = array_merge(
@@ -803,7 +804,7 @@ class ParticipantRepository extends Repository
             $leader = $participants[$role][$dpPatrolLeaderId] ?? null;
             if ($leader instanceof EntryParticipant) {
                 $leader->participants[$dpId]
-                    = $this->mapDataToEntryParticipant($rowDependableParticipant);
+                    = $this->mapDataToEntryParticipant($rowDependableParticipant, $event);
             }
         }
 
@@ -897,7 +898,7 @@ class ParticipantRepository extends Repository
         return $rows;
     }
 
-    private function mapDataToEntryParticipant(Row $row): EntryParticipant
+    private function mapDataToEntryParticipant(Row $row, Event $event): EntryParticipant
     {
         /** @var array{
          *     id: int,
@@ -908,7 +909,7 @@ class ParticipantRepository extends Repository
          *     tie_code: string,
          *     birth_date: DateTimeInterface|string|null,
          *     patrol_leader_id: int|null,
-         *     sfh_done: bool|null,
+         *     sfh_done: bool|int|null,
          *     entry_date: DateTimeInterface|string|null,
          *     leave_date: DateTimeInterface|string|null,
          *     tshirt: string|null,
@@ -930,10 +931,21 @@ class ParticipantRepository extends Repository
                 $this->toDateTimeOrNull($array['entry_date']),
                 $this->toDateTimeOrNull($array['leave_date']),
             ),
-            $array['sfh_done'] ?? false,
+            (bool)$array['sfh_done'],
+            $this->isSfhRequired($array['role'], $event),
             $tshirt->shape,
             $tshirt->size,
         );
+    }
+
+    private function isSfhRequired(?string $role, Event $event): bool
+    {
+        $participantRole = ParticipantRole::tryFrom((string)$role);
+        if ($participantRole === null) {
+            return false;
+        }
+
+        return $event->eventType->isDealRequired($participantRole, EventType::SLUG_SFH);
     }
 
     // the pgsql dibi driver casts datetime columns to DateTimeInterface, the sqlite driver

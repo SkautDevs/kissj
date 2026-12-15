@@ -67,6 +67,8 @@ class ApiRouteGuardTest extends AppTestCase
         'participant-api-subcamps' => 'event',
         'programme-api-image' => 'public',
         'programme-api-image-thumb' => 'public',
+        'deal-api-read' => 'public',
+        'deal-api-complete' => 'public',
         'device-api-pairing-start' => 'event',
         'device-api-pairing-poll' => 'event',
         'device-api-session-revoke' => 'event',

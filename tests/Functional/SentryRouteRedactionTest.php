@@ -42,4 +42,18 @@ class SentryRouteRedactionTest extends AppTestCase
             );
         }
     }
+
+    public function testRedactorStillMatchesTheDealRoutes(): void
+    {
+        $token = str_repeat('0123456789abcdef', 4);
+        $routeParser = $this->getTestApp()->getRouteCollector()->getRouteParser();
+
+        foreach (['deal-api-read', 'deal-api-complete'] as $routeName) {
+            self::assertStringNotContainsString(
+                $token,
+                UrlRedactor::redact($routeParser->urlFor($routeName, ['token' => $token])),
+                'the deal route was renamed - update the pattern in UrlRedactor::redact()',
+            );
+        }
+    }
 }

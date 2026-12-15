@@ -21,6 +21,11 @@ class DealRepository extends Repository
         return $this->findOneBy(['participant' => $participant, 'slug' => $slug]);
     }
 
+    public function findByToken(string $token): ?Deal
+    {
+        return $this->findOneBy(['token' => $token]);
+    }
+
     public function create(Participant $participant, string $slug, string $token): Deal
     {
         $deal = new Deal();
