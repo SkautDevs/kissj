@@ -77,7 +77,8 @@ by an app is an operation whose `operationId` is the route name. A change to the
 
 **API clients:** an app reaches `/v3` with the key of its `api_client` row (one row per client type and event,
 created by SQL). A controller method lists the client types it accepts with `#[AcceptsApiClients]`, and
-`ApiClientMiddleware` refuses every other key.
+`ApiClientMiddleware` refuses every other key. A `/v3` route opened by a token in its path (a programme image, a deal)
+needs no client key: the token is the only credential.
 
 **Authentication:** Passwordless — login via email token or Skautis OAuth. No traditional passwords.
 

@@ -1077,6 +1077,7 @@ flash:
         devicePairingCodeUsed: "This code has already been used."
         devicePairingTooManyAttempts: "Too many failed attempts. Try again in an hour."
         dealUnknown: "The participant does not have this deal"
+        dealTokenUnknown: "The link is not valid"
     error:
         actionFailed: "Action failed. Please try again."
         adminOnly: "Sorry bro, admins only"

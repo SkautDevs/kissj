@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 2.1.0
+  version: 2.2.0
 paths:
   /v3/kissj/health:
     get:
@@ -22,6 +22,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthStatusDTO'
+      security: []
+  '/v3/deal/{token}':
+    get:
+      tags:
+        - deal
+      summary: 'Gets a deal of a participant by its token.'
+      description: 'Use the token from the link to the deal. The token is the only credential and never expires.'
+      operationId: deal-api-read
+      parameters:
+        -
+          name: token
+          in: path
+          description: 'Token of the deal, taken from the link to the deal.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The deal, its event and the name of its participant.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealApiDTO'
+        '404':
+          description: 'unknownToken: no deal has this token.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorDTO'
+      security: []
+  '/v3/deal/{token}/completion':
+    post:
+      tags:
+        - deal
+      summary: 'Marks a deal of a participant as done by its token.'
+      description: 'The request has no body. It can be repeated: a deal that is done already stays as it is and keeps the time of its first completion.'
+      operationId: deal-api-complete
+      parameters:
+        -
+          name: token
+          in: path
+          description: 'Token of the deal, taken from the link to the deal.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'The deal is done.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealApiDTO'
+        '404':
+          description: 'unknownToken: no deal has this token.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorDTO'
       security: []
   /v3/device/pairing/start:
     post:
@@ -660,6 +718,26 @@ components:
       required:
         - error
         - message
+    DealApiDTO:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: 'Slug of the deal: sfh is the Safe From Harm training.'
+        eventName:
+          type: string
+          description: 'Readable name of the event of the participant.'
+        name:
+          type: string
+          description: 'Nickname of the participant, else the first name, else the first and last name. Empty when nothing is filled in.'
+        isDone:
+          type: boolean
+          description: 'True when the deal is done.'
+      required:
+        - slug
+        - eventName
+        - name
+        - isDone
     DeviceApiOkDTO:
       type: object
       properties:
@@ -937,7 +1015,10 @@ components:
           description: 'valid when not entered yet, used when entered, left when the participant has left.'
         sfh:
           type: boolean
-          description: 'True when the participant has signed the SFH deal.'
+          description: 'True when the SFH deal of the participant is done.'
+        sfhRequired:
+          type: boolean
+          description: 'True when the role of the participant requires the SFH deal at this event.'
         tshirtShape:
           type:
             - string
@@ -959,6 +1040,7 @@ components:
         - birthDate
         - entryStatus
         - sfh
+        - sfhRequired
         - tshirtShape
         - tshirtSize
     EventStatsCapacityDTO:
@@ -1452,3 +1534,6 @@ tags:
   -
     name: public
     description: 'Open to anyone, no key needed.'
+  -
+    name: deal
+    description: 'Used by a training or a form that reports a finished deal. The token of the deal is the only credential.'

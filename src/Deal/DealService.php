@@ -116,6 +116,25 @@ readonly class DealService
         return $deal;
     }
 
+    public function getByToken(string $token): Deal
+    {
+        return $this->dealRepository->findByToken($token) ?? throw new RefusalException(DealRefusal::UnknownToken);
+    }
+
+    public function complete(string $token): Deal
+    {
+        $deal = $this->getByToken($token);
+        if ($deal->isDone) {
+            return $deal;
+        }
+
+        $deal->isDone = true;
+        $deal->doneAt = DateTimeUtils::getDateTime();
+        $this->dealRepository->persist($deal);
+
+        return $deal;
+    }
+
     /**
      * @return list<ParticipantDeal>
      */

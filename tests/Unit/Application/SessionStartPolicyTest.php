@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 class SessionStartPolicyTest extends TestCase
 {
     #[DataProvider('uris')]
-    public function testOnlyImageRoutesAreSessionless(string $uri, bool $expected): void
+    public function testOnlyImageAndDealRoutesAreSessionless(string $uri, bool $expected): void
     {
         self::assertSame($expected, SessionStartPolicy::isSessionless($uri));
     }
@@ -22,6 +22,7 @@ class SessionStartPolicyTest extends TestCase
     public static function uris(): array
     {
         $filename = str_repeat('a1', 16);
+        $token = str_repeat('c3', 32);
 
         return [
             'full image' => ['/v3/programme/image/' . $filename, true],
@@ -34,6 +35,12 @@ class SessionStartPolicyTest extends TestCase
             'admin image' => ['/v2/event/x/admin/programmes/5/image', false],
             'empty' => ['', false],
             'below thumb' => ['/v3/programme/image/' . $filename . '/thumb/x', false],
+            'deal read' => ['/v3/deal/' . $token, true],
+            'deal completion' => ['/v3/deal/' . $token . '/completion', true],
+            'deal behind a base path' => ['/kissj/v3/deal/' . $token, true],
+            'deal without a token' => ['/v3/deal/', false],
+            'below deal completion' => ['/v3/deal/' . $token . '/completion/x', false],
+            'admin deal mark' => ['/v2/event/x/admin/5/setDealAsDone/sfh', false],
         ];
     }
 }

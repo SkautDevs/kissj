@@ -316,4 +316,39 @@ class UrlRedactorTest extends TestCase
             UrlRedactor::redact('GET /v3/programme/image/0123456789abcdef0123456789abcdef HTTP/1.1'),
         );
     }
+
+    public function testRedactsDealToken(): void
+    {
+        self::assertSame(
+            'https://kissj.net/v3/deal/' . UrlRedactor::REDACTED,
+            UrlRedactor::redact('https://kissj.net/v3/deal/' . str_repeat('0123456789abcdef', 4)),
+        );
+    }
+
+    public function testRedactsDealTokenAndKeepsCompletionSuffix(): void
+    {
+        self::assertSame(
+            'POST /v3/deal/' . UrlRedactor::REDACTED . '/completion',
+            UrlRedactor::redact('POST /v3/deal/' . str_repeat('0123456789abcdef', 4) . '/completion'),
+        );
+    }
+
+    public function testRedactsJsonEscapedDealToken(): void
+    {
+        $encoded = json_encode(['/v3/deal/' . str_repeat('0123456789abcdef', 4)]);
+        self::assertIsString($encoded);
+
+        self::assertSame('["\\/v3\\/deal\\/' . UrlRedactor::REDACTED . '"]', UrlRedactor::redact($encoded));
+    }
+
+    public function testRedactsJsonEscapedDealTokenAndKeepsCompletionSuffix(): void
+    {
+        $encoded = json_encode(['/v3/deal/' . str_repeat('0123456789abcdef', 4) . '/completion']);
+        self::assertIsString($encoded);
+
+        self::assertSame(
+            '["\\/v3\\/deal\\/' . UrlRedactor::REDACTED . '\\/completion"]',
+            UrlRedactor::redact($encoded),
+        );
+    }
 }

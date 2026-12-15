@@ -156,6 +156,7 @@ use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
 use Negotiation\LanguageNegotiator;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Redis;
 use Sentry\Client as SentryClient;
@@ -499,6 +500,7 @@ class Settings
                 new ResponseFactory(),
             );
         };
+        $container[ResponseFactoryInterface::class] = get(ResponseFactory::class);
         $container[PdfGenerator::class] = get(MPdfGenerator::class);
         $container[TranslatorFactory::class] = function (EnvSettings $env) {
             return new TranslatorFactory(

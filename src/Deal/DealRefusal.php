@@ -10,6 +10,7 @@ use kissj\FlashMessages\MessageSeverity;
 enum DealRefusal: string implements RefusalReason
 {
     case UnknownDeal = 'unknownDeal';
+    case UnknownToken = 'unknownToken';
 
     public function code(): string
     {
@@ -18,7 +19,10 @@ enum DealRefusal: string implements RefusalReason
 
     public function translationKey(): string
     {
-        return 'flash.warning.dealUnknown';
+        return match ($this) {
+            self::UnknownDeal => 'flash.warning.dealUnknown',
+            self::UnknownToken => 'flash.warning.dealTokenUnknown',
+        };
     }
 
     public function severity(): MessageSeverity

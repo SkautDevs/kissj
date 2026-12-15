@@ -20,8 +20,8 @@ readonly class TransactionMiddleware implements MiddlewareInterface
     {
         $path = $request->getUri()->getPath();
         $normalized = preg_replace(
-            ['@(?<=/)\d+(?=/|$)@', '@(?<=/)[a-f0-9]{32}(?=/|$)@'],
-            ['{id}', '{file}'],
+            ['@(?<=/)\d+(?=/|$)@', '@(?<=/)[a-f0-9]{32}(?=/|$)@', '@(?<=/)[a-f0-9]{64}(?=/|$)@'],
+            ['{id}', '{file}', '{token}'],
             $path,
         ) ?? $path;
 

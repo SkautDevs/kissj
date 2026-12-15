@@ -37,6 +37,16 @@ readonly class UrlRedactor
             return self::REDACTED;
         }
 
+        $value = preg_replace('~/deal/[a-f0-9]{64}~', '/deal/' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        $value = preg_replace('~\\\\/deal\\\\/[a-f0-9]{64}~', '\\\\/deal\\\\/' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
         $value = preg_replace('~(^|[?&])(ot_token|ttl_token)=[^&#]*~', '${1}${2}=' . self::REDACTED, $value);
         if ($value === null) {
             return self::REDACTED;

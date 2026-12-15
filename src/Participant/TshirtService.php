@@ -40,6 +40,7 @@ readonly class TshirtService
             $participant->birthDate,
             $participant->entryStatus,
             $participant->sfh,
+            $participant->sfhRequired,
             $this->displayShape($participant->tshirtShape),
             $this->displaySize($participant->tshirtSize),
         );
