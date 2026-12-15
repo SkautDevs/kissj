@@ -16,4 +16,12 @@ class DealRefusalTest extends TestCase
         self::assertSame(404, DealRefusal::UnknownDeal->httpStatus());
         self::assertSame('warning', DealRefusal::UnknownDeal->severity()->value);
     }
+
+    public function testUnknownTokenHasItsCodeKeyStatusAndSeverity(): void
+    {
+        self::assertSame('unknownToken', DealRefusal::UnknownToken->code());
+        self::assertSame('flash.warning.dealTokenUnknown', DealRefusal::UnknownToken->translationKey());
+        self::assertSame(404, DealRefusal::UnknownToken->httpStatus());
+        self::assertSame('warning', DealRefusal::UnknownToken->severity()->value);
+    }
 }

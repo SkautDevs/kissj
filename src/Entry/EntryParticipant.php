@@ -59,8 +59,12 @@ class EntryParticipant
             description: 'valid when not entered yet, used when entered, left when the participant has left.',
         ))]
         public readonly EntryStatus $entryStatus,
-        #[OA\Property(schema: new OA\Schema(description: 'True when the participant has signed the SFH deal.'))]
+        #[OA\Property(schema: new OA\Schema(description: 'True when the SFH deal of the participant is done.'))]
         public readonly bool $sfh,
+        #[OA\Property(schema: new OA\Schema(
+            description: 'True when the role of the participant requires the SFH deal at this event.',
+        ))]
+        public readonly bool $sfhRequired,
         #[OA\Property(schema: new OA\Schema(
             description: 'Translated t-shirt shape, null when the participant has no t-shirt.',
         ), required: true)]

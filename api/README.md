@@ -14,6 +14,7 @@ Every operation has one tag, the type of client that calls it.
 | `entry`  | the entry app at the event gate          | `entryKey`, see below           |
 | `vendor` | the security and medical scanners        | `securityKey` or `medicalKey`   |
 | `public` | anyone                                   | none                            |
+| `deal`   | a training or a form reporting a deal    | the token of the deal in path   |
 
 A key belongs to one client of one event and is sent as `Authorization: Bearer <key>`. The event is found by the
 key. A client can have an end; after it, its key gives 401 like an unknown key. Each operation lists the keys it

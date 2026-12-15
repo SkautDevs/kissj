@@ -7,11 +7,16 @@ namespace kissj\Api;
 use kissj\Middleware\DeviceSessionMiddleware;
 use OpenApi\Spec as OA;
 
-#[OA\Info(title: 'KISSJ API', version: '2.1.0')]
+#[OA\Info(title: 'KISSJ API', version: '2.2.0')]
 #[OA\Tag(name: 'event', description: 'Used by eventApp, the self-service app of event participants.')]
 #[OA\Tag(name: 'entry', description: 'Used by the entry app at the event gate.')]
 #[OA\Tag(name: 'vendor', description: 'Used by the security and medical scanners.')]
 #[OA\Tag(name: 'public', description: 'Open to anyone, no key needed.')]
+#[OA\Tag(
+    name: 'deal',
+    description: 'Used by a training or a form that reports a finished deal. The token of the deal is the only'
+        . ' credential.',
+)]
 #[OA\Security\Scheme\Http(description: 'API key of eventApp.', scheme: 'bearer', component: 'eventKey')]
 #[OA\Security\Scheme\Http(description: 'API key of the entry app.', scheme: 'bearer', component: 'entryKey')]
 #[OA\Security\Scheme\Http(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Application;
 
+use kissj\Deal\DealApiController;
 use kissj\Deal\DealController;
 use kissj\Device\DeviceApiController;
 use kissj\Device\DevicePairingController;
@@ -28,6 +29,7 @@ use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\LoggedOnlyMiddleware;
 use kissj\Middleware\RoleChoosableOnlyMiddleware;
 use kissj\Middleware\NonLoggedOnlyMiddleware;
+use kissj\Middleware\OpenCorsMiddleware;
 use kissj\Middleware\LockedStatusOnlyMiddleware;
 use kissj\Middleware\OpenStatusOnlyMiddleware;
 use kissj\Middleware\OwnerTicketTransferAllowedOnlyMiddleware;
@@ -774,6 +776,14 @@ class Route
 
             $app->get('/programme/image/{filename:[a-f0-9]{32}}/thumb', ProgrammeImageController::class . '::thumb')
                 ->setName('programme-api-image-thumb');
+
+            // public: the token of the deal is the capability, see SessionStartPolicy for the session bypass
+            $app->group('/deal', function (RouteCollectorProxy $app) {
+                $app->map(['GET', 'OPTIONS'], '/{token}', DealApiController::class . '::read')
+                    ->setName('deal-api-read');
+                $app->map(['POST', 'OPTIONS'], '/{token}/completion', DealApiController::class . '::complete')
+                    ->setName('deal-api-complete');
+            })->add(ApiRefusalMiddleware::class)->add(OpenCorsMiddleware::class);
 
             $app->group('/event/{eventSlug}', function (RouteCollectorProxy $app) {
                 $app->get('/stats', EventController::class . '::stats')

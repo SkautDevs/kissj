@@ -1076,6 +1076,7 @@ flash:
         devicePairingCodeUsed: "Tento kód už bol použitý."
         devicePairingTooManyAttempts: "Príliš veľa neúspešných pokusov. Skús to o hodinu."
         dealUnknown: "Túto úlohu účastník nemá"
+        dealTokenUnknown: "Odkaz nie je platný"
     error:
         actionFailed: "Akcia zlyhala. Skúste to prosím znova."
         adminOnly: "Sorry bro, sem môžu len admini"

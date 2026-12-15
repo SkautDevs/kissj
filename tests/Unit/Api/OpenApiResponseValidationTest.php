@@ -155,6 +155,7 @@ class OpenApiResponseValidationTest extends TestCase
             ],
             'entryStatus' => 'valid',
             'sfh' => false,
+            'sfhRequired' => false,
             'tshirtShape' => null,
             'tshirtSize' => null,
         ];

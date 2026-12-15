@@ -79,6 +79,22 @@ class TransactionMiddlewareTest extends TestCase
     #[DataProvider('pathProvider')]
     public function testTransactionNameGroupsVariableSegments(string $path, string $expectedName): void
     {
+        self::assertSame($expectedName, $this->nameTransaction('GET', $path));
+    }
+
+    public function testTransactionNameGroupsTheDealToken(): void
+    {
+        $token = str_repeat('0123456789abcdef', 4);
+
+        self::assertSame('GET /v3/deal/{token}', $this->nameTransaction('GET', '/v3/deal/' . $token));
+        self::assertSame(
+            'POST /v3/deal/{token}/completion',
+            $this->nameTransaction('POST', '/v3/deal/' . $token . '/completion'),
+        );
+    }
+
+    private function nameTransaction(string $method, string $path): ?string
+    {
         $transport = new class () implements TransportInterface {
             public ?Event $sentEvent = null;
 
@@ -102,7 +118,7 @@ class TransactionMiddlewareTest extends TestCase
         SentrySdk::setCurrentHub(new Hub($client));
 
         (new TransactionMiddleware())->process(
-            (new ServerRequestFactory())->createServerRequest('GET', 'http://kissj.net' . $path),
+            (new ServerRequestFactory())->createServerRequest($method, 'http://kissj.net' . $path),
             new class () implements RequestHandlerInterface {
                 public function handle(ServerRequestInterface $request): ResponseInterface
                 {
@@ -113,6 +129,7 @@ class TransactionMiddlewareTest extends TestCase
 
         $sentEvent = $transport->sentEvent;
         self::assertInstanceOf(Event::class, $sentEvent);
-        self::assertSame($expectedName, $sentEvent->getTransaction());
+
+        return $sentEvent->getTransaction();
     }
 }
