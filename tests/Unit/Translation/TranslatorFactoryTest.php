@@ -121,7 +121,7 @@ class TranslatorFactoryTest extends TestCase
         $base = $factory->createBase();
 
         $start = 'Díky, že máš zájem se zúčastnit Skautského fóra mladých. Evidujeme tvoji přihlášku. '
-            . 'O účasti budeme rozhodovat po uzavření přihlášek, tedy nejdříve v půlce prosince. ';
+            . 'O účasti budeme rozhodovat v lednu, ozveme se ti nejpozději 11. 1. 2027. ';
 
         self::assertSame(
             $start . 'Do té doby tě prosíme o trpělivost a o to, abys nám dala vědět, '
@@ -134,13 +134,13 @@ class TranslatorFactoryTest extends TestCase
             $sfm->trans('email.closed.successfullySent.man'),
         );
         self::assertSame(
-            $start . 'Do té doby tě prosíme o trpělivost. Pokud se už akce nebudeš chtít zúčastnit, '
-            . 'dej nám prosím vědět.',
+            $start . 'Do té doby tě prosíme o trpělivost a o to, abys nám dal*a vědět, '
+            . 'pokud by ses už akce nechtěl*a zúčastnit.',
             $sfm->trans('email.closed.successfullySent'),
         );
         self::assertSame(
-            'Evidujeme tvoji přihlášku. O účasti budeme rozhodovat po uzavření přihlášek, '
-            . 'tedy nejdříve v půlce prosince. Pokud se už akce nebudeš chtít zúčastnit, napiš nám na e-mail ',
+            'Evidujeme tvoji přihlášku. O účasti budeme rozhodovat v lednu, '
+            . 'ozveme se ti nejpozději 11. 1. 2027. Pokud se už akce nebudeš chtít zúčastnit, napiš nám na e-mail ',
             $sfm->trans('userCustomHelp.statusClosedGuest'),
         );
         self::assertStringNotContainsString('Skautského fóra mladých', $base->trans('email.closed.successfullySent'));
@@ -152,7 +152,7 @@ class TranslatorFactoryTest extends TestCase
             'Skautského fóra mladých',
             $base->trans('email.closed.successfullySent.woman'),
         );
-        self::assertStringNotContainsString('v půlce prosince', $base->trans('userCustomHelp.statusClosedGuest'));
+        self::assertStringNotContainsString('11. 1. 2027', $base->trans('userCustomHelp.statusClosedGuest'));
     }
 
     public function testFactoryReturnsIndependentInstancesPerCall(): void
