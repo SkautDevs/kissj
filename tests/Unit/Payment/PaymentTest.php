@@ -115,21 +115,21 @@ class PaymentTest extends TestCase
             ],
             'iban with spaces' => [
                 $examplePayment2,
-                'SPD*1.0*ACC:CZ3120100000002302084720+FIOBCZPP*AM:9000*CC:CZK*MSG:obrok27 Jan Novak*X-VS:2630700123'
+                'SPD*1.0*ACC:CZ3120100000002302084720+FIOBCZPP*AM:9000*CC:CZK*MSG:obrok27 Jan Novak*X-VS:2630700123',
             ],
             'iban with hyphens and swift with spaces' => [
                 $examplePayment3,
                 'SPD*1.0*ACC:HU60109180010000007176940552+BACXHUHB*AM:50000*CC:HUF*MSG:cej26 Jan Novak'
-                    . '*X-VS:2630700124'
+                    . '*X-VS:2630700124',
             ],
             'swift with only spaces' => [
                 $examplePayment4,
-                'SPD*1.0*ACC:CZ3120100000002302084720*AM:9000*CC:CZK*MSG:obrok27 Jan Novak*X-VS:2630700125'
+                'SPD*1.0*ACC:CZ3120100000002302084720*AM:9000*CC:CZK*MSG:obrok27 Jan Novak*X-VS:2630700125',
             ],
             'note with asterisks' => [
                 $examplePayment5,
                 'SPD*1.0*ACC:CZ3120100000002302084720+FIOBCZPP*AM:9000*CC:CZK*MSG:obrok27 Vlci Jan Novak'
-                    . '*X-VS:2630700126'
+                    . '*X-VS:2630700126',
             ],
         ];
     }
