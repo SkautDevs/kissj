@@ -67,16 +67,17 @@ class Payment extends EntityDatetime
 
     public function getQrPaymentString(): string
     {
+        $swift = $this->normalizeForQr($this->swift);
         $swiftPart = '';
-        if ($this->swift !== '') {
-            $swiftPart = '+' . $this->swift;
+        if ($swift !== '') {
+            $swiftPart = '+' . $swift;
         }
 
         return
-            'SPD*1.0*ACC:' . $this->iban . $swiftPart . '*'
+            'SPD*1.0*ACC:' . $this->normalizeForQr($this->iban) . $swiftPart . '*'
             . 'AM:' . $this->price . '*'
             . 'CC:' . $this->mapDbCurrencyToIban($this->currency) . '*'
-            . 'MSG:' . StringUtils::stripDiacritic($this->note) . '*'
+            . 'MSG:' . StringUtils::stripDiacritic(str_replace('*', '', $this->note)) . '*'
             . ($this->constantSymbol === '' ? '' : ('X-KS:' . $this->constantSymbol . '*'))
             . 'X-VS:' . $this->variableSymbol;
     }
@@ -84,6 +85,12 @@ class Payment extends EntityDatetime
     private function mapDbCurrencyToIban(string $currency): string
     {
         return self::normalizeCurrency($currency) ?? 'CZK';
+    }
+
+    private function normalizeForQr(string $value): string
+    {
+        // removes everything except letters and digits (spaces, hyphens), QR payment allows no separators in ACC
+        return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $value) ?? $value);
     }
 
     // event.currency holds free-form text ('Kč', '€', 'euro'), banks send ISO codes -
