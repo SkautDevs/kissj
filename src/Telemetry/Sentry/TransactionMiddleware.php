@@ -10,6 +10,9 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Sentry\SentrySdk;
 use Sentry\Tracing\TransactionSource;
+use Slim\Exception\HttpMethodNotAllowedException;
+use Slim\Exception\HttpNotFoundException;
+use Slim\Routing\RouteContext;
 use Throwable;
 
 use function Sentry\continueTrace;
@@ -43,6 +46,14 @@ readonly class TransactionMiddleware implements MiddlewareInterface
             $transaction->setHttpStatus($response->getStatusCode());
 
             return $response;
+        } catch (HttpNotFoundException | HttpMethodNotAllowedException $e) {
+            $transaction->setHttpStatus($e->getCode());
+            if ($e->getRequest()->getAttribute(RouteContext::ROUTE) === null) {
+                $transaction->setName('unmatched route');
+                $transaction->getMetadata()->setSource(TransactionSource::custom());
+            }
+
+            throw $e;
         } catch (Throwable $e) {
             $transaction->setHttpStatus(500);
 
@@ -51,5 +62,16 @@ readonly class TransactionMiddleware implements MiddlewareInterface
             $transaction->finish();
             $hub->setSpan($previousSpan);
         }
+    }
+
+    public static function finishCurrent(int $httpStatus): void
+    {
+        $transaction = SentrySdk::getCurrentHub()->getTransaction();
+        if ($transaction === null) {
+            return;
+        }
+
+        $transaction->setHttpStatus($httpStatus);
+        $transaction->finish();
     }
 }
