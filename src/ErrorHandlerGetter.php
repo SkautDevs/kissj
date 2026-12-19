@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj;
 
 use kissj\Telemetry\Sentry\Collector;
+use kissj\Telemetry\Sentry\TransactionMiddleware;
 use Monolog\Logger;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -74,6 +75,7 @@ readonly class ErrorHandlerGetter
 
             http_response_code(500);
             echo self::renderExceptionPage();
+            TransactionMiddleware::finishCurrent(500);
             die;
         };
     }

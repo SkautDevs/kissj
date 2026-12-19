@@ -10,16 +10,21 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
 use Sentry\ClientBuilder;
 use Sentry\Event;
 use Sentry\SentrySdk;
 use Sentry\State\Hub;
 use Sentry\State\HubInterface;
-use Sentry\Transport\Result;
-use Sentry\Transport\ResultStatus;
-use Sentry\Transport\TransportInterface;
+use Sentry\Tracing\TransactionContext;
+use Sentry\Tracing\TransactionMetadata;
+use Slim\Exception\HttpMethodNotAllowedException;
+use Slim\Exception\HttpNotFoundException;
+use Slim\Interfaces\RouteInterface;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Routing\RouteContext;
+use Throwable;
 
 class TransactionMiddlewareTest extends TestCase
 {
@@ -93,29 +98,142 @@ class TransactionMiddlewareTest extends TestCase
         );
     }
 
-    private function nameTransaction(string $method, string $path): ?string
+    public function testUnmatchedNotFoundIsSentAsUnmatchedRoute(): void
     {
-        $transport = new class () implements TransportInterface {
-            public ?Event $sentEvent = null;
+        $request = $this->createRequest('/wp-login.php');
 
-            public function send(Event $event): Result
-            {
-                $this->sentEvent = $event;
+        $sentEvent = $this->processThrowing($request, new HttpNotFoundException($request));
 
-                return new Result(ResultStatus::success(), $event);
-            }
+        self::assertSame('unmatched route', $sentEvent->getTransaction());
+        self::assertSame('not_found', $sentEvent->getContexts()['trace']['status']);
+        self::assertSame('custom', $this->getTransactionSource($sentEvent));
+    }
 
-            public function close(?int $timeout = null): Result
-            {
-                return new Result(ResultStatus::success());
-            }
-        };
+    public function testUnmatchedMethodNotAllowedIsSentAsUnmatchedRoute(): void
+    {
+        $request = $this->createRequest('/v2/landing');
+
+        $sentEvent = $this->processThrowing($request, new HttpMethodNotAllowedException($request));
+
+        self::assertSame('unmatched route', $sentEvent->getTransaction());
+        self::assertSame('invalid_argument', $sentEvent->getContexts()['trace']['status']);
+        self::assertSame('custom', $this->getTransactionSource($sentEvent));
+    }
+
+    public function testNotFoundInsideAMatchedRouteKeepsTheRouteName(): void
+    {
+        $request = $this->createRequest('/v2/event/slug/admin/programmes/42/edit')
+            ->withAttribute(RouteContext::ROUTE, self::createStub(RouteInterface::class));
+
+        $sentEvent = $this->processThrowing($request, new HttpNotFoundException($request));
+
+        self::assertSame('GET /v2/event/slug/admin/programmes/{id}/edit', $sentEvent->getTransaction());
+        self::assertSame('not_found', $sentEvent->getContexts()['trace']['status']);
+        self::assertSame('route', $this->getTransactionSource($sentEvent));
+    }
+
+    public function testOtherExceptionIsSentAsInternalError(): void
+    {
+        $sentEvent = $this->processThrowing(
+            $this->createRequest('/v2/event/slug/boom'),
+            new RuntimeException('boom'),
+        );
+
+        self::assertSame('GET /v2/event/slug/boom', $sentEvent->getTransaction());
+        self::assertSame('internal_error', $sentEvent->getContexts()['trace']['status']);
+        self::assertSame('route', $this->getTransactionSource($sentEvent));
+    }
+
+    public function testFinishCurrentSendsTheTransactionWithItsStatus(): void
+    {
+        $transport = $this->useRecordingHub();
+        $this->startTransaction('GET /v2/event/x/boom');
+
+        TransactionMiddleware::finishCurrent(500);
+
+        $sentEvent = $transport->sentEvent;
+        self::assertInstanceOf(Event::class, $sentEvent);
+        self::assertSame('GET /v2/event/x/boom', $sentEvent->getTransaction());
+        self::assertSame('internal_error', $sentEvent->getContexts()['trace']['status']);
+    }
+
+    public function testFinishCurrentWithoutATransactionSendsNothing(): void
+    {
+        $transport = $this->useRecordingHub();
+
+        TransactionMiddleware::finishCurrent(500);
+
+        self::assertNull($transport->sentEvent);
+    }
+
+    private function useRecordingHub(): RecordingTransport
+    {
+        $transport = new RecordingTransport();
         $client = ClientBuilder::create([
             'dsn' => 'https://public@example.com/1',
             'traces_sample_rate' => 1.0,
             'default_integrations' => false,
         ])->setTransport($transport)->getClient();
         SentrySdk::setCurrentHub(new Hub($client));
+
+        return $transport;
+    }
+
+    private function startTransaction(string $name): void
+    {
+        $hub = SentrySdk::getCurrentHub();
+        $hub->setSpan($hub->startTransaction(
+            (new TransactionContext())->setName($name)->setOp('http.server'),
+        ));
+    }
+
+    private function createRequest(string $path): ServerRequestInterface
+    {
+        return (new ServerRequestFactory())->createServerRequest('GET', 'http://kissj.net' . $path);
+    }
+
+    private function processThrowing(ServerRequestInterface $request, Throwable $throwable): Event
+    {
+        $transport = $this->useRecordingHub();
+
+        $caught = null;
+        try {
+            (new TransactionMiddleware())->process(
+                $request,
+                new readonly class ($throwable) implements RequestHandlerInterface {
+                    public function __construct(private Throwable $throwable)
+                    {
+                    }
+
+                    public function handle(ServerRequestInterface $request): ResponseInterface
+                    {
+                        throw $this->throwable;
+                    }
+                },
+            );
+        } catch (Throwable $e) {
+            $caught = $e;
+        }
+
+        self::assertSame($throwable, $caught);
+
+        $sentEvent = $transport->sentEvent;
+        self::assertInstanceOf(Event::class, $sentEvent);
+
+        return $sentEvent;
+    }
+
+    private function getTransactionSource(Event $event): string
+    {
+        $metadata = $event->getSdkMetadata('transaction_metadata');
+        self::assertInstanceOf(TransactionMetadata::class, $metadata);
+
+        return (string) $metadata->getSource();
+    }
+
+    private function nameTransaction(string $method, string $path): ?string
+    {
+        $transport = $this->useRecordingHub();
 
         (new TransactionMiddleware())->process(
             (new ServerRequestFactory())->createServerRequest($method, 'http://kissj.net' . $path),
