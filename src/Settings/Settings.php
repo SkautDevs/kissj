@@ -53,6 +53,8 @@ use kissj\Middleware\ApiClientMiddleware;
 use kissj\Middleware\ApiRefusalMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
+use kissj\Middleware\ContentSecurityPolicy;
+use kissj\Middleware\ContentSecurityPolicyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
@@ -74,6 +76,7 @@ use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Telemetry\Sentry\ContextMiddleware;
 use kissj\Telemetry\Sentry\HttpContextMiddleware;
+use kissj\Telemetry\Sentry\SecurityReportUri;
 use kissj\Telemetry\Sentry\TransactionMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
@@ -271,6 +274,8 @@ class Settings
             ContentArbiterTechnicalTeamParticipant::class => autowire(),
             ContentArbiterTroopLeader::class => autowire(),
             ContentArbiterTroopParticipant::class => autowire(),
+            ContentSecurityPolicy::class => autowire(),
+            ContentSecurityPolicyMiddleware::class => autowire(),
             ContextMiddleware::class => autowire(),
             DealService::class => autowire(),
             DeviceApiController::class => autowire(),
@@ -398,6 +403,9 @@ class Settings
         $container[IMapper::class] = autowire(Mapper::class);
         $container[IEntityFactory::class] = autowire(DefaultEntityFactory::class);
         $container[SentryClient::class] = $sentryClient;
+        $container[SecurityReportUri::class] = fn (SentryClient $client) => new SecurityReportUri(
+            $client->getOptions(),
+        );
         $container[EnvSettings::class] = $env;
         $container[SentryHub::class] = $sentryHub;
 
