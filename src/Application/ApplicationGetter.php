@@ -11,7 +11,6 @@ use kissj\Session\RedisSessionHandler;
 use kissj\Settings\EnvSettings;
 use kissj\Settings\Settings;
 use kissj\Telemetry\Sentry\ConsoleSubscriber;
-use LogicException;
 use Psr\Container\ContainerInterface;
 use SessionHandlerInterface;
 use Slim\App;
@@ -44,11 +43,7 @@ class ApplicationGetter
         }
 
         $app = Bridge::create($container);
-        $env = $container->get(EnvSettings::class);
-        if ($env instanceof EnvSettings === false) {
-            throw new LogicException('EnvSettings is not registered in the container');
-        }
-        $app->setBasePath($env->basePath);
+        $app->setBasePath(EnvSettings::fromContainer($container)->basePath);
 
         // the session starts before routing, so no middleware or route could keep it from starting
         $requestUri = $_SERVER['REQUEST_URI'] ?? '';
@@ -82,7 +77,7 @@ class ApplicationGetter
         $consoleApp = (new Command())->addCommandsInto($consoleApp, $container);
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber(new ConsoleSubscriber());
+        $dispatcher->addSubscriber(new ConsoleSubscriber(EnvSettings::fromContainer($container)->debug === false));
         $consoleApp->setDispatcher($dispatcher);
 
         return $consoleApp;

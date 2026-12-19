@@ -13,9 +13,21 @@ class RecordingTransport implements TransportInterface
 {
     public ?Event $sentEvent = null;
 
+    /** @var list<Event> */
+    public array $sentEvents = [];
+
+    public function __construct(private readonly bool $fails = false)
+    {
+    }
+
     public function send(Event $event): Result
     {
         $this->sentEvent = $event;
+        $this->sentEvents[] = $event;
+
+        if ($this->fails) {
+            return new Result(ResultStatus::failed(), $event);
+        }
 
         return new Result(ResultStatus::success(), $event);
     }

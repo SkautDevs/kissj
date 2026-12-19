@@ -14,7 +14,6 @@ use kissj\Telemetry\Sentry\ContextMiddleware;
 use kissj\Telemetry\Sentry\HttpContextMiddleware;
 use kissj\Telemetry\Sentry\TransactionMiddleware;
 use kissj\Middleware\UserAuthenticationMiddleware;
-use LogicException;
 use Middlewares\TrailingSlash;
 use Psr\Container\ContainerInterface;
 use Selective\BasePath\BasePathMiddleware;
@@ -76,11 +75,7 @@ class Middleware
         if ($container === null) {
             throw new \RuntimeException('Cannot get container');
         }
-        $env = $container->get(EnvSettings::class);
-        if ($env instanceof EnvSettings === false) {
-            throw new LogicException('EnvSettings is not registered in the container');
-        }
-        if ($env->debug === false) {
+        if (EnvSettings::fromContainer($container)->debug === false) {
             $errorHandlers = [(new ErrorHandlerGetter($container))->getErrorHandler()];
         }
         $app->add(new WhoopsMiddleware([], $errorHandlers));
