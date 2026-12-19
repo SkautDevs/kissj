@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Settings;
 
+use DI\Container;
 use Dotenv\Exception\ValidationException;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use kissj\Settings\EnvSettings;
@@ -197,5 +198,18 @@ class EnvSettingsTest extends TestCase
 
         $this->expectException(ValidationException::class);
         EnvSettings::fromArray(['DB_TYPE' => 'sqlite'] + $this->validEnv(), '.env');
+    }
+
+    public function testFromContainerReturnsTheRegisteredSettings(): void
+    {
+        $env = EnvSettings::fromArray($this->validEnv(), '.env');
+
+        self::assertSame($env, EnvSettings::fromContainer(new Container([EnvSettings::class => $env])));
+    }
+
+    public function testFromContainerThrowsWhenTheEntryIsNotEnvSettings(): void
+    {
+        $this->expectException(LogicException::class);
+        EnvSettings::fromContainer(new Container([EnvSettings::class => 'not settings']));
     }
 }

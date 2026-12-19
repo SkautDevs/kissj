@@ -8,6 +8,7 @@ use Dotenv\Exception\ValidationException;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
 use LogicException;
 use Monolog\Level;
+use Psr\Container\ContainerInterface;
 
 readonly class EnvSettings
 {
@@ -104,6 +105,16 @@ readonly class EnvSettings
                 : $corsAllowedOrigins,
             eventAppUrl: $eventAppUrl,
         );
+    }
+
+    public static function fromContainer(ContainerInterface $container): self
+    {
+        $env = $container->get(self::class);
+        if ($env instanceof self === false) {
+            throw new LogicException('EnvSettings is not registered in the container');
+        }
+
+        return $env;
     }
 
     /**

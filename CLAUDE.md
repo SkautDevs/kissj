@@ -109,6 +109,9 @@ needs no client key: the token is the only credential.
 
 **API responses:** A JSON response is built from a readonly DTO in `src/<Domain>/DTO/`. An endpoint returns only the fields its app needs.
 
+**Telemetry:** Sentry code lives in `src/Telemetry/Sentry/`. A console command that runs on a schedule has an entry
+in `ConsoleSubscriber::MONITOR_SCHEDULES` with the crontab of its CronJob, so Sentry reports a missed or failed run.
+
 ## Fragile Areas
 
 Do not modify without extra caution:
@@ -124,6 +127,8 @@ Do not modify without extra caution:
 - Do not remove comments if it is not directly related to touched code
 - Write code for human readers as much as possible
 - Use `LogicException` for impossible/unexpected states that should never occur
+- `EnvSettings::fromContainer()` is a service locator: call it only while the app boots (`ApplicationGetter`,
+  `Middleware`). Everywhere else, inject `EnvSettings` through the constructor.
 - In tests, use static assertion methods (e.g., `self::assertEquals()`)
 - PHPStan level 10 with a baseline (`phpstan-baseline.neon`) for pre-existing issues
 - PSR-12 style enforced by PHP-CS-Fixer and DressCode (`dresscode.neon`: 120-char lines, trailing commas, imports)

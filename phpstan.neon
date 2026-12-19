@@ -47,6 +47,7 @@ rules:
 	- kissj\Phpstan\StaticLogMessageRule
 	- kissj\Phpstan\FlashWriteOnlyInPresentersRule
 	- kissj\Phpstan\MetricsNotInControllersRule
+	- kissj\Phpstan\EnvSettingsFromContainerOnlyAtBootRule
 
 includes:
 	- phpstan-baseline.neon
