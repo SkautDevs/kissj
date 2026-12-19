@@ -29,6 +29,7 @@ jobs:
       GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
       GITOPS_APP_ID: ${{ secrets.GITOPS_APP_ID }}
       GITOPS_REPO: ${{ secrets.GITOPS_REPO }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
     permissions:
       contents: read
       id-token: write
