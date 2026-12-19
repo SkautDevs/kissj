@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Application;
 
 use kissj\ErrorHandlerGetter;
+use kissj\Middleware\ContentSecurityPolicyMiddleware;
 use kissj\Middleware\EntityNotFoundMiddleware;
 use kissj\Middleware\EventInfoMiddleware;
 use kissj\Middleware\LocalizationResolverMiddleware;
@@ -68,6 +69,9 @@ class Middleware
 
         // TRAILING SLASH REMOVER
         $app->add(new TrailingSlash(false)); // remove trailing slash
+
+        // CONTENT SECURITY POLICY
+        $app->add(ContentSecurityPolicyMiddleware::class);
 
         // DEBUGGER - keep as last as possible to execute as soon as possible
         $errorHandlers = [];
