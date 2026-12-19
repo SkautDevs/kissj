@@ -15,6 +15,8 @@ on:
         required: false
       GITOPS_REPO:
         required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
 
 jobs:
   deploy:
@@ -159,3 +161,30 @@ jobs:
             exit 1
           fi
           echo "Argo CD synced the expected revision and reports it healthy." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the release and the deploy in Sentry
+        continue-on-error: true
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_API: https://sentry.io/api/0/organizations/skautdevs
+          SENTRY_PROJECT: kissj-${{ inputs.environment }}
+          SENTRY_RELEASE: kissj@${{ github.sha }}
+        run: |
+          if [[ -z "$SENTRY_AUTH_TOKEN" ]]; then
+            echo "No Sentry token. Skipping the release record." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          release=$(jq -n --arg version "$SENTRY_RELEASE" --arg project "$SENTRY_PROJECT" --arg commit "$GITHUB_SHA" \
+            '{version: $version, projects: [$project], refs: [{repository: "SkautDevs/kissj", commit: $commit}]}')
+          deploy=$(jq -n --arg project "$SENTRY_PROJECT" '{environment: "PROD", projects: [$project]}')
+          version=$(jq -rn --arg version "$SENTRY_RELEASE" '$version | @uri')
+
+          if curl -fsS --retry 3 -o /dev/null "$SENTRY_API/releases/" \
+              -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H 'Content-Type: application/json' -d "$release" &&
+            curl -fsS --retry 3 -o /dev/null "$SENTRY_API/releases/$version/deploys/" \
+              -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H 'Content-Type: application/json' -d "$deploy"; then
+            echo "Sentry recorded the deploy of \`$SENTRY_RELEASE\` to \`$SENTRY_PROJECT\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Sentry did not record the release or the deploy."
+          fi
