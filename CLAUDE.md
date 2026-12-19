@@ -110,7 +110,11 @@ needs no client key: the token is the only credential.
 **API responses:** A JSON response is built from a readonly DTO in `src/<Domain>/DTO/`. An endpoint returns only the fields its app needs.
 
 **Telemetry:** Sentry code lives in `src/Telemetry/Sentry/`. A console command that runs on a schedule has an entry
-in `ConsoleSubscriber::MONITOR_SCHEDULES` with the crontab of its CronJob, so Sentry reports a missed or failed run.
+in `ConsoleSubscriber::MONITOR_SCHEDULES` with the crontab of its CronJob, so Sentry reports a run that is missed,
+runs too long or ends with a non-zero exit code. An HTTP client for an outside service is built on the traced Guzzle
+client from `Settings`. A secret in the URL of an outside service gets a rule in `UrlRedactor` (keyed on the host,
+unless the secret has a shape that is always secret, like the 32-hex path segment) and a case in
+`OutgoingHttpLeakTest`.
 
 ## Fragile Areas
 

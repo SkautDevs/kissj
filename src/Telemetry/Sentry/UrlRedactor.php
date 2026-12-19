@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Telemetry\Sentry;
 
+use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\Logs\Log;
 
@@ -48,6 +49,16 @@ readonly class UrlRedactor
         }
 
         $value = preg_replace('~(^|[?&])(ot_token|ttl_token)=[^&#]*~', '${1}${2}=' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        $value = preg_replace('~fioapi\.fio\.cz(\\\\?/)[^\s"\'`]*~i', 'fioapi.fio.cz${1}' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        $value = preg_replace('~(/|\\\\/)[a-f0-9]{32}(?=/|\\\\/|[?#\s"\'`]|$)~', '${1}' . self::REDACTED, $value);
         if ($value === null) {
             return self::REDACTED;
         }
@@ -106,6 +117,10 @@ readonly class UrlRedactor
             );
         }
 
+        self::scrubSpans($event);
+        self::scrubBreadcrumbs($event);
+        self::scrubExceptions($event);
+
         return $event;
     }
 
@@ -121,6 +136,50 @@ readonly class UrlRedactor
         }
 
         return $log;
+    }
+
+    private static function scrubSpans(Event $event): void
+    {
+        foreach ($event->getSpans() as $span) {
+            $description = $span->getDescription();
+            if ($description !== null) {
+                $span->setDescription(self::redact($description));
+            }
+
+            foreach ($span->getData() as $key => $value) {
+                if (is_string($value)) {
+                    $span->setData([$key => self::redact($value)]);
+                }
+            }
+        }
+    }
+
+    private static function scrubBreadcrumbs(Event $event): void
+    {
+        $event->setBreadcrumb(array_map(self::scrubBreadcrumb(...), $event->getBreadcrumbs()));
+    }
+
+    private static function scrubBreadcrumb(Breadcrumb $breadcrumb): Breadcrumb
+    {
+        $message = $breadcrumb->getMessage();
+        if ($message !== null) {
+            $breadcrumb = $breadcrumb->withMessage(self::redact($message));
+        }
+
+        foreach ($breadcrumb->getMetadata() as $name => $value) {
+            if (is_string($value)) {
+                $breadcrumb = $breadcrumb->withMetadata($name, self::redact($value));
+            }
+        }
+
+        return $breadcrumb;
+    }
+
+    private static function scrubExceptions(Event $event): void
+    {
+        foreach ($event->getExceptions() as $exception) {
+            $exception->setValue(self::redact($exception->getValue()));
+        }
     }
 
     /**

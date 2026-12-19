@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace kissj\Settings;
 
+use Aws\Handler\Guzzle\GuzzleHandler;
 use Aws\S3\S3Client;
 use Dotenv\Dotenv;
+use GuzzleHttp\Client;
+use GuzzleHttp\HandlerStack;
 use kissj\ApiClient\ApiClientAuthenticator;
 use kissj\ApiClient\ApiClientRepository;
 use kissj\Application\DateTimeUtils;
@@ -135,6 +138,7 @@ use kissj\Skautis\SkautisController;
 use kissj\Skautis\SkautisFactory;
 use kissj\Skautis\SkautisService;
 use kissj\Telemetry\Sentry\DibiSpanListener;
+use kissj\Telemetry\Sentry\SkautisSpanListener;
 use kissj\Telemetry\Sentry\UrlRedactor;
 use kissj\Telemetry\Metrics;
 use kissj\Translation\CurrentTranslator;
@@ -156,6 +160,7 @@ use Mpdf\Config\FontVariables;
 use Mpdf\Mpdf;
 use Negotiation\LanguageNegotiator;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Redis;
@@ -168,6 +173,7 @@ use Sentry\Monolog\LogToSentryIssueHandler;
 use Sentry\Monolog\LogsHandler as SentryLogsHandler;
 use Sentry\SentrySdk;
 use Sentry\State\Hub as SentryHub;
+use Sentry\Tracing\GuzzleTracingMiddleware;
 use SessionHandlerInterface;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Views\Twig;
@@ -228,6 +234,7 @@ class Settings
             // transactions dispatch to their own callback and ship request data on every sampled request
             'before_send_transaction' => $beforeSend,
             'before_send_log' => UrlRedactor::scrubLog(...),
+            'trace_propagation_targets' => [],
         ])->getClient();
         SentrySdk::init()->bindClient($sentryClient);
 
@@ -481,7 +488,14 @@ class Settings
             $env->s3Bucket,
             $sentryCollector,
         );
-        $container[S3Client::class] = fn (EnvSettings $env) => new S3Client([
+        $container[Client::class] = function (): Client {
+            $handlerStack = HandlerStack::create();
+            $handlerStack->push(GuzzleTracingMiddleware::trace(), 'sentry_tracing');
+
+            return new Client(['handler' => $handlerStack]);
+        };
+        $container[ClientInterface::class] = get(Client::class);
+        $container[S3Client::class] = fn (EnvSettings $env, Client $httpClient) => new S3Client([
             'version' => 'latest',
             'region' => $env->s3Region,
             'endpoint' => $env->s3Endpoint,
@@ -490,9 +504,11 @@ class Settings
                 'key' => $env->s3Key,
                 'secret' => $env->s3Secret,
             ],
+            'http_handler' => new GuzzleHandler($httpClient),
         ]);
         $container[SkautisFactory::class] = fn (EnvSettings $env) => new SkautisFactory(
             $env->skautisUseTest,
+            new SkautisSpanListener(),
         );
         $container[AddCorsHeaderForAppDomainsMiddleware::class] = function (EnvSettings $env) {
             return new AddCorsHeaderForAppDomainsMiddleware(
