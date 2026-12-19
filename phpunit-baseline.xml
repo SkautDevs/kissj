@@ -64,6 +64,11 @@
    <issue><![CDATA[Endroid\QrCode\Writer\WriterInterface::write(): Implicitly marking parameter $logo as nullable is deprecated, the explicit nullable type must be used instead]]></issue>
   </line>
  </file>
+ <file path="vendor/skautis/skautis/src/SkautisQuery.php">
+  <line number="120" hash="4393bb20ac819159afa0de3c0712c00edc32b8cc">
+   <issue><![CDATA[Skautis\SkautisQuery::done(): Implicitly marking parameter $e as nullable is deprecated, the explicit nullable type must be used instead]]></issue>
+  </line>
+ </file>
  <file path="vendor/skautis/skautis/src/User.php">
   <line number="43" hash="332c1290edbdaa536d2843c8a05c6f4ed8a8510d">
    <issue><![CDATA[Skautis\User::__construct(): Implicitly marking parameter $session as nullable is deprecated, the explicit nullable type must be used instead]]></issue>

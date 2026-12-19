@@ -5,18 +5,15 @@ declare(strict_types=1);
 namespace Tests\Unit\Telemetry\Sentry;
 
 use Closure;
-use kissj\Settings\Settings;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Sentry\Breadcrumb;
-use Sentry\Client as SentryClient;
 use Sentry\ClientBuilder;
 use Sentry\ClientInterface;
 use Sentry\Event;
 use Sentry\ExceptionDataBag;
 use Sentry\Monolog\ExceptionToSentryIssueHandler;
-use Sentry\Options;
 use Sentry\SentrySdk;
 use Sentry\State\Hub;
 use Sentry\Transport\Result;
@@ -26,6 +23,8 @@ use Sentry\Transport\TransportInterface;
 // constrains the Settings.php wiring, not the redactor: a callback registered for one event type fails here
 class SentryClientRedactionWiringTest extends TestCase
 {
+    use ProductionContainerDefinition;
+
     private const string LOGIN_TOKEN = '82a97187f09d55218e59bd91188262e4';
     private const string OT_TOKEN = 'fishy-yale-expensive-jake';
 
@@ -170,20 +169,6 @@ class SentryClientRedactionWiringTest extends TestCase
                 $event->getExceptions(),
             ),
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    }
-
-    private function getProductionSentryOptions(): Options
-    {
-        $definition = (new Settings())->getContainerDefinition(
-            __DIR__ . '/../../../',
-            'env.testing',
-            __DIR__ . '/../../../temp',
-        );
-
-        $client = $definition[SentryClient::class] ?? null;
-        self::assertInstanceOf(SentryClient::class, $client);
-
-        return $client->getOptions();
     }
 
     private static function assertStringsAbsent(string $payload): void
