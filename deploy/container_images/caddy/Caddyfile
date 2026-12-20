@@ -1,3 +1,9 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 :8080 {
 	root * /var/www/html/public
 	file_server
