@@ -15,7 +15,6 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
-use LogicException;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Tests\AppTestCase;
@@ -109,11 +108,11 @@ class DashboardCardsRenderTest extends AppTestCase
         self::assertSame('dashboardDetails', $card->getAttribute('id'));
     }
 
+    /**
+     * @param non-empty-string $hrefEnd
+     */
     private function assertLockInDataCard(DOMXPath $xpath, string $hrefEnd): void
     {
-        if ($hrefEnd === '') {
-            throw new LogicException('Expected lock link ending must not be empty');
-        }
         $lockLink = $this->single($xpath, self::LOCK_LINK);
         self::assertStringEndsWith($hrefEnd, $lockLink->getAttribute('href'));
         $this->assertInDataCard($xpath, $lockLink);

@@ -1,4 +1,4 @@
-{% if deals is not empty or devicePairingAvailable ?? false %}
+{% if deals is not empty or devicePairingAvailable %}
     <div class="card-double-layout card-double-layout-center">
         {% if deals is not empty %}
             <div class="card card-double" id="dashboardDeals">
@@ -24,7 +24,7 @@
                 {% endfor %}
             </div>
         {% endif %}
-        {% if devicePairingAvailable ?? false %}
+        {% if devicePairingAvailable %}
             {% set appName = 'device.pairing.appName'|trans %}
             {% set appReference -%}
                 {%- if eventAppUrl -%}

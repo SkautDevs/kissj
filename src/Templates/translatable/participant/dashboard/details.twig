@@ -28,7 +28,6 @@
                 {% if person is Leader %}
                     <h2>{{ 'dashboard.listOfParticipants' | trans }}</h2>
                     {# list of participants in group #}
-                    {% set count = 1 %}
                     <ol class="text-center">
                         {% for p in participants %}
                             <li>
@@ -82,7 +81,6 @@
                                     {% include 'widgets/memberDeals.twig' with {'deals': memberDeals[p.id] ?? []} %}
                                 {% endif %}
                             </li>
-                            {% set count = count + 1 %}
                         {% endfor %}
                     </ol>
 
