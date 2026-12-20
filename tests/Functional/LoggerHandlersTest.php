@@ -22,6 +22,14 @@ use Tests\AppTestCase;
 
 class LoggerHandlersTest extends AppTestCase
 {
+    public function testLoggerChannelIsKissj(): void
+    {
+        $logger = $this->getContainer()->get(Logger::class);
+        self::assertInstanceOf(Logger::class, $logger);
+
+        self::assertSame('KISSJ', $logger->getName());
+    }
+
     public function testSentryExceptionHandlerStartsAtWarning(): void
     {
         $handler = $this->findHandler(ExceptionToSentryIssueHandler::class);

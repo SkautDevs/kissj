@@ -16,7 +16,6 @@ readonly class EnvSettings
      * @param list<string> $corsAllowedOrigins
      */
     public function __construct(
-        public string $appName,
         public string $basePath,
         public bool $debug,
         public bool $templateCache,
@@ -73,7 +72,6 @@ readonly class EnvSettings
         ));
 
         return new self(
-            appName: self::string($env, 'APP_NAME'),
             basePath: self::string($env, 'BASEPATH'),
             debug: self::string($env, 'DEBUG') === 'true',
             templateCache: self::string($env, 'TEMPLATE_CACHE') !== 'false',
