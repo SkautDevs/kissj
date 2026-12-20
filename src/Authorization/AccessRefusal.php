@@ -33,6 +33,7 @@ enum AccessRefusal: string implements RefusalReason
     case RoleChoosed = 'roleChoosed';
     case ChooseRoleNeeded = 'chooseRoleNeeded';
     case FileNotFound = 'fileNotFound';
+    case CrossSiteRequest = 'crossSiteRequest';
 
     public function code(): string
     {
@@ -67,6 +68,7 @@ enum AccessRefusal: string implements RefusalReason
             self::RoleChoosed => 'flash.warning.roleChoosed',
             self::ChooseRoleNeeded => 'flash.info.chooseRoleNeeded',
             self::FileNotFound => 'flash.error.fileNotFound',
+            self::CrossSiteRequest => 'flash.error.crossSiteRequest',
         };
     }
 
@@ -99,6 +101,7 @@ enum AccessRefusal: string implements RefusalReason
             self::PaidStatusRequired,
             self::PaidOrCancelledStatusRequired,
             self::FileNotFound,
+            self::CrossSiteRequest,
                 => MessageSeverity::Error,
         };
     }
@@ -123,6 +126,7 @@ enum AccessRefusal: string implements RefusalReason
             self::SubcampAssignmentNotAllowed,
             self::OwnerTransferNotAllowed,
             self::FoodStatsNotAllowed,
+            self::CrossSiteRequest,
                 => 403,
             self::OpenStatusRequired,
             self::LockedStatusRequired,

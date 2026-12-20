@@ -1107,7 +1107,7 @@ flash:
         receiptNotAllowed: "Receipt cannot be generated, because it is not allowed for this evet"
         cannotAccessTemp: "Cannot access temporary file. Try it again later please."
         transferFailed: "Payment transfer failed"
-        formExpired: "The form has expired, please try submitting again"
+        crossSiteRequest: "The request came from another website, so we did not carry it out. Please try again directly in KISSJ"
         patrolsNotAllowed: "Patrols are not allowed for this event"
         badgesNotAllowed: "Badge generation is not allowed for this event"
         subcampAssignmentNotAllowed: "Subcamp assignment is not allowed for this event"

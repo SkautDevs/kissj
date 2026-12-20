@@ -22,10 +22,10 @@ use kissj\Middleware\ApiRefusalMiddleware;
 use kissj\Middleware\BadgesAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
-use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Middleware\EventRequiredMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
+use kissj\Middleware\CrossSiteRequestMiddleware;
 use kissj\Middleware\LoggedOnlyMiddleware;
 use kissj\Middleware\RoleChoosableOnlyMiddleware;
 use kissj\Middleware\NonLoggedOnlyMiddleware;
@@ -41,7 +41,6 @@ use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
 use kissj\Middleware\RequestTooLargeMiddleware;
 use kissj\Middleware\SubcampAssignmentAllowedOnlyMiddleware;
 use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
-use kissj\Middleware\TicketTransferCsrfMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\WebRefusalMiddleware;
@@ -272,8 +271,7 @@ class Route
 
                     $app->group('/participant', function (RouteCollectorProxy $app) {
                         $app->get('/dashboard', ParticipantController::class . '::showDashboard')
-                            ->setName('dashboard')
-                            ->add(DevicePairingCsrfMiddleware::class);
+                            ->setName('dashboard');
 
                         $app->get('/download/receipt', ParticipantController::class . '::downloadReceipt')
                             ->setName('downloadReceipt')
@@ -313,14 +311,13 @@ class Route
 
                             $app->post('/transferTicket', ParticipantController::class . '::transferTicket')
                                 ->setName('transferTicket');
-                        })->add(TicketTransferCsrfMiddleware::class)
-                            ->add(PaidStatusOnlyMiddleware::class)
+                        })->add(PaidStatusOnlyMiddleware::class)
                             ->add(OwnerTicketTransferAllowedOnlyMiddleware::class);
 
                         $app->group('/pairing', function (RouteCollectorProxy $app) {
                             $app->post('', DevicePairingController::class . '::pair')
                                 ->setName('pairDevice');
-                        })->add(DevicePairingCsrfMiddleware::class)->add(DevicePairingAllowedOnlyMiddleware::class);
+                        })->add(DevicePairingAllowedOnlyMiddleware::class);
                     });
                 })->add(LoggedOnlyMiddleware::class)->add(ChoosedRoleOnlyMiddleware::class);
 
@@ -663,7 +660,9 @@ class Route
                     )->setName('admin-programme-image-thumb');
                 })->add(ProgrammeAdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
             })->add(EventRequiredMiddleware::class);
-        })->add(RequestTooLargeMiddleware::class)->add(WebRefusalMiddleware::class);
+        })->add(RequestTooLargeMiddleware::class)
+            ->add(CrossSiteRequestMiddleware::class)
+            ->add(WebRefusalMiddleware::class);
 
         $app->group($app->getBasePath() . '/v3', function (RouteCollectorProxy $app) {
             $app->group('/kissj', function (RouteCollectorProxy $app) {
@@ -807,7 +806,9 @@ class Route
                         $app->post('/confirmPayment/{paymentId}', AdminJsonController::class . '::confirmPayment')
                             ->setName('admin-confirm-payment-json');
                     });
-                })->add(AdminsOnlyMiddleware::class)->add(LoggedOnlyMiddleware::class);
+                })->add(AdminsOnlyMiddleware::class)
+                    ->add(LoggedOnlyMiddleware::class)
+                    ->add(CrossSiteRequestMiddleware::class);
             })->add(ApiEventRequiredMiddleware::class);
         })->add(ApiRefusalMiddleware::class);
 

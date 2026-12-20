@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Event\Event;
-use kissj\Middleware\TicketTransferCsrfMiddleware;
 use kissj\Participant\ParticipantController;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentService;
@@ -114,13 +113,11 @@ class OwnerTicketTransferByTieCodeTest extends AppTestCase
 
         $_SESSION['user'] = ['id' => $giver->id];
         $app = $this->getTestApp(false);
-        /** @var array<string, string> $csrf */
-        $csrf = $this->getService($app, TicketTransferCsrfMiddleware::class)->generateToken();
 
         $response = $app->handle($this->createRequest(
             '/v2/event/' . $event->slug . '/participant/transferTicket',
             'POST',
-            ['tieCode' => $recipientCode] + $csrf,
+            ['tieCode' => $recipientCode],
         ));
 
         self::assertSame(302, $response->getStatusCode());
@@ -131,72 +128,9 @@ class OwnerTicketTransferByTieCodeTest extends AppTestCase
         self::assertSame(UserStatus::Paid, $userRepository->get($recipient->id)->status);
     }
 
-    public function testFullStackPostWithoutCsrfTokenIsRejected(): void
+    public function testFullStackCrossSitePostIsRefused(): void
     {
-        $app = $this->getTestApp();
-        $event = $this->getOwnerTransferEvent($app);
-
-        $giver = $this->makeParticipant($app, $event, UserStatus::Paid);
-        $recipient = $this->makeParticipant($app, $event, UserStatus::Approved);
-        $recipientCode = $this->tieCodeOf($app, $recipient);
-
-        $_SESSION['user'] = ['id' => $giver->id];
-        $app = $this->getTestApp(false);
-
-        $response = $app->handle($this->createRequest(
-            '/v2/event/' . $event->slug . '/participant/transferTicket',
-            'POST',
-            ['tieCode' => $recipientCode],
-        ));
-
-        self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('showTransferTicket', $response->getHeaderLine('Location'));
-        self::assertContains(
-            $this->trans($app, 'flash.error.formExpired'),
-            $this->flashed($app),
-        );
-
-        $userRepository = $this->getService($app, UserRepository::class);
-        self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);
-        self::assertSame(UserStatus::Approved, $userRepository->get($recipient->id)->status);
-    }
-
-    public function testFullStackPostWithInvalidCsrfTokenIsRejected(): void
-    {
-        $app = $this->getTestApp();
-        $event = $this->getOwnerTransferEvent($app);
-
-        $giver = $this->makeParticipant($app, $event, UserStatus::Paid);
-        $recipient = $this->makeParticipant($app, $event, UserStatus::Approved);
-        $recipientCode = $this->tieCodeOf($app, $recipient);
-
-        $_SESSION['user'] = ['id' => $giver->id];
-        $app = $this->getTestApp(false);
-
-        $response = $app->handle($this->createRequest(
-            '/v2/event/' . $event->slug . '/participant/transferTicket',
-            'POST',
-            [
-                'tieCode' => $recipientCode,
-                'csrfName' => 'csrfForged',
-                'csrfValue' => base64_encode(random_bytes(64)),
-            ],
-        ));
-
-        self::assertSame(302, $response->getStatusCode());
-        self::assertStringContainsString('showTransferTicket', $response->getHeaderLine('Location'));
-        self::assertContains(
-            $this->trans($app, 'flash.error.formExpired'),
-            $this->flashed($app),
-        );
-
-        $userRepository = $this->getService($app, UserRepository::class);
-        self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);
-        self::assertSame(UserStatus::Approved, $userRepository->get($recipient->id)->status);
-    }
-
-    public function testTransferFormCarriesCsrfToken(): void
-    {
+        $this->expectLog(Level::Warning, 'Cross-site request refused');
         $app = $this->getTestApp();
         $event = $this->getOwnerTransferEvent($app);
 
@@ -208,15 +142,23 @@ class OwnerTicketTransferByTieCodeTest extends AppTestCase
         $app = $this->getTestApp(false);
 
         $response = $app->handle(
-            $this->createRequest('/v2/event/' . $event->slug . '/participant/showTransferTicket')
-                ->withQueryParams(['tieCode' => $recipientCode]),
+            $this->createRequest(
+                '/v2/event/' . $event->slug . '/participant/transferTicket',
+                'POST',
+                ['tieCode' => $recipientCode],
+            )->withHeader('Sec-Fetch-Site', 'cross-site'),
         );
 
-        $body = (string) $response->getBody();
-        self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('name="csrfName"', $body);
-        self::assertStringContainsString('name="csrfValue"', $body);
-        self::assertMatchesRegularExpression('/name="csrfValue" value="[^"]+"/', $body);
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame($this->urlFor($app, 'landing', $event), $response->getHeaderLine('Location'));
+        self::assertContains(
+            $this->trans($app, 'flash.error.crossSiteRequest'),
+            $this->flashed($app),
+        );
+
+        $userRepository = $this->getService($app, UserRepository::class);
+        self::assertSame(UserStatus::Paid, $userRepository->get($giver->id)->status);
+        self::assertSame(UserStatus::Approved, $userRepository->get($recipient->id)->status);
     }
 
     public function testTransferFailsGracefullyWhenGiverHasNoPaidPayment(): void
@@ -263,13 +205,11 @@ class OwnerTicketTransferByTieCodeTest extends AppTestCase
     {
         $_SESSION['user'] = ['id' => $giver->id];
         $app = $this->getTestApp(false);
-        /** @var array<string, string> $csrf */
-        $csrf = $this->getService($app, TicketTransferCsrfMiddleware::class)->generateToken();
 
         $response = $app->handle($this->createRequest(
             '/v2/event/' . $event->slug . '/participant/transferTicket',
             'POST',
-            ['tieCode' => $tieCode] + $csrf,
+            ['tieCode' => $tieCode],
         ));
 
         self::assertSame(302, $response->getStatusCode());

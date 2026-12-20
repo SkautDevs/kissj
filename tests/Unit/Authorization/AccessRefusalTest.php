@@ -61,6 +61,7 @@ class AccessRefusalTest extends TestCase
         yield 'roleChoosed' => ['roleChoosed', 'flash.warning.roleChoosed', 'warning', 409];
         yield 'chooseRoleNeeded' => ['chooseRoleNeeded', 'flash.info.chooseRoleNeeded', 'info', 409];
         yield 'fileNotFound' => ['fileNotFound', 'flash.error.fileNotFound', 'error', 404];
+        yield 'crossSiteRequest' => ['crossSiteRequest', 'flash.error.crossSiteRequest', 'error', 403];
     }
 
     #[DataProvider('reasonProvider')]
@@ -80,7 +81,7 @@ class AccessRefusalTest extends TestCase
 
     public function testEveryReasonIsListed(): void
     {
-        self::assertCount(25, AccessRefusal::cases());
+        self::assertCount(26, AccessRefusal::cases());
     }
 
     #[DataProvider('localeProvider')]

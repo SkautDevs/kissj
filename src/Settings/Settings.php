@@ -55,8 +55,8 @@ use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\ContentSecurityPolicy;
 use kissj\Middleware\ContentSecurityPolicyMiddleware;
+use kissj\Middleware\CrossSiteRequestMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
-use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
 use kissj\Middleware\EventInfoMiddleware;
 use kissj\Middleware\LocalizationResolverMiddleware;
@@ -275,12 +275,12 @@ class Settings
             ContentSecurityPolicy::class => autowire(),
             ContentSecurityPolicyMiddleware::class => autowire(),
             ContextMiddleware::class => autowire(),
+            CrossSiteRequestMiddleware::class => autowire(),
             DealService::class => autowire(),
             DeviceApiController::class => autowire(),
             DevicePairingAllowedOnlyMiddleware::class => autowire(),
             DevicePairingAttemptRepository::class => autowire(),
             DevicePairingController::class => autowire(),
-            DevicePairingCsrfMiddleware::class => autowire(),
             DevicePairingRepository::class => autowire(),
             DevicePairingService::class => autowire(),
             DeviceSessionMiddleware::class => autowire(),

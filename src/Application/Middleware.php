@@ -42,9 +42,6 @@ class Middleware
         // https://github.com/willdurand/Negotiation
         $app->add(LocalizationResolverMiddleware::class);
 
-        // TODO CSRF PROTECTION
-        // https://github.com/slimphp/Slim-Csrf
-
         // Monolog additional context
         $app->add(MonologContextMiddleware::class);
 

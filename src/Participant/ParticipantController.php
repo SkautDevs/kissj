@@ -57,8 +57,6 @@ class ParticipantController extends AbstractController
         Request $request,
         Response $response,
         User $user,
-        string $csrfName,
-        string $csrfValue,
     ): Response {
         $participant = $this->participantRepository->getParticipantFromUser($user);
 
@@ -96,8 +94,6 @@ class ParticipantController extends AbstractController
             $templateData['connectedDevices'] = $this->devicePairingService->countConnectedDevices($participant);
         }
         $templateData['sections'] = $this->getDashboardSections($user->status);
-        $templateData['csrfName'] = $csrfName;
-        $templateData['csrfValue'] = $csrfValue;
 
         return $this->view->render(
             $response,
@@ -276,8 +272,6 @@ class ParticipantController extends AbstractController
         Request $request,
         Response $response,
         User $user,
-        string $csrfName,
-        string $csrfValue,
     ): Response {
         $from = $this->participantRepository->getParticipantFromUser($user);
         $tieCodeRaw = $request->getQueryParams()['tieCode'] ?? null;
@@ -305,8 +299,6 @@ class ParticipantController extends AbstractController
             'to' => $to,
             'tieCode' => $tieCode,
             'transferPossible' => $transferPossible,
-            'csrfName' => $csrfName,
-            'csrfValue' => $csrfValue,
         ]);
     }
 

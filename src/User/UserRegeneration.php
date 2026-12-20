@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\User;
 
+use RuntimeException;
+
 readonly class UserRegeneration
 {
     private ?User $currentUser;
@@ -35,6 +37,10 @@ readonly class UserRegeneration
 
     public function saveUserIdIntoSession(User $user): void
     {
+        if (session_regenerate_id(true) === false) {
+            throw new RuntimeException('Session ID could not be regenerated at login');
+        }
+
         if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
             $_SESSION['user'] = [];
         }

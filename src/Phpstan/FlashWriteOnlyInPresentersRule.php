@@ -6,7 +6,6 @@ namespace kissj\Phpstan;
 
 use kissj\AbstractController;
 use kissj\FlashMessages\FlashMessagesBySession;
-use kissj\Middleware\CsrfMiddleware;
 use kissj\Middleware\WebRefusalMiddleware;
 use PhpParser\Node;
 use PhpParser\Node\Expr\MethodCall;
@@ -27,7 +26,6 @@ class FlashWriteOnlyInPresentersRule implements Rule
     private const array ALLOWED_CLASSES = [
         AbstractController::class,
         WebRefusalMiddleware::class,
-        CsrfMiddleware::class,
         FlashMessagesBySession::class,
     ];
 

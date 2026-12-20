@@ -16,7 +16,6 @@ use kissj\Device\DevicePairingStatus;
 use kissj\Device\DeviceSessionRepository;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
-use kissj\Middleware\DevicePairingCsrfMiddleware;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Settings\EnvSettings;
@@ -31,7 +30,6 @@ use kissj\User\UserStatus;
 use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
 use Slim\Exception\HttpMethodNotAllowedException;
@@ -158,16 +156,8 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
         self::assertStringContainsString('class="form-control"', $body);
         self::assertStringContainsString('pattern=" *\d{3}[ \-]*\d{3} *"', $body);
-        self::assertStringContainsString('name="csrfName"', $body);
 
-        self::assertSame(1, preg_match('/name="csrfName" value="([^"]+)"/', $body, $csrfName));
-        self::assertSame(1, preg_match('/name="csrfValue" value="([^"]+)"/', $body, $csrfValue));
-
-        $response = $app->handle($this->createRequest(self::PAIRING_PATH, 'POST', [
-            'code' => '390157',
-            'csrfName' => $csrfName[1],
-            'csrfValue' => $csrfValue[1],
-        ]));
+        $response = $app->handle($this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '390157']));
 
         $this->assertRedirectsToDashboard($response);
         self::assertContains($this->translate($app, 'flash.success.devicePaired'), $this->flashed($app));
@@ -224,7 +214,7 @@ class DevicePairingWebTest extends AppTestCase
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '000000']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '000000']),
         );
 
         $this->assertRefusedTo(
@@ -293,7 +283,7 @@ class DevicePairingWebTest extends AppTestCase
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '715302']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '715302']),
         );
 
         $this->assertRefusedTo(
@@ -335,7 +325,7 @@ class DevicePairingWebTest extends AppTestCase
         $this->post($app, self::PAIRING_PATH, ['code' => '572940']);
         $this->flashed($app);
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '572940']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '572940']),
         );
 
         $this->assertRefusedTo(
@@ -362,7 +352,7 @@ class DevicePairingWebTest extends AppTestCase
 
         $this->getService($app, DevicePairingService::class)->start($event, $pairing->deviceId);
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '618304']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '618304']),
         );
 
         $this->assertRefusedTo(
@@ -427,7 +417,7 @@ class DevicePairingWebTest extends AppTestCase
         $this->flashed($app);
         $this->getService($app, DevicePairingService::class)->poll($pairing->deviceCode, $event);
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730915']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '730915']),
         );
 
         $this->assertRefusedTo(
@@ -452,7 +442,7 @@ class DevicePairingWebTest extends AppTestCase
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730916']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '730916']),
         );
 
         $this->assertRefusedTo(
@@ -500,7 +490,7 @@ class DevicePairingWebTest extends AppTestCase
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
         $followed = $this->requestFollowingRedirects(
-            $this->postRequest($app, self::PAIRING_PATH, ['code' => '730917']),
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '730917']),
         );
 
         $this->assertRefusedTo(
@@ -537,22 +527,22 @@ class DevicePairingWebTest extends AppTestCase
         );
     }
 
-    public function testSubmitWithoutCsrfTokenIsRejected(): void
+    public function testCrossSiteSubmitIsRefused(): void
     {
+        $this->expectLog(Level::Warning, 'Cross-site request refused');
         $app = $this->getTestApp();
         $this->setEventKey($app, 'pairing-web-event-key');
         $pairing = $this->createDevicePairing($app, $this->testEvent($app), '618374');
         $participant = $this->createPaidIstParticipant($app);
         $app = $this->loginAs($app, $participant->getUserButNotNull());
 
-        $response = $app->handle($this->createRequest(
-            self::PAIRING_PATH,
-            'POST',
-            ['code' => '618374'],
-        ));
+        $response = $app->handle(
+            $this->createRequest(self::PAIRING_PATH, 'POST', ['code' => '618374'])
+                ->withHeader('Sec-Fetch-Site', 'cross-site'),
+        );
 
-        $this->assertRedirectsToDashboard($response);
-        self::assertContains($this->translate($app, 'flash.error.formExpired'), $this->flashed($app));
+        $this->assertRedirectedToLanding($app, $this->testEvent($app), $response);
+        self::assertContains($this->translate($app, 'flash.error.crossSiteRequest'), $this->flashed($app));
         $stored = $this->getService($app, DevicePairingRepository::class)->get($pairing->id);
         self::assertSame('pending', $stored->status->value);
     }
@@ -677,19 +667,7 @@ class DevicePairingWebTest extends AppTestCase
      */
     private function post(App $app, string $path, array $body): ResponseInterface
     {
-        return $app->handle($this->postRequest($app, $path, $body));
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     * @param array<string, string> $body
-     */
-    private function postRequest(App $app, string $path, array $body): ServerRequestInterface
-    {
-        /** @var array<string, string> $csrf */
-        $csrf = $this->getService($app, DevicePairingCsrfMiddleware::class)->generateToken();
-
-        return $this->createRequest($path, 'POST', $body + $csrf);
+        return $app->handle($this->createRequest($path, 'POST', $body));
     }
 
     /**

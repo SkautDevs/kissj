@@ -1115,7 +1115,7 @@ flash:
         receiptNotAllowed: "Potvrzení o přijetí platby není pro tuto akci povoleno"
         cannotAccessTemp: "Problém přístupu k temporary složce. Zkus to znovu prosím za pár minut"
         transferFailed: "Přesun platby se nepovedl"
-        formExpired: "Platnost formuláře vypršela, zkus to prosím znovu"
+        crossSiteRequest: "Požadavek přišel z jiné stránky, proto jsme ho neprovedli. Zkus to prosím znovu přímo v KISSJ"
         patrolsNotAllowed: "Patroly nejsou pro tuto akci povoleny"
         badgesNotAllowed: "Generování badges není pro tuto akci povoleno"
         subcampAssignmentNotAllowed: "Přiřazení subcampů není pro tuto akci povoleno"

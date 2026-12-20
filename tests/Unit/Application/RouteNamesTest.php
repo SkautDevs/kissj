@@ -19,7 +19,6 @@ class RouteNamesTest extends AppTestCase
         '/createRedirectResponse\(\s*\$\w+,\s*\'([^\']+)\'/',
         '/->urlFor\(\s*\'([^\']+)\'/',
         '/->fullUrlFor\(\s*[^,]+,\s*\'([^\']+)\'/',
-        '/function getFailureRedirectRouteName\(\): string\s*\{\s*return \'([^\']+)\'/',
     ];
 
     public function testRouteNamesAreUnique(): void
