@@ -6,7 +6,6 @@ namespace Tests\Functional;
 
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
-use kissj\Deal\DealService;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
@@ -39,7 +38,7 @@ class DashboardOrderTest extends AppTestCase
         $this->enrol($app, $event, $ist);
         $this->createAutoenrolledProgramme($app, $event);
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         $previousPosition = -1;
         foreach ($expectedOrder as $id) {
@@ -115,7 +114,7 @@ class DashboardOrderTest extends AppTestCase
         $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-row-key');
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         self::assertSame(1, substr_count($body, 'card-double-layout card-double-layout-center'));
         $rowStart = (int)strpos($body, 'card-double-layout');
@@ -135,7 +134,7 @@ class DashboardOrderTest extends AppTestCase
         $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-single-key');
         $guest = $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Paid);
 
-        $body = $this->loadDashboardBody($guest);
+        $body = $this->renderDashboardBody($guest);
 
         self::assertSame(1, substr_count($body, 'card-double-layout card-double-layout-center'));
         self::assertStringNotContainsString('id="dashboardDeals"', $body);
@@ -148,7 +147,7 @@ class DashboardOrderTest extends AppTestCase
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
         $guest = $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Paid);
 
-        $body = $this->loadDashboardBody($guest);
+        $body = $this->renderDashboardBody($guest);
 
         self::assertStringNotContainsString('card-double-layout', $body);
         self::assertStringNotContainsString('id="devicePairing"', $body);
@@ -161,10 +160,9 @@ class DashboardOrderTest extends AppTestCase
         $event = $this->getNavigamusTestEvent($app);
         $this->mutateEventForTest($app->getContainer(), $event, ['endDay' => DateTimeUtils::getDateTime('+10 days')]);
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
-        $this->getService($app, DealService::class)->obtainDeal($ist, 'sfh');
-        $this->getService($app, DealService::class)->markAsDoneByAdmin($this->getFreshParticipant($app, $ist), 'sfh');
+        $this->finishTraining($app, $ist);
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         $deals = strpos($body, 'id="dashboardDeals"');
         self::assertNotFalse($deals);
@@ -184,7 +182,7 @@ class DashboardOrderTest extends AppTestCase
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
         $this->createDeviceSession($app, $ist);
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         $card = $this->cardBody($body, 'devicePairing');
         self::assertStringContainsString('href="https://app.example.org/navigamus37/"', $card);
@@ -200,11 +198,11 @@ class DashboardOrderTest extends AppTestCase
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
         $line = $this->translate($app, 'device.pairing.enrolmentOpen');
 
-        self::assertStringNotContainsString($line, $this->cardBody($this->loadDashboardBody($ist), 'devicePairing'));
+        self::assertStringNotContainsString($line, $this->cardBody($this->renderDashboardBody($ist), 'devicePairing'));
 
         $this->openProgrammeEnrolmentWindow($app, 'navigamus37');
 
-        self::assertStringContainsString($line, $this->cardBody($this->loadDashboardBody($ist), 'devicePairing'));
+        self::assertStringContainsString($line, $this->cardBody($this->renderDashboardBody($ist), 'devicePairing'));
     }
 
     public function testMyProgrammesIsAListOnly(): void
@@ -216,11 +214,11 @@ class DashboardOrderTest extends AppTestCase
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
         $this->openProgrammeEnrolmentWindow($app, 'navigamus37');
 
-        self::assertStringNotContainsString('id="dashboardProgrammes"', $this->loadDashboardBody($ist));
+        self::assertStringNotContainsString('id="dashboardProgrammes"', $this->renderDashboardBody($ist));
 
         $this->enrol($app, $event, $ist);
 
-        $card = $this->cardBody($this->loadDashboardBody($ist), 'dashboardProgrammes');
+        $card = $this->cardBody($this->renderDashboardBody($ist), 'dashboardProgrammes');
         self::assertStringContainsString('dashboard order workshop', $card);
         self::assertStringNotContainsString('<a ', $card);
     }
@@ -239,7 +237,7 @@ class DashboardOrderTest extends AppTestCase
             participant: $ist,
         );
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         $card = $this->cardBody($body, 'dashboardPayment');
         $header = $this->cardBody($body, 'dashboardHeader');
@@ -261,7 +259,7 @@ class DashboardOrderTest extends AppTestCase
         $event = $this->getNavigamusTestEvent($app);
         $leader = $this->createParticipantWithStatus($app, 'pl', $event, UserStatus::Open);
 
-        $body = $this->loadDashboardBody($leader);
+        $body = $this->renderDashboardBody($leader);
 
         $lockUrl = $this->urlFor($app, 'pl-showCloseRegistration', $event);
         self::assertSame(1, substr_count($body, $lockUrl));
@@ -275,7 +273,7 @@ class DashboardOrderTest extends AppTestCase
         $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
         self::assertNotNull($leader->tieCode);
 
-        $body = $this->loadDashboardBody($leader);
+        $body = $this->renderDashboardBody($leader);
 
         $card = $this->cardBody($body, 'dashboardDetails');
         self::assertStringContainsString($leader->tieCode, $card);
@@ -289,7 +287,7 @@ class DashboardOrderTest extends AppTestCase
         $event = $this->getTroopEvent($app);
         $participant = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Open);
 
-        $body = $this->loadDashboardBody($participant);
+        $body = $this->renderDashboardBody($participant);
 
         self::assertStringContainsString(
             $this->urlFor($app, 'tie-tp-by-tp', $event),
@@ -309,7 +307,7 @@ class DashboardOrderTest extends AppTestCase
         $member = $this->createParticipantWithRole($app->getContainer(), 'tp', $event);
         $this->tieToTroop($app, $member, $leader);
 
-        $body = $this->loadDashboardBody($member);
+        $body = $this->renderDashboardBody($member);
 
         $card = $this->cardBody($body, 'dashboardDetails');
         $header = $this->cardBody($body, 'dashboardHeader');
@@ -325,7 +323,7 @@ class DashboardOrderTest extends AppTestCase
         $event = $this->getNavigamusTestEvent($app);
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
 
-        $body = $this->loadDashboardBody($ist);
+        $body = $this->renderDashboardBody($ist);
 
         self::assertStringNotContainsString('card-divide', $this->cardBody($body, 'dashboardDetails'));
     }
@@ -365,22 +363,5 @@ class DashboardOrderTest extends AppTestCase
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
 
         return $programme;
-    }
-
-    private function loadDashboardBody(Participant $participant): string
-    {
-        $_SESSION['user'] = ['id' => $participant->getUserButNotNull()->id];
-        session_write_close();
-
-        $app = $this->getTestApp(false);
-        $event = $participant->getUserButNotNull()->event;
-        $response = $app->handle(
-            $this->createRequest('/v2/event/' . $event->slug . '/participant/dashboard')
-                ->withHeader('X-Forwarded-Proto', 'https'),
-        );
-
-        self::assertSame(200, $response->getStatusCode());
-
-        return (string)$response->getBody();
     }
 }

@@ -10,6 +10,7 @@ use kissj\Deal\ParticipantDeal;
 use kissj\Device\DevicePairingService;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
+use kissj\Event\EventType\EventType;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
@@ -67,7 +68,9 @@ class ParticipantController extends AbstractController
 
         $templateData = $this->getTemplateData($participant);
         $apiBaseUrl = $this->getPublicBaseUrl($request);
-        $templateData['deals'] = $this->dealService->getOfferedDeals($participant, $apiBaseUrl);
+        $deals = $this->dealService->getOfferedDeals($participant, $apiBaseUrl);
+        $templateData['deals'] = $deals;
+        $templateData['trainingMissing'] = $this->dealService->isDealMissing($deals, EventType::SLUG_SFH);
         $templateData['memberDeals'] = $this->getMemberDeals($participant, $apiBaseUrl);
         $templateData['celebrate'] = ($request->getQueryParams()['celebrate'] ?? null) === '1';
         $templateData['minimalPpCount'] = $participant instanceof PatrolLeader

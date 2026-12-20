@@ -47,6 +47,17 @@ readonly class DealService
     }
 
     /**
+     * @param list<ParticipantDeal> $deals
+     */
+    public function isDealMissing(array $deals, string $slug): bool
+    {
+        return array_any(
+            $deals,
+            static fn (ParticipantDeal $deal): bool => $deal->slug === $slug && $deal->isDone === false,
+        );
+    }
+
+    /**
      * @return list<ParticipantDeal>
      */
     private function buildDealsWithLinks(Participant $participant, string $apiBaseUrl): array

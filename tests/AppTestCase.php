@@ -15,6 +15,7 @@ use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
 use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
+use kissj\Deal\DealService;
 use kissj\Device\DevicePairing;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingStatus;
@@ -1043,19 +1044,45 @@ class AppTestCase extends TestCase
         return $payment;
     }
 
+    protected function renderDashboardBody(Participant $participant): string
+    {
+        $_SESSION['user'] = ['id' => $participant->getUserButNotNull()->id];
+        session_write_close();
+
+        $app = $this->getTestApp(false);
+        $event = $participant->getUserButNotNull()->event;
+        $response = $app->handle(
+            $this->createRequest('/v2/event/' . $event->slug . '/participant/dashboard')
+                ->withHeader('X-Forwarded-Proto', 'https'),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+
+        return (string)$response->getBody();
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function finishTraining(App $app, Participant $participant): void
+    {
+        $this->getService($app, DealService::class)->obtainDeal($participant, 'sfh');
+        $this->getService($app, DealService::class)
+            ->markAsDoneByAdmin($this->getFreshParticipant($app, $participant), 'sfh');
+    }
+
     protected function cardBody(string $body, string $id): string
     {
         $start = strpos($body, 'id="' . $id . '"');
         self::assertNotFalse($start, $id . ' is missing');
-        $end = strlen($body);
-        foreach (
-            ['id="dashboard', 'id="devicePairing"', '<div class="card"', '<div class="card ', '</main>'] as $marker
-        ) {
-            $position = strpos($body, $marker, $start + 1);
-            if ($position !== false) {
-                $end = min($end, $position);
-            }
-        }
+        $positions = array_filter(
+            array_map(
+                static fn (string $marker): int|false => strpos($body, $marker, $start + 1),
+                ['<div class="card"', '<div class="card ', '</main>'],
+            ),
+            static fn (int|false $position): bool => $position !== false,
+        );
+        $end = $positions === [] ? strlen($body) : min($positions);
 
         return substr($body, $start, $end - $start);
     }

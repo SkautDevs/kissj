@@ -90,6 +90,16 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString($this->translate($app, 'device.pairing.connectAnother'), $body);
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
         self::assertStringContainsString('id="devicePairing"', $body);
+        $card = $this->cardBody($body, 'devicePairing');
+        $openApp = strpos($card, $this->translate($app, 'device.pairing.openApp'));
+        $connectedCount = strpos(
+            $card,
+            str_replace('%count%', '1', $this->translate($app, 'device.pairing.connectedCount')),
+        );
+        self::assertNotFalse($openApp);
+        self::assertNotFalse($connectedCount);
+        self::assertLessThan($connectedCount, $openApp);
+        self::assertLessThan(strpos($card, '<details'), $connectedCount);
     }
 
     public function testDashboardWithoutEventAppUrlHasNoAppLink(): void

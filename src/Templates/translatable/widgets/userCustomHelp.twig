@@ -5,10 +5,12 @@
             {{ 'userCustomHelp.statusOpenPl' | trans }}
         {% elseif userRole == 'tl' %}
             {{ 'userCustomHelp.statusOpenTl' | trans }}
-        {% elseif userRole == 'tp' %}
+        {% elseif userRole == 'tp' and person.getTroopLeader() is null %}
             {{ 'userCustomHelp.statusOpenTp' | trans }}
         {% elseif userRole == 'ttl' %}
             {{ 'userCustomHelp.statusOpenTtl' | trans }}
+        {% else %}
+            {{ 'userCustomHelp.statusOpen' | trans }}
         {% endif %}
     {% elseif userStatus == 'closed' %}
         {% if userRole == 'guest' %}
@@ -16,6 +18,9 @@
                 href="mailto:{{ event.getContactEmail }}">{{ event.getContactEmail }}</a>
         {% elseif userRole == 'ttl' %}
             {{ 'userCustomHelp.statusClosedTtl' | trans }} <a
+                href="mailto:{{ event.getContactEmail }}">{{ event.getContactEmail }}</a>
+        {% elseif userRole == 'tp' %}
+            {{ 'userCustomHelp.statusClosedTp' | trans }} <a
                 href="mailto:{{ event.getContactEmail }}">{{ event.getContactEmail }}</a>
         {% else %}
             {{ 'userCustomHelp.statusClosed' | trans }} <a
@@ -29,11 +34,19 @@
         {% endif %}
     {% elseif userStatus == 'paid' %}
         {% if userRole == 'guest' %}
-            {{ 'userCustomHelp.statusPaidGuest' | trans({'%event.getReadableName%': event.getReadableName}) }}
+            {{ 'userCustomHelp.statusPaidGuest' | trans }}
         {% elseif userRole == 'ttl' %}
-            {{ 'userCustomHelp.statusPaidTtl' | trans({'%event.getReadableName%': event.getReadableName}) }}
+            {{ 'userCustomHelp.statusPaidTtl' | trans }}
         {% else %}
-            {{ 'userCustomHelp.statusPaid' | trans({'%event.getReadableName%': event.getReadableName}) }}
+            {{ 'userCustomHelp.statusPaid' | trans }}
         {% endif %}
+        {% if trainingMissing %}
+            {{ 'userCustomHelp.nextTraining' | trans }}
+        {% else %}
+            {{ 'userCustomHelp.nextNothing' | trans({'%event.getReadableName%': event.getReadableName}) }}
+        {% endif %}
+    {% elseif userStatus == 'cancelled' %}
+        {{ 'userCustomHelp.statusCancelled' | trans }} <a
+            href="mailto:{{ event.getContactEmail }}">{{ event.getContactEmail }}</a>
     {% endif %}
 </h4>
