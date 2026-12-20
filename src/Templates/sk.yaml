@@ -358,6 +358,8 @@ email:
         registration: "Registrácia"
         yourRegistration: "Svoju registráciu nájdeš na adrese"
         ifQuestion: "Ak máš akékoľvek otázky, skús sa pozrieť na web pre viac informácií"
+        ifQuestion.man: "Ak máš akékoľvek otázky, mohol by si nájsť odpovede na našom webe"
+        ifQuestion.woman: "Ak máš akékoľvek otázky, mohla by si nájsť odpovede na našom webe"
         sendEmail: "alebo nám pošli mail na"
         farewell: "S prianím všetkého dobrého od tímu akcie"
     login-token:
@@ -368,10 +370,14 @@ email:
     closed:
         subject: "uzamknuté"
         successfullySent: "Tvoja registrácia bola úspešne odoslaná na %event.getReadableName%! Teraz musíme skontrolovať, či je v nej všetko v poriadku a ak áno, pošleme Ti platobné údaje. Môže to trvať pár dní, maj trpezlivosť, prosím. :)"
+        successfullySent.man: "Úspešne si odoslal svoju registráciu na %event.getReadableName%! Teraz musíme skontrolovať, či je v nej všetko v poriadku, a ak áno, pošleme Ti platobné údaje. Môže to trvať pár dní, buď preto trpezlivý, prosím. :)"
+        successfullySent.woman: "Úspešne si odoslala svoju registráciu na %event.getReadableName%! Teraz musíme skontrolovať, či je v nej všetko v poriadku, a ak áno, pošleme Ti platobné údaje. Môže to trvať pár dní, buď preto trpezlivá, prosím. :)"
     denial:
         subject: "zamítnuto"
         denied: "Bohužiaľ, zamietli sme Tvoju registráciu na"
         requirements: ", pretože nespĺňaš všetky požiadavky."
+        requirements.man: ", pretože si nespĺňal všetky požiadavky."
+        requirements.woman: ", pretože si nespĺňala všetky požiadavky."
         reason: "Dôvod:"
         editRegistration: "Prosím, pridaj či uprav dané podrobnosti v registračnom systéme a nezabudni opäť odoslať registráciu na schválenie."
     due-payment-denied:
@@ -419,6 +425,8 @@ email:
         thanks: ". Vďaka!"
         qrInfo: "Tu je QR kód, ktorý budú chcieť organizátori pri vstupe na akciu:"
         enjoy: "Teraz už sa môžeš plne tešiť na nadchádzajúcu akciu! Takže - nezlom si nohu, skontroluj stan, a priprav sa na pobyt na severe Slovenska! Sleduj nás pre viac informácií. ;)"
+        enjoy.man: "Ďakujeme, že si sa prihlásil a zaplatil registračný poplatok. Teraz sa už môžeš naplno tešiť na nadchádzajúcu akciu! Takže - nezlom si nohu, skontroluj stan, buď trpezlivý a sleduj nás pre viac informácií. ;)"
+        enjoy.woman: "Ďakujeme, že si sa prihlásila a zaplatila registračný poplatok. Teraz sa už môžeš naplno tešiť na nadchádzajúcu akciu! Takže - nezlom si nohu, skontroluj stan, buď trpezlivá a sleduj nás pre viac informácií. ;)"
     payment-successful-pay-more:
         subject: "platba obdržaná, čakáme na dokončenie platieb"
         received: "Obdržali sme tvoju platbu na"
