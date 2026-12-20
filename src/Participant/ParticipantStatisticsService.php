@@ -267,6 +267,15 @@ readonly class ParticipantStatisticsService
     public function getDigestFoodStatistic(
         Event $event,
     ): array {
-        return $this->participantRepository->getDigestFoodStatistic($event);
+        $digest = $this->participantRepository->getDigestFoodStatistic($event);
+        $notSetCount = $digest[''] ?? null;
+        unset($digest['']);
+        ksort($digest);
+
+        if ($notSetCount !== null) {
+            $digest[self::NOT_SET_FOOD_KEY] = $notSetCount;
+        }
+
+        return $digest;
     }
 }

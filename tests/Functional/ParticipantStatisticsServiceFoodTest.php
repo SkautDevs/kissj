@@ -95,6 +95,32 @@ class ParticipantStatisticsServiceFoodTest extends AppTestCase
         self::assertArrayHasKey('role.ot', $plan->roleAggregatedToArray()['rows']);
     }
 
+    public function testDigestFoodStatisticCountsNullFoodAsNotSet(): void
+    {
+        $app = $this->getTestApp();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $userService = $this->getService($app, UserService::class);
+        $userRepository = $this->getService($app, UserRepository::class);
+        $statisticsService = $this->getService($app, ParticipantStatisticsService::class);
+
+        $event = $this->getSmallTestEvent($eventRepository);
+
+        $countBefore = $statisticsService->getDigestFoodStatistic($event)['foodStats-admin.notSet'] ?? 0;
+
+        $email = 'digest-food-not-set-' . bin2hex(random_bytes(4)) . '@example.com';
+        $user = $userService->registerEmailUser($email, $event);
+        $userService->createParticipantSetRole($user, 'ist');
+
+        $user->status = UserStatus::Paid;
+        $userRepository->persist($user);
+
+        $after = $statisticsService->getDigestFoodStatistic($event);
+
+        self::assertSame($countBefore + 1, $after['foodStats-admin.notSet']);
+        self::assertArrayNotHasKey('', $after);
+        self::assertSame('foodStats-admin.notSet', array_key_last($after));
+    }
+
     // Functional tests on this branch share a single, non-isolated dev database (each
     // getTestApp() migrate is a no-op against the real Postgres instance, not a fresh
     // per-test DB), so this test can't assert absolute counts; it snapshots the matrix

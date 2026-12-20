@@ -1081,7 +1081,6 @@ class ParticipantRepository extends Repository
         $qb->where('u.event_id = %i', $event->id);
 
         $qb->groupBy('participant.food_preferences');
-        $qb->orderBy('participant.food_preferences');
 
         /** @var array<string,int> $rows */
         $rows = $qb->fetchPairs('f', 'count');
@@ -1099,7 +1098,6 @@ class ParticipantRepository extends Repository
 
 
         $qb->groupBy('participant.food_preferences');
-        $qb->orderBy('participant.food_preferences');
 
         /** @var array<string,int> $rowsPp */
         $rowsPp = $qb->fetchPairs('f', 'count');
