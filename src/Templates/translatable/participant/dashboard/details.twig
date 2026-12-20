@@ -1,0 +1,171 @@
+{% set twoColumns = person is Leader
+    or (person is TroopParticipant and (person.getTroopLeader() is not null or troopTieAllowed)) %}
+<div class="card" id="dashboardDetails">
+    <div{% if twoColumns %} class="card-divide"{% endif %}>
+        <div>
+            {% if person is Leader %}
+                <h2>{{ ('role.' ~ person.role.value)|trans }} {{ person.getFullName }}</h2>
+            {% else %}
+                <h2>{{ 'dashboard.personalInfo' | trans }}</h2>
+            {% endif %}
+            {% if person is eligibleForShowTieCode %}
+                <h3>{{ (person.role.value == 'ist' ? 'dashboard.tieCodeIst' : 'dashboard.tieCode') | trans }} - {{ person.tieCode }}</h3>
+            {% endif %}
+            {% if userStatus == 'open' %}
+                <a class="btn btn-small" href="{{ url_for('showDetailsChangeable', {'eventSlug': event.slug}) }}">
+                    {{ 'dashboard.editDetails' | trans }}</a><br/><br/>
+            {% elseif userStatus != 'cancelled' and detailsEditableAfterLock %}
+                <a class="btn btn-small" href="{{ url_for('showDetailsChangeableAfterLock', {'eventSlug': event.slug}) }}">
+                    {{ 'dashboard.editDetailsAfterLock' | trans }}</a><br/><br/>
+            {% endif %}
+            <div class="text-center">
+                {% include 'widgets/details.twig' with {'person': person} %}
+                <br/>
+            </div>
+        </div>
+        {% if twoColumns %}
+            <div>
+                {% if person is Leader %}
+                    <h2>{{ 'dashboard.listOfParticipants' | trans }}</h2>
+                    {# list of participants in group #}
+                    {% set count = 1 %}
+                    <ol class="text-center">
+                        {% for p in participants %}
+                            <li>
+                                {% if person is PatrolLeader %}
+                                    {{ 'role.p' | trans }} <b>{{ p.getFullName }}</b>
+                                    {% if userStatus == 'open' %}
+                                        <a href="{{ url_for('p-showChangeDetails', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">edit</i></a>
+                                        <a href="{{ url_for('p-showDelete', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">delete</i></a>
+                                    {% else %}
+                                        <a href="{{ url_for('p-show', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">search</i></a>
+                                    {% endif %}
+                                {% elseif person is TechnicalTeamLeader %}
+                                    {{ 'role.ttp' | trans }} <b>{{ p.getFullName }}</b>
+                                    {% if userStatus == 'open' %}
+                                        <a href="{{ url_for('ttp-showChangeDetails', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">edit</i></a>
+                                        <a href="{{ url_for('ttp-showDelete', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">delete</i></a>
+                                    {% else %}
+                                        <a href="{{ url_for('ttp-show', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">search</i></a>
+                                        {% if userStatus != 'cancelled' %}
+                                            <a href="{{ url_for('ttp-showChangeDetailsAfterLock', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                        class="material-icons">edit_calendar</i></a>
+                                        {% endif %}
+                                    {% endif %}
+                                    {% include 'widgets/memberDeals.twig' with {'deals': memberDeals[p.id] ?? []} %}
+                                {% elseif person is TroopLeader %}
+                                    {% set participantUserStatus = p.user.status.value %}
+                                    <span class="{% if participantUserStatus == 'open' %}highlight{% endif %}">
+                                        {% if p.user.loginType.value == 'skautis' and p.user.skautisHasMembership == false %}
+                                            <img src="https://is.skaut.cz/Login/Favicons/favicon-16x16.png" alt="skautisLogo">
+                                            {{ '_layout.skautisAccountNotConnected' | trans }} ❌
+                                        {% endif %}
+                                        {% if p.isFullNameNotEmpty %}
+                                            <b>{{ p.getFullName }}</b>
+                                        {% else %}
+                                            <i>{{ 'dashboard.withoutFullName' | trans }}</i>
+                                        {% endif %}
+                                        - {{ ('dashboard.userStatus.' ~ participantUserStatus)|trans }}
+                                    </span>
+                                    <a href="{{ url_for('tp-show', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                class="material-icons">search</i></a>
+                                    {% if userStatus == 'open' %}
+                                        <a href="{{ url_for('tp-showUntie', {'participantId': p.id, 'eventSlug': event.slug}) }}"><i
+                                                    class="material-icons">delete</i></a>
+                                    {% endif %}
+                                    {% include 'widgets/memberDeals.twig' with {'deals': memberDeals[p.id] ?? []} %}
+                                {% endif %}
+                            </li>
+                            {% set count = count + 1 %}
+                        {% endfor %}
+                    </ol>
+
+                    {# help text how many participants is needed #}
+                    {% if userStatus == 'open' and person is not TechnicalTeamLeader %}
+                        {% if not (person is PatrolLeader and maximalPpCount is null and minimalPpCount == 0) %}
+                        <p>
+                            {{ 'dashboard.youNeed' | trans }}
+                                {% if person is PatrolLeader %}
+                                {% if maximalPpCount is null %}
+                                    {{ 'dashboard.minimally' | trans }} {{ minimalPpCount }}
+                                {% elseif minimalPpCount == maximalPpCount %}
+                                    {{ 'dashboard.exactly' | trans }} {{ minimalPpCount }}
+                                {% else %}
+                                    {{ 'dashboard.minimally' | trans }} {{ minimalPpCount }}
+                                    {{ 'dashboard.andMaximally' | trans }} {{ maximalPpCount }}
+                                {% endif %}
+                            {% elseif person is TroopLeader %}
+                                {% if event.getMinimalTroopParticipantsCount == event.getMaximalTroopParticipantsCount %}
+                                    {{ 'dashboard.exactly' | trans }} {{ event.getMinimalTroopParticipantsCount }}
+                                {% else %}
+                                    {{ 'dashboard.minimally' | trans }} {{ event.getMinimalTroopParticipantsCount }}
+                                    {{ 'dashboard.andMaximally' | trans }} {{ event.getMaximalTroopParticipantsCount }}
+                                {% endif %}
+                            {% endif %}
+                            {{ 'dashboard.pForValidReg' | trans }}
+                        </p>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if person is PatrolLeader and userStatus == 'open' %}
+                        <a href="{{ url_for('pl-showAddParticipant', {'eventSlug': event.slug}) }}" class="btn btn-small">
+                            {{ 'dashboard.addParticipant' | trans }}
+                        </a>
+                        {% if event.eventType.isLoginSkautisAllowed %}
+                            <br/>
+                            <br/>
+                            {% if user.loginType.value == 'skautis' %}
+                                <a href="{{ url_for('pl-showAddFromSkautis', {'eventSlug': event.slug}) }}" class="btn btn-small">
+                                    {{ 'dashboard.addFromSkautis' | trans }}
+                                </a>
+                            {% else %}
+                                <button class="btn btn-small" disabled title="{{ 'dashboard.addFromSkautisDisabled' | trans }}">
+                                    {{ 'dashboard.addFromSkautis' | trans }}
+                                </button>
+                                <small>{{ 'dashboard.addFromSkautisDisabled' | trans }}</small>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+
+                    {% if person is TechnicalTeamLeader and userStatus == 'open' %}
+                        <a href="{{ url_for('ttl-showAddParticipant', {'eventSlug': event.slug}) }}" class="btn btn-small">
+                            {{ 'dashboard.addTechnicalTeamMember' | trans }}
+                        </a>
+                    {% endif %}
+
+                    {% if person is TroopLeader and userStatus == 'open' %}
+                        {% include('widgets/troopTieForm.twig') with {
+                            formUrl: url_for('tie-tp-by-tl', {'eventSlug': event.slug}),
+                            textInputLabel: 'dashboard.tieCodeLabel',
+                            buttonLabel: 'dashboard.tieTroopParticipant'
+                        } %}
+                    {% endif %}
+                {% elseif person.getTroopLeader() is null %}
+                    <h2>{{ 'dashboard.myTroop' | trans }}</h2>
+                    {% include('widgets/troopTieForm.twig') with {
+                        formUrl: url_for('tie-tp-by-tp', {'eventSlug': event.slug}),
+                        textInputLabel: 'dashboard.codeForTieToTroop',
+                        buttonLabel: 'dashboard.tieToTroopLeader'
+                    } %}
+                {% else %}
+                    <h2>{{ 'dashboard.youHaveTroop' | trans({'%troopName%': person.troopLeader.getPatrolName(), '%troopLeaderFullName%': person.troopLeader.getFullName()}) }}</h2>
+                    {% if groupSubcampLabelKey is not null %}
+                        <p>{{ 'detail.subcamp-label'|trans }}: <b>{{ groupSubcampLabelKey|trans }}</b></p>
+                    {% endif %}
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+    {% if userStatus == 'open' %}
+        <div class="text-center">
+            <a class="btn" href="{{ url_for(person is PatrolLeader ? 'pl-showCloseRegistration' : (person is TechnicalTeamLeader ? 'ttl-showCloseRegistration' : 'showCloseRegistration'), {'eventSlug': event.slug}) }}">
+                {{ 'dashboard.lockRegistration' | trans }}</a>
+        </div>
+    {% endif %}
+</div>

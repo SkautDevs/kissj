@@ -15,6 +15,7 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use LogicException;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Tests\AppTestCase;
@@ -22,73 +23,47 @@ use Tests\AppTestCase;
 class DashboardCardsRenderTest extends AppTestCase
 {
     private const string CARD = 'contains(concat(" ", normalize-space(@class), " "), " card ")';
-    private const string CARD_DOUBLE = 'contains(concat(" ", normalize-space(@class), " "), " card-double ")';
-    private const string CARD_DOUBLE_LAYOUT = 'contains(concat(" ", normalize-space(@class), " "), " '
-        . 'card-double-layout ")';
     private const string LOCK_LINK = '//a[substring(@href, string-length(@href) - string-length("/closeRegistration") '
         . '+ 1) = "/closeRegistration"]';
+    private const string TL_TIE_FORM = '//form[substring(@action, string-length(@action) - '
+        . 'string-length("/tieParticipantToTroopByLeader") + 1) = "/tieParticipantToTroopByLeader"]';
     private const string TP_TIE_FORM = '//form[substring(@action, string-length(@action) - '
         . 'string-length("/tieParticipantToTroopByParticipant") + 1) = "/tieParticipantToTroopByParticipant"]';
 
-    public function testOpenTroopLeaderHasTieFormInJoinRowAndLockInOwnCard(): void
+    public function testOpenTroopLeaderHasTieFormAndLockInTheDataCard(): void
     {
         $xpath = $this->renderDashboard('tl', UserStatus::Open);
 
-        $tieForm = $this->single(
-            $xpath,
-            '//form[substring(@action, string-length(@action) - string-length("/tieParticipantToTroopByLeader") + 1) = '
-                . '"/tieParticipantToTroopByLeader"]',
-        );
-        $joinCard = $this->single($xpath, 'ancestor::div[' . self::CARD_DOUBLE . '][1]', $tieForm);
-        self::assertTrue($this->hasClass($joinCard, 'card'));
-        $joinRow = $joinCard->parentNode;
-        self::assertInstanceOf(DOMElement::class, $joinRow);
-        self::assertTrue($this->hasClass($joinRow, 'card-double-layout'));
-
-        $lockCard = $this->lockCard($xpath);
-        self::assertStringEndsWith(
-            '/participant/closeRegistration',
-            $this->single($xpath, self::LOCK_LINK)->getAttribute('href'),
-        );
-        self::assertSame(0, $this->countNodes($xpath, './/form', $lockCard));
-        self::assertSame(0, $this->countNodes($xpath, './/ol', $lockCard));
+        $tieForm = $this->single($xpath, self::TL_TIE_FORM);
+        $this->assertInDataCard($xpath, $tieForm);
+        $this->assertLockInDataCard($xpath, '/participant/closeRegistration');
     }
 
-    public function testOpenPatrolLeaderHasAddParticipantInJoinCardAndLockInOwnCard(): void
+    public function testOpenPatrolLeaderHasAddParticipantAndLockInTheDataCard(): void
     {
         $xpath = $this->renderDashboard('pl', UserStatus::Open);
 
-        $lockCard = $this->lockCard($xpath);
-        self::assertStringEndsWith(
-            '/patrol/closeRegistration',
-            $this->single($xpath, self::LOCK_LINK)->getAttribute('href'),
-        );
-        self::assertSame(0, $this->countNodes($xpath, './/a[contains(@href, "/patrol/addParticipant")]', $lockCard));
-        self::assertSame(0, $this->countNodes($xpath, './/ol', $lockCard));
+        $this->assertInDataCard($xpath, $this->single($xpath, '//a[contains(@href, "/patrol/addParticipant")]'));
+        $this->assertLockInDataCard($xpath, '/patrol/closeRegistration');
     }
 
-    public function testOpenTroopParticipantWithoutTroopHasTieFormInJoinRow(): void
+    public function testOpenTroopParticipantWithoutTroopHasTieFormAndLockInTheDataCard(): void
     {
         $xpath = $this->renderDashboard('tp', UserStatus::Open);
 
-        $this->assertTroopParticipantTieFormInJoinRow($xpath);
-        $lockCard = $this->lockCard($xpath);
-        self::assertStringEndsWith(
-            '/participant/closeRegistration',
-            $this->single($xpath, self::LOCK_LINK)->getAttribute('href'),
-        );
-        self::assertSame(0, $this->countNodes($xpath, './/form', $lockCard));
+        $this->assertInDataCard($xpath, $this->single($xpath, self::TP_TIE_FORM));
+        $this->assertLockInDataCard($xpath, '/participant/closeRegistration');
     }
 
-    public function testClosedTroopParticipantWithoutTroopStillHasTieFormInJoinRowAndNoLock(): void
+    public function testClosedTroopParticipantWithoutTroopStillHasTieFormInTheDataCardAndNoLock(): void
     {
         $xpath = $this->renderDashboard('tp', UserStatus::Closed);
 
-        $this->assertTroopParticipantTieFormInJoinRow($xpath);
+        $this->assertInDataCard($xpath, $this->single($xpath, self::TP_TIE_FORM));
         self::assertSame(0, $this->countNodes($xpath, self::LOCK_LINK));
     }
 
-    public function testOpenTroopParticipantWithTroopHasNoJoinRowAndTroopInDetailsCard(): void
+    public function testOpenTroopParticipantWithTroopHasTroopAndLockInTheDataCard(): void
     {
         $app = $this->getTestApp();
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
@@ -107,56 +82,41 @@ class DashboardCardsRenderTest extends AppTestCase
 
         $xpath = $this->requestDashboard($participantUser, $event);
 
-        self::assertSame(0, $this->countNodes($xpath, '//div[' . self::CARD_DOUBLE_LAYOUT . ']'));
-        $editDetailsLink = $this->single($xpath, '//a[contains(@href, "/participant/showChangeDetails")]');
-        $detailsCard = $this->single($xpath, 'ancestor::div[' . self::CARD . '][1]', $editDetailsLink);
-        self::assertSame(1, $this->countNodes($xpath, './/h2[contains(., "Dashboard Cards Troop")]', $detailsCard));
-        self::assertStringEndsWith(
-            '/participant/closeRegistration',
-            $this->single($xpath, self::LOCK_LINK)->getAttribute('href'),
-        );
-        $this->lockCard($xpath);
+        self::assertSame(0, $this->countNodes($xpath, self::TP_TIE_FORM));
+        $this->assertInDataCard($xpath, $this->single($xpath, '//h2[contains(., "Dashboard Cards Troop")]'));
+        $this->assertLockInDataCard($xpath, '/participant/closeRegistration');
     }
 
-    public function testOpenIstHasNoJoinRowAndLockInOwnCard(): void
+    public function testOpenIstHasOneColumnAndLockInTheDataCard(): void
     {
         $xpath = $this->renderDashboard('ist', UserStatus::Open);
 
-        self::assertSame(0, $this->countNodes($xpath, '//div[' . self::CARD_DOUBLE_LAYOUT . ']'));
-        $lockCard = $this->lockCard($xpath);
-        self::assertStringEndsWith(
-            '/participant/closeRegistration',
-            $this->single($xpath, self::LOCK_LINK)->getAttribute('href'),
-        );
-        self::assertSame(
-            0,
-            $this->countNodes($xpath, './/a[contains(@href, "/participant/showChangeDetails")]', $lockCard),
-        );
+        $this->assertLockInDataCard($xpath, '/participant/closeRegistration');
+        self::assertSame(0, $this->countNodes($xpath, '//div[@id="dashboardDetails"]//div[@class="card-divide"]'));
     }
 
-    public function testClosedTroopLeaderHasNoJoinRowAndNoLock(): void
+    public function testClosedTroopLeaderHasNoTieFormAndNoLock(): void
     {
         $xpath = $this->renderDashboard('tl', UserStatus::Closed);
 
-        self::assertSame(0, $this->countNodes($xpath, '//div[' . self::CARD_DOUBLE_LAYOUT . ']'));
+        self::assertSame(0, $this->countNodes($xpath, self::TL_TIE_FORM));
         self::assertSame(0, $this->countNodes($xpath, self::LOCK_LINK));
     }
 
-    private function assertTroopParticipantTieFormInJoinRow(DOMXPath $xpath): void
+    private function assertInDataCard(DOMXPath $xpath, DOMElement $element): void
     {
-        $tieForm = $this->single($xpath, self::TP_TIE_FORM);
-        $joinCard = $this->single($xpath, 'ancestor::div[' . self::CARD_DOUBLE . '][1]', $tieForm);
-        self::assertTrue($this->hasClass($joinCard, 'card'));
-        $joinRow = $joinCard->parentNode;
-        self::assertInstanceOf(DOMElement::class, $joinRow);
-        self::assertTrue($this->hasClass($joinRow, 'card-double-layout'));
+        $card = $this->single($xpath, 'ancestor::div[' . self::CARD . '][1]', $element);
+        self::assertSame('dashboardDetails', $card->getAttribute('id'));
     }
 
-    private function lockCard(DOMXPath $xpath): DOMElement
+    private function assertLockInDataCard(DOMXPath $xpath, string $hrefEnd): void
     {
+        if ($hrefEnd === '') {
+            throw new LogicException('Expected lock link ending must not be empty');
+        }
         $lockLink = $this->single($xpath, self::LOCK_LINK);
-
-        return $this->single($xpath, 'ancestor::div[' . self::CARD . '][1]', $lockLink);
+        self::assertStringEndsWith($hrefEnd, $lockLink->getAttribute('href'));
+        $this->assertInDataCard($xpath, $lockLink);
     }
 
     private function renderDashboard(string $role, UserStatus $status): DOMXPath
@@ -221,10 +181,5 @@ class DashboardCardsRenderTest extends AppTestCase
         self::assertNotFalse($nodes);
 
         return $nodes->length;
-    }
-
-    private function hasClass(DOMElement $element, string $class): bool
-    {
-        return in_array($class, explode(' ', $element->getAttribute('class')), true);
     }
 }

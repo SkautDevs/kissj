@@ -57,7 +57,7 @@ class DevicePairingWebTest extends AppTestCase
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
         self::assertStringContainsString('href="https://app.example.org/test-event-slug/"', $body);
-        self::assertStringContainsString($this->translate($app, 'device.pairing.cardTitle'), $body);
+        self::assertStringContainsString('<h2>' . $this->translate($app, 'device.pairing.cardTitle') . '</h2>', $body);
         self::assertStringContainsString(
             '<label for="code">' . explode('%app%', $this->translate($app, 'device.pairing.cardText'))[0],
             $body,
@@ -86,6 +86,7 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString($this->translate($app, 'device.pairing.openApp'), $body);
         self::assertStringContainsString('href="https://app.example.org/test-event-slug/"', $body);
         self::assertStringContainsString('<details', $body);
+        self::assertStringContainsString('<h2>' . $this->translate($app, 'device.pairing.cardTitle') . '</h2>', $body);
         self::assertStringContainsString($this->translate($app, 'device.pairing.connectAnother'), $body);
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
         self::assertStringContainsString('id="devicePairing"', $body);

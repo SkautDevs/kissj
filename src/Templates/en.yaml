@@ -33,6 +33,7 @@ dashboard:
     untie: "Untie"
     youWantUntie: "You really want to untie participant "
     youHaveTroop: "You are in troop %troopName% with troop leader %troopLeaderFullName%"
+    myTroop: "My troop"
     details: "details"
     changeRole: "Change role"
     tieCode: "Personal code"
@@ -54,7 +55,7 @@ dashboard:
     minimally: "at least"
     andMaximally: "and at most"
     pForValidReg: "participants for a valid registration"
-    paymentInfo: "Payment information"
+    paymentAndTicket: "Payment and ticket"
     paymentStatusTitle: "Payment status"
     iban: "IBAN"
     swift: "SWIFT"
@@ -75,6 +76,7 @@ dashboard:
         cancelled: "not going ):"
     lockRegistration: "Lock registration"
     downloadReceipt: "Download receipt in PDF"
+    myProgrammes: "My programmes"
 deal:
     doneAt: "done %date%"
     statusDone: "done"
@@ -894,19 +896,15 @@ programme:
         name: "Name"
         present: "Present"
         role: "Role"
-    widget:
-        all: "All programmes"
-        eventAppHint: "Enrol in programmes in the event app."
-        title: "My programmes"
 device:
     pairing:
-        cardTitle: "Connect the mobile app"
-        connectedTitle: "Mobile app"
+        cardTitle: "Programmes"
         connectedCount: "Connected devices: %count%"
-        openApp: "Open the app"
+        openApp: "Show programmes in the event app"
+        enrolmentOpen: "Enrolment is open now."
         connectAnother: "Connect another device"
         appName: "the event app"
-        cardText: "Enter the code from %app%. This lets you enrol in programmes:"
+        cardText: "The programmes and the enrolment are in %app%. Open it and enter the code it shows you:"
         codeFormat: "six digits"
         submit: "Connect"
 flash:
