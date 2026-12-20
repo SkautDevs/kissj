@@ -1,0 +1,81 @@
+{% if deals is not empty or devicePairingAvailable ?? false %}
+    <div class="card-double-layout card-double-layout-center">
+        {% if deals is not empty %}
+            <div class="card card-double" id="dashboardDeals">
+                {% for deal in deals %}
+                    <h2>{{ ('deal.' ~ deal.slug)|trans }}</h2>
+                    {% if deal.isDone %}
+                        {{ ('deal.' ~ deal.slug ~ '-done')|trans }}
+                        {% if deal.doneAt %}
+                            ({{ 'deal.doneAt'|trans({'%date%': deal.doneAt.format('d. m. Y, H:i:s')}) }})
+                        {% endif %}
+                        <br/>
+                        <br/>
+                        <a class="btn btn-small" href="{{ deal.link }}" target="_blank"
+                           rel="noopener">{{ ('deal.' ~ deal.slug ~ '-again')|trans }}</a>
+                    {% else %}
+                        {{ ('deal.' ~ deal.slug ~ '-missing')|trans }}:<br/>
+                        <br/>
+                        <a class="btn" href="{{ deal.link }}" target="_blank"
+                           rel="noopener">{{ ('deal.' ~ deal.slug ~ '-button')|trans }}</a>
+                    {% endif %}
+                    <br/>
+                    <br/>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% if devicePairingAvailable ?? false %}
+            {% set appName = 'device.pairing.appName'|trans %}
+            {% set appReference -%}
+                {%- if eventAppUrl -%}
+                    <a href="{{ eventAppUrl }}" target="_blank" rel="noopener">{{ appName }}</a>
+                {%- else -%}
+                    {{ appName }}
+                {%- endif -%}
+            {%- endset %}
+            {% set pairingForm %}
+                <form
+                        method="POST"
+                        action="{{ url_for('pairDevice', {eventSlug: event.slug}) }}"
+                        class="form-group form-group-middle"
+                >
+                    <label for="code">{{ 'device.pairing.cardText'|trans({'%app%': appReference})|raw }}</label>
+                    <input
+                            id="code"
+                            name="code"
+                            type="text"
+                            class="form-control"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            placeholder="123 456"
+                            pattern=" *\d{3}[ \-]*\d{3} *"
+                            title="{{ 'device.pairing.codeFormat'|trans }}"
+                            required
+                    ><br>
+                    <input name="csrfName" value="{{ csrfName }}" type="hidden">
+                    <input name="csrfValue" value="{{ csrfValue }}" type="hidden">
+                    <input type="submit" value="{{ 'device.pairing.submit'|trans }}" class="btn btn-small">
+                </form>
+            {% endset %}
+            <div class="card card-double" id="devicePairing">
+                <h2>{{ 'device.pairing.cardTitle'|trans }}</h2>
+                {% if connectedDevices > 0 %}
+                    {% if eventAppUrl %}
+                        <a class="btn" href="{{ eventAppUrl }}" target="_blank" rel="noopener">
+                            {{ 'device.pairing.openApp'|trans }}</a>
+                    {% endif %}
+                    <p class="text-center">{{ 'device.pairing.connectedCount'|trans({'%count%': connectedDevices}) }}</p>
+                    <details>
+                        <summary>{{ 'device.pairing.connectAnother'|trans }}</summary>
+                        {{ pairingForm }}
+                    </details>
+                {% else %}
+                    {{ pairingForm }}
+                {% endif %}
+                {% if programmeSelfEnrolmentOpen %}
+                    <p class="text-center">{{ 'device.pairing.enrolmentOpen'|trans }}</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+{% endif %}

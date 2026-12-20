@@ -492,6 +492,10 @@ tr:nth-child(even) {
 	margin-bottom: 30px;
 }
 
+.card-divide > * {
+	min-width: 0;
+}
+
 @media (width < 600px) {
     .card-divide {
         grid-template-columns: 1fr;

@@ -1,0 +1,37 @@
+{% set showReceipt = event.eventtype.showReceiptToParticipant(person) %}
+{% if person.getPayments or showReceipt or ownerTicketTransferAllowed %}
+<div class="card" id="dashboardPayment">
+    <h2>{{ 'dashboard.paymentAndTicket' | trans }}</h2>
+    {% for payment in person.getPayments %}
+        <div class="payment{% if payment.status.value == 'canceled' %} payment-cancelled{% endif %}">
+            {{ 'dashboard.paymentStatusTitle' | trans }}: <b>
+                {{ ('dashboard.paymentStatus.' ~ payment.status.value)|trans }}
+            </b><br/>
+            {% if event.eventtype.showIban %}
+                {{ 'dashboard.iban' | trans }}: <b>{{ payment.getIban }}</b><br/>
+            {% endif %}
+            {% if payment.swift %}
+                {{ 'dashboard.swift' | trans }}: <b>{{ payment.swift }}</b><br/>
+            {% endif %}
+            {% if payment.accountNumber %}
+                {{ 'dashboard.accountNumber' | trans }}: <b>{{ payment.getAccountNumber }}</b><br/>
+            {% endif %}
+            {{ 'dashboard.amount' | trans }}: <b>{{ payment.getPrice }} {{ payment.currency }}</b>
+            <br/>
+            {{ 'dashboard.variableSymbol' | trans }}: <b>{{ payment.getVariableSymbol }}</b><br/>
+            {% if payment.constantSymbol %}
+                {{ 'dashboard.constantSymbol' | trans }}: <b>{{ payment.constantSymbol }}</b><br/>
+            {% endif %}
+            {{ 'dashboard.paymentNote' | trans }}: <b>{{ payment.getNote }}</b><br/>
+            <br/>
+        </div>
+    {% endfor %}
+    {% if showReceipt %}
+        <a href="{{ url_for('downloadReceipt', {'eventSlug': event.slug}) }}" target="_blank" class="btn">{{ 'dashboard.downloadReceipt' | trans }}</a><br/>
+    {% endif %}
+    {% if ownerTicketTransferAllowed %}
+        <a class="btn btn-small" href="{{ url_for('showTransferTicket', {'eventSlug': event.slug}) }}">
+            {{ 'ticketTransfer.dashboardLink' | trans }}</a>
+    {% endif %}
+</div>
+{% endif %}

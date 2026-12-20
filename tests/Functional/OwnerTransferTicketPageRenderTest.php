@@ -247,7 +247,7 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         );
     }
 
-    public function testDashboardShowsTransferLinkInTheLastCard(): void
+    public function testDashboardShowsTransferLinkInThePaymentCard(): void
     {
         $app = $this->getTestApp();
         $event = $this->getOwnerTransferEvent($app);
@@ -261,10 +261,10 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
             'Nine',
         );
 
-        $this->assertDashboardTransferLinkInLastCard($event, $giver);
+        $this->assertDashboardTransferLinkInPaymentCard($event, $giver);
     }
 
-    public function testDashboardShowsTransferLinkInTheLastCardForTroopLeader(): void
+    public function testDashboardShowsTransferLinkInThePaymentCardForTroopLeader(): void
     {
         $app = $this->getTestApp();
         $event = $this->getOwnerTransferEvent($app);
@@ -275,7 +275,7 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         $leader->status = UserStatus::Paid;
         $this->getService($app, UserRepository::class)->persist($leader);
 
-        $this->assertDashboardTransferLinkInLastCard($event, $leader);
+        $this->assertDashboardTransferLinkInPaymentCard($event, $leader);
     }
 
     public function testDashboardHidesTransferLinkForPatrolLeader(): void
@@ -502,7 +502,7 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         throw new LogicException('eligibleForShowTieCode test not registered');
     }
 
-    private function assertDashboardTransferLinkInLastCard(Event $event, User $user): void
+    private function assertDashboardTransferLinkInPaymentCard(Event $event, User $user): void
     {
         $_SESSION['user'] = ['id' => $user->id];
         $app = $this->getTestApp(false);
@@ -512,16 +512,8 @@ class OwnerTransferTicketPageRenderTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         $body = (string) $response->getBody();
         $linkText = $this->getService($app, TranslatorInterface::class)->trans('ticketTransfer.dashboardLink');
-        $linkPosition = strpos($body, $linkText);
-        $lastCardPosition = strrpos($body, '<div class="card">');
-
-        self::assertNotFalse($linkPosition);
-        self::assertNotFalse($lastCardPosition);
-        self::assertGreaterThan($lastCardPosition, $linkPosition);
-        self::assertStringNotContainsString(
-            '</div>',
-            substr($body, $lastCardPosition, $linkPosition - $lastCardPosition),
-        );
+        $paymentCard = $this->cardBody($body, 'dashboardPayment');
+        self::assertStringContainsString($linkText, $paymentCard);
     }
 
     /**

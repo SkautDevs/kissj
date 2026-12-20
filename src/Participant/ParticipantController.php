@@ -28,6 +28,7 @@ use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\User\User;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use LogicException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use RuntimeException;
@@ -91,6 +92,7 @@ class ParticipantController extends AbstractController
         if ($devicePairingAvailable) {
             $templateData['connectedDevices'] = $this->devicePairingService->countConnectedDevices($participant);
         }
+        $templateData['sections'] = $this->getDashboardSections($user->status);
         $templateData['csrfName'] = $csrfName;
         $templateData['csrfValue'] = $csrfValue;
 
@@ -99,6 +101,38 @@ class ParticipantController extends AbstractController
             'participant/dashboard.twig',
             $templateData,
         );
+    }
+
+    /**
+     * @return list<DashboardSection>
+     */
+    private function getDashboardSections(UserStatus $status): array
+    {
+        return match ($status) {
+            UserStatus::Open => [
+                DashboardSection::Details,
+                DashboardSection::DealsAndPairing,
+                DashboardSection::Payment,
+                DashboardSection::MyProgrammes,
+            ],
+            UserStatus::Cancelled => [
+                DashboardSection::Details,
+                DashboardSection::Payment,
+            ],
+            UserStatus::Approved => [
+                DashboardSection::Payment,
+                DashboardSection::DealsAndPairing,
+                DashboardSection::Details,
+                DashboardSection::MyProgrammes,
+            ],
+            UserStatus::Closed, UserStatus::Paid => [
+                DashboardSection::DealsAndPairing,
+                DashboardSection::Details,
+                DashboardSection::Payment,
+                DashboardSection::MyProgrammes,
+            ],
+            UserStatus::WithoutRole => throw new LogicException('Dashboard is shown only to a user with a role'),
+        };
     }
 
     public function showDetailsChangeable(Response $response, User $user): Response

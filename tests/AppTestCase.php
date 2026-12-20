@@ -1043,6 +1043,23 @@ class AppTestCase extends TestCase
         return $payment;
     }
 
+    protected function cardBody(string $body, string $id): string
+    {
+        $start = strpos($body, 'id="' . $id . '"');
+        self::assertNotFalse($start, $id . ' is missing');
+        $end = strlen($body);
+        foreach (
+            ['id="dashboard', 'id="devicePairing"', '<div class="card"', '<div class="card ', '</main>'] as $marker
+        ) {
+            $position = strpos($body, $marker, $start + 1);
+            if ($position !== false) {
+                $end = min($end, $position);
+            }
+        }
+
+        return substr($body, $start, $end - $start);
+    }
+
     protected function createProgrammeSection(
         ContainerInterface $container,
         Event $event,

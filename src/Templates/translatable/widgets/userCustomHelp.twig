@@ -37,31 +37,3 @@
         {% endif %}
     {% endif %}
 </h4>
-
-{% if person.getPayments %}
-    <h2>{{ 'dashboard.paymentInfo' | trans }}</h2>
-    {% for payment in person.getPayments %}
-        <div class="payment{% if payment.status.value == 'canceled' %} payment-cancelled{% endif %}">
-            {{ 'dashboard.paymentStatusTitle' | trans }}: <b>
-                {{ ('dashboard.paymentStatus.' ~ payment.status.value)|trans }}
-            </b><br/>
-            {% if event.eventtype.showIban %}
-                {{ 'dashboard.iban' | trans }}: <b>{{ payment.getIban }}</b><br/>
-            {% endif %}
-            {% if payment.swift %}
-                {{ 'dashboard.swift' | trans }}: <b>{{ payment.swift }}</b><br/>
-            {% endif %}
-            {% if payment.accountNumber %}
-                {{ 'dashboard.accountNumber' | trans }}: <b>{{ payment.getAccountNumber }}</b><br/>
-            {% endif %}
-            {{ 'dashboard.amount' | trans }}: <b>{{ payment.getPrice }} {{ payment.currency }}</b>
-            <br/>
-            {{ 'dashboard.variableSymbol' | trans }}: <b>{{ payment.getVariableSymbol }}</b><br/>
-            {% if payment.constantSymbol %}
-                {{ 'dashboard.constantSymbol' | trans }}: <b>{{ payment.constantSymbol }}</b><br/>
-            {% endif %}
-            {{ 'dashboard.paymentNote' | trans }}: <b>{{ payment.getNote }}</b><br/>
-            <br/>
-        </div>
-    {% endfor %}
-{% endif %}

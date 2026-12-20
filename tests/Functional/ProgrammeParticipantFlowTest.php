@@ -59,10 +59,10 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
         self::assertStringContainsString('widget link workshop', $body);
-        self::assertMatchesRegularExpression(
-            '~<a class="btn" href="https://app\.example\.org/test-event-slug/" target="_blank" rel="noopener">\s*'
-            . preg_quote($this->translate($app, 'programme.widget.all'), '~') . '\s*</a>~',
-            $body,
+        self::assertStringNotContainsString('<a ', $this->cardBody($body, 'dashboardProgrammes'));
+        self::assertStringContainsString(
+            'href="https://app.example.org/test-event-slug/"',
+            $this->cardBody($body, 'devicePairing'),
         );
     }
 
@@ -79,7 +79,8 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
         self::assertStringContainsString('widget no url workshop', $body);
-        self::assertStringNotContainsString($this->translate($app, 'programme.widget.all'), $body);
+        self::assertStringNotContainsString('href="https://app.', $body);
+        self::assertStringContainsString('id="devicePairing"', $body);
     }
 
     public function testDashboardWidgetHasNoButtonOnEventWithoutApiKey(): void
@@ -94,12 +95,14 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
         self::assertStringContainsString('widget no key workshop', $body);
-        self::assertStringNotContainsString($this->translate($app, 'programme.widget.all'), $body);
+        self::assertStringNotContainsString('href="https://app.example.org', $body);
+        self::assertStringNotContainsString('id="devicePairing"', $body);
     }
 
     public function testDashboardWidgetHintsEventAppWhenOpen(): void
     {
         $app = $this->getTestApp();
+        $this->setEventApiKey($app, 'flow-widget-key');
         $this->createProgramme($app, 'widget workshop', null, 3);
         $ist = $this->createPaidIstWithEmail($app, 'widget-open-ist@example.com');
         $this->setProgrammeWindow($app, '-1 day', '+1 day');
@@ -109,12 +112,16 @@ class ProgrammeParticipantFlowTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = (string)$response->getBody();
-        self::assertStringContainsString('programme-eventapp-hint', $body);
+        self::assertStringContainsString(
+            $this->translate($app, 'device.pairing.enrolmentOpen'),
+            $this->cardBody($body, 'devicePairing'),
+        );
     }
 
     public function testDashboardWidgetHidesHintWhenWindowClosed(): void
     {
         $app = $this->getTestApp();
+        $this->setEventApiKey($app, 'flow-widget-key');
         $programme = $this->createProgramme($app, 'widget closed workshop', null, 3);
         $ist = $this->createPaidIstWithEmail($app, 'widget-closed-ist@example.com');
         $this->setProgrammeWindow($app, null, null);
@@ -125,12 +132,14 @@ class ProgrammeParticipantFlowTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = (string)$response->getBody();
-        self::assertStringNotContainsString('programme-eventapp-hint', $body);
+        self::assertStringContainsString('id="devicePairing"', $body);
+        self::assertStringNotContainsString($this->translate($app, 'device.pairing.enrolmentOpen'), $body);
     }
 
     public function testDashboardWidgetHiddenForUnpaidParticipantDuringOpenWindow(): void
     {
         $app = $this->getTestApp();
+        $this->setEventApiKey($app, 'flow-widget-key');
         $this->createProgramme($app, 'widget unpaid workshop', null, 3);
         $user = $this->registerUser($app, 'widget-unpaid-ist@example.com');
         $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
@@ -140,12 +149,15 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $response = $app->handle($this->createRequest(self::DASHBOARD_PATH));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertStringNotContainsString('programme-eventapp-hint', (string)$response->getBody());
+        $body = (string)$response->getBody();
+        self::assertStringContainsString('id="devicePairing"', $body);
+        self::assertStringNotContainsString($this->translate($app, 'device.pairing.enrolmentOpen'), $body);
     }
 
     public function testDashboardWidgetShowsAutoenrolledProgrammesToUnpaidParticipant(): void
     {
         $app = $this->getTestApp();
+        $this->setEventApiKey($app, 'flow-widget-key');
         $this->createProgramme(
             $app,
             'widget unpaid ceremony',
@@ -164,7 +176,7 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         $body = (string)$response->getBody();
         self::assertStringContainsString('widget unpaid ceremony', $body);
-        self::assertStringNotContainsString('programme-eventapp-hint', $body);
+        self::assertStringNotContainsString($this->translate($app, 'device.pairing.enrolmentOpen'), $body);
     }
 
     public function testDashboardWidgetHiddenForCancelledParticipant(): void

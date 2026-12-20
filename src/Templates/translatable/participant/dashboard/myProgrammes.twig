@@ -1,0 +1,18 @@
+{% if enrolledProgrammes is not empty or autoenrolledProgrammes is not empty %}
+    <div class="card" id="dashboardProgrammes">
+        <h2>{{ 'dashboard.myProgrammes'|trans }}</h2>
+
+        <ul>
+            {% for programme in autoenrolledProgrammes %}
+                <li>{{ programme.name }}, {{ programme.start|date('j. n. Y H:i') }}, {{ programme.getPlaceName() }}</li>
+            {% endfor %}
+            {% for enrolment in enrolledProgrammes %}
+                <li>
+                    {{ enrolment.programme.name }},
+                    {{ enrolment.programme.start|date('j. n. Y H:i') }},
+                    {{ enrolment.programme.getPlaceName() }}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
