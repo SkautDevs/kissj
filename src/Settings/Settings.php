@@ -206,8 +206,6 @@ class Settings
      */
     public function getContainerDefinition(string $envPath, string $envFilename, string $tempPath): array
     {
-        $_ENV['APP_NAME'] = 'KISSJ'; // do not want to be changed soon (:
-
         $dotenv = Dotenv::createImmutable($envPath, $envFilename);
         if (!isset($_ENV['DEBUG']) || $_ENV['DEBUG'] === 'true') {
             // expensive call, do not want to call this in production
@@ -410,7 +408,7 @@ class Settings
         $container[SentryHub::class] = $sentryHub;
 
         $container[Logger::class] = function (SentryHub $sentryHub, EnvSettings $env): LoggerInterface {
-            $logger = new Logger($env->appName);
+            $logger = new Logger('KISSJ');
             $logger->pushProcessor(new UidProcessor());
             $logger->pushProcessor(new GitProcessor());
             $logger->pushProcessor(new WebProcessor());

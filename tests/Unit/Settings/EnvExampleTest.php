@@ -10,7 +10,7 @@ use Tests\Support\ProjectFiles;
 
 class EnvExampleTest extends TestCase
 {
-    private const array SET_BY_SETTINGS = ['APP_NAME', 'DATABASE_PATH'];
+    private const array SET_BY_SETTINGS = ['DATABASE_PATH'];
 
     public function testEnvExampleListsExactlyTheVariablesTheAppReads(): void
     {

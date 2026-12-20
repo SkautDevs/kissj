@@ -20,7 +20,6 @@ class EnvSettingsTest extends TestCase
     private function validEnv(): array
     {
         return [
-            'APP_NAME' => 'KISSJ',
             'BASEPATH' => '/kissj',
             'DEBUG' => 'false',
             'TEMPLATE_CACHE' => 'true',
@@ -56,7 +55,6 @@ class EnvSettingsTest extends TestCase
     {
         $env = EnvSettings::fromArray($this->validEnv(), '.env');
 
-        self::assertSame('KISSJ', $env->appName);
         self::assertSame('/kissj', $env->basePath);
         self::assertFalse($env->debug);
         self::assertTrue($env->templateCache);
