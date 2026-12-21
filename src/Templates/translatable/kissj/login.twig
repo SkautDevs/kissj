@@ -8,7 +8,7 @@
             {% if event.eventType.isLoginSkautisAllowed %}
                 <div class="login-box">
                     <a href="{{ skautisLoginUri }}" class="btn login-box-item">
-                        {{ 'login.skautis' | trans }}
+                        {{ 'login.skautis' | trans }}&nbsp;<span class="skaut-lily" aria-hidden="true">¬</span>
                     </a>
                     {% if bothLogins and lastLogin == 'skautis' %}
                         <p class="text-rotated">

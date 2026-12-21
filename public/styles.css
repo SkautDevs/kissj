@@ -599,6 +599,10 @@ tr:nth-child(even) {
 	flex-grow: 1;
 }
 
+.skaut-lily {
+	font-family: 'skautbold';
+}
+
 .text-rotated {
 	transform: rotate(90deg);
 	font-weight: normal;

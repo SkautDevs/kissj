@@ -27,7 +27,7 @@ Everything on it must look like an official Skaut product.
   On dark, coloured or busy backgrounds always use a version with the white backing.
 - Minimum on screen: horizontal logo 130 x 36 px, basic logo 40 px wide.
   Below that use the backing variant, which may shrink slightly further.
-- Favicons and tiny icons use only the lily glyph from the SKAUT Bold font, at 16 x 16 or 32 x 32 px.
+- Favicons and tiny icons use only the lily glyph from the SKAUT Bold font (the character "¬", U+00AC), at 16 x 16 or 32 x 32 px.
 - Keep the protective zone around the logo free of text, images and other logos.
 - Use raster files (PNG) for mails. Gmail and Outlook do not render SVG.
 

@@ -346,7 +346,7 @@ login:
     waitForApproval: "Počkej na schválení a informace k platbě"
     pay: "Zaplať a jeď!"
     more: "Více informací o registraci"
-    skautis: "Přihlásit se přes skautIS ⚜️"
+    skautis: "Přihlásit se přes skautIS"
 email:
     approved-without-payment:
         subject: "registrace schválena"

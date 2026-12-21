@@ -17,6 +17,11 @@ class DefaultEventLoginPageTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('Přihlásit se přes skautIS', $html);
+        self::assertStringContainsString(
+            'Přihlásit se přes skautIS&nbsp;<span class="skaut-lily" aria-hidden="true">¬</span>',
+            $html,
+        );
+        self::assertStringNotContainsString('⚜', $html);
         self::assertStringNotContainsString('name="email"', $html);
     }
 
