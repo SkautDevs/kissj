@@ -122,7 +122,7 @@ class DashboardHelpTextTest extends AppTestCase
         self::assertStringContainsString($this->translate($app, 'userCustomHelp.statusPaid'), $header);
         self::assertStringContainsString($this->translate($app, 'userCustomHelp.nextTraining'), $header);
         self::assertStringNotContainsString($this->nextNothing($app, $ist), $header);
-        self::assertStringContainsString('Safe From Harm', $header);
+        self::assertStringContainsString('trénink Bezpečný skauting', $header);
     }
 
     public function testPaidIstWithDoneTrainingHasNothingLeftToDo(): void

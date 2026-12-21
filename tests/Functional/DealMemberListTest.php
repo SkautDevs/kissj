@@ -36,6 +36,7 @@ class DealMemberListTest extends AppTestCase
         self::assertSame(2, substr_count($memberList, $this->translate($app, 'deal.memberLink')));
         self::assertSame(1, substr_count($memberList, $this->translate($app, 'deal.statusDone')));
         self::assertSame(1, substr_count($memberList, $this->translate($app, 'deal.statusMissing')));
+        self::assertSame(2, substr_count($memberList, 'Bezpečný skauting:'));
         preg_match_all('/#token=([a-f0-9]{64})/', $memberList, $matches);
         self::assertCount(2, array_unique($matches[1]));
         self::assertSame(1, $this->countDealRows($app, $doneMember));

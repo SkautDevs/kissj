@@ -23,7 +23,7 @@ userCustomHelp:
     statusPaid: "Tvoje přihláška je schválená a zaplacená."
     statusPaidGuest: "Tvoje přihláška je schválená."
     statusPaidTtl: "Přihláška týmu je hotová."
-    nextTraining: "Před akcí si ještě projdi školení Safe From Harm."
+    nextTraining: "Před akcí si ještě projdi trénink Bezpečný skauting."
     nextNothing: "Uvidíme se na akci %event.getReadableName%!"
     statusCancelled: "Tvoje přihláška je zrušená. Pokud jde o omyl, napiš nám na "
 dashboard:
@@ -86,10 +86,10 @@ deal:
     statusDone: "splněno"
     statusMissing: "chybí"
     memberLink: "odkaz pro člena"
-    sfh: "Safe From Harm"
-    sfh-missing: "Před akcí si projdi školení Safe From Harm"
-    sfh-button: "Spustit školení"
-    sfh-done: "Školení Safe From Harm máš za sebou, děkujeme!"
+    sfh: "Bezpečný skauting"
+    sfh-missing: "Před akcí si projdi trénink (Safe From Harm)"
+    sfh-button: "Spustit trénink"
+    sfh-done: "Trénink máš za sebou, děkujeme!"
     sfh-again: "Projít znovu"
 changeDetails:
     editDetails: "Upravit údaje"

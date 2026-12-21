@@ -55,7 +55,7 @@
             <br/>
             <br/>
             {% for deal in deals %}
-                {{ deal.slug }}{% if deal.isDone %} ✅{% else %}
+                {{ ('deal.' ~ deal.slug)|trans }}{% if deal.isDone %} ✅{% else %}
                     ❌
                     <form
                             method="POST"

@@ -26,7 +26,9 @@ class DealDashboardCardTest extends AppTestCase
 
         self::assertStringContainsString(self::TRAINING_ADDRESS, $body);
         self::assertStringContainsString('&amp;api=https%3A%2F%2F', $body);
-        self::assertStringContainsString($this->translate($app, 'deal.sfh-button'), $body);
+        self::assertStringContainsString('<h2>Bezpečný skauting</h2>', $body);
+        self::assertStringContainsString('Před akcí si projdi trénink (Safe From Harm):', $body);
+        self::assertStringContainsString('Spustit trénink', $body);
     }
 
     public function testDoneDealShowsGoThroughAgain(): void
@@ -39,7 +41,7 @@ class DealDashboardCardTest extends AppTestCase
 
         $body = $this->loadParticipantPageBody($ist, 'dashboard');
 
-        self::assertStringContainsString($this->translate($app, 'deal.sfh-done'), $body);
+        self::assertStringContainsString('Trénink máš za sebou, děkujeme!', $body);
         self::assertStringContainsString($this->translate($app, 'deal.sfh-again'), $body);
         self::assertStringContainsString(self::TRAINING_ADDRESS, $body);
     }

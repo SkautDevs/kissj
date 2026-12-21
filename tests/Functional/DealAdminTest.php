@@ -23,7 +23,7 @@ class DealAdminTest extends AppTestCase
 
         $body = $this->fetchMendPage($app, $event, $ist);
 
-        self::assertStringContainsString('sfh', $body);
+        self::assertStringContainsString('Bezpečný skauting', $body);
         self::assertStringContainsString('❌', $body);
         self::assertStringContainsString($this->setDealAsDoneUrl($app, $event, $ist, 'sfh'), $body);
         self::assertStringContainsString('#token=', $body);

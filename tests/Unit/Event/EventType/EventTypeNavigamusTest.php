@@ -75,4 +75,14 @@ class EventTypeNavigamusTest extends TestCase
             (new TranslatorFactory('cs', null, false))->createForEventType($eventType)->trans('detail.subcamp-label'),
         );
     }
+
+    public function testSignatureSheetNamesBezpecnySkauting(): void
+    {
+        $eventType = new EventTypeNavigamus();
+
+        self::assertSame(
+            'Podpisem potvrzuji, že souhlasím s Pravidly akce + GDPR + zásadami Bezpečného skautingu.',
+            (new TranslatorFactory('cs', null, false))->createForEventType($eventType)->trans('roster.perex'),
+        );
+    }
 }
