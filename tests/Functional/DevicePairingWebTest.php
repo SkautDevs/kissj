@@ -57,7 +57,8 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString('href="https://app.example.org/test-event-slug/"', $body);
         self::assertStringContainsString('<h2>' . $this->translate($app, 'device.pairing.cardTitle') . '</h2>', $body);
         self::assertStringContainsString(
-            '<label for="code">' . explode('%app%', $this->translate($app, 'device.pairing.cardText'))[0],
+            '<label for="code" class="text-regular">'
+                . explode('%app%', $this->translate($app, 'device.pairing.cardText'))[0],
             $body,
         );
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);

@@ -82,14 +82,14 @@ dashboard:
     downloadReceipt: "Stáhnout potvrzení o zaplacení v PDF"
     myProgrammes: "Moje programy"
 deal:
-    doneAt: "splněno %date%"
     statusDone: "splněno"
     statusMissing: "chybí"
     memberLink: "odkaz pro člena"
     sfh: "Bezpečný skauting"
     sfh-missing: "Před akcí si projdi trénink (Safe From Harm)"
     sfh-button: "Spustit trénink"
-    sfh-done: "Trénink máš za sebou, děkujeme!"
+    sfh-done: "Trénink splněn %date%, gratulujeme!"
+    sfh-doneUndated: "Trénink splněn, gratulujeme!"
     sfh-again: "Projít znovu"
 changeDetails:
     editDetails: "Upravit údaje"

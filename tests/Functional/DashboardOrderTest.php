@@ -169,7 +169,7 @@ class DashboardOrderTest extends AppTestCase
 
         $deals = strpos($body, 'id="dashboardDeals"');
         self::assertNotFalse($deals);
-        self::assertStringContainsString($this->translate($app, 'deal.sfh-done'), $body);
+        self::assertStringContainsString(explode('%date%', $this->translate($app, 'deal.sfh-done'))[0], $body);
         self::assertLessThan(strpos($body, 'id="dashboardDetails"'), $deals);
         self::assertGreaterThan(strpos($body, 'card-double-layout'), $deals);
         self::assertStringContainsString('card card-double" id="dashboardDeals"', $body);

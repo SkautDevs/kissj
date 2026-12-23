@@ -82,14 +82,14 @@ dashboard:
     downloadReceipt: "Download receipt in PDF"
     myProgrammes: "My programmes"
 deal:
-    doneAt: "done %date%"
     statusDone: "done"
     statusMissing: "missing"
     memberLink: "link for the member"
     sfh: "Safe From Harm"
     sfh-missing: "Complete the Safe From Harm training before the event"
     sfh-button: "Start the training"
-    sfh-done: "You have completed the Safe From Harm training, thank you!"
+    sfh-done: "Training completed %date%, congratulations!"
+    sfh-doneUndated: "Training completed, congratulations!"
     sfh-again: "Go through it again"
 changeDetails:
     editDetails: "Edit details"

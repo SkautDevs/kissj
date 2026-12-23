@@ -31,7 +31,7 @@ class DealDashboardCardTest extends AppTestCase
         self::assertStringContainsString('Spustit trénink', $body);
     }
 
-    public function testDoneDealShowsGoThroughAgain(): void
+    public function testDoneDealCongratulatesWithTheDateAndFoldsTheWayBackIn(): void
     {
         $app = $this->getTestApp();
         $this->setEndDay($app, '+10 days');
@@ -39,11 +39,30 @@ class DealDashboardCardTest extends AppTestCase
         $this->getService($app, DealService::class)->obtainDeal($ist, 'sfh');
         $this->getService($app, DealService::class)->markAsDoneByAdmin($this->getFreshParticipant($app, $ist), 'sfh');
 
-        $body = $this->loadParticipantPageBody($ist, 'dashboard');
+        $card = $this->loadDealsCard($ist);
 
-        self::assertStringContainsString('Trénink máš za sebou, děkujeme!', $body);
-        self::assertStringContainsString($this->translate($app, 'deal.sfh-again'), $body);
-        self::assertStringContainsString(self::TRAINING_ADDRESS, $body);
+        self::assertMatchesRegularExpression(
+            '~Trénink splněn \d{2}\. \d{2}\. \d{4}, \d{2}:\d{2}:\d{2}, gratulujeme!~u',
+            $card,
+        );
+        [$visible, $folded] = explode('<details>', $card);
+        self::assertStringNotContainsString(self::TRAINING_ADDRESS, $visible);
+        self::assertStringContainsString('<summary>Projít znovu</summary>', $folded);
+        self::assertStringContainsString(self::TRAINING_ADDRESS, $folded);
+        self::assertStringContainsString('Spustit trénink', $folded);
+    }
+
+    public function testDoneDealWithoutADateCongratulatesWithoutIt(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEndDay($app, '+10 days');
+        $ist = $this->createPaidIstOnEvent($app, $this->getNavigamusTestEvent($app), 'deal-done-undated');
+        $deal = $this->getService($app, DealService::class)->obtainDeal($ist, 'sfh');
+        $deal->isDone = true;
+        $deal->doneAt = null;
+        $this->getService($app, DealRepository::class)->persist($deal);
+
+        self::assertStringContainsString('Trénink splněn, gratulujeme!', $this->loadDealsCard($ist));
     }
 
     public function testNoCardForAGuestAndNoCardAfterTheEndDay(): void
@@ -82,6 +101,14 @@ class DealDashboardCardTest extends AppTestCase
             $this->getNavigamusTestEvent($app),
             ['endDay' => DateTimeUtils::getDateTime($day)],
         );
+    }
+
+    private function loadDealsCard(Participant $participant): string
+    {
+        $body = $this->loadParticipantPageBody($participant, 'dashboard');
+        $card = explode('id="dashboardDeals"', $body, 2)[1] ?? self::fail('The dashboard has no training card');
+
+        return explode('id="devicePairing"', $card, 2)[0];
     }
 
     private function loadParticipantPageBody(Participant $participant, string $page): string

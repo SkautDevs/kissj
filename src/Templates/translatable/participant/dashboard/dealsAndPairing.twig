@@ -5,14 +5,20 @@
                 {% for deal in deals %}
                     <h2>{{ ('deal.' ~ deal.slug)|trans }}</h2>
                     {% if deal.isDone %}
-                        {{ ('deal.' ~ deal.slug ~ '-done')|trans }}
                         {% if deal.doneAt %}
-                            ({{ 'deal.doneAt'|trans({'%date%': deal.doneAt.format('d. m. Y, H:i:s')}) }})
+                            {% set doneAt = deal.doneAt.format('d. m. Y, H:i:s') %}
+                            {{ ('deal.' ~ deal.slug ~ '-done')|trans({'%date%': doneAt}) }}
+                        {% else %}
+                            {{ ('deal.' ~ deal.slug ~ '-doneUndated')|trans }}
                         {% endif %}
                         <br/>
                         <br/>
-                        <a class="btn btn-small" href="{{ deal.link }}" target="_blank"
-                           rel="noopener">{{ ('deal.' ~ deal.slug ~ '-again')|trans }}</a>
+                        <details>
+                            <summary>{{ ('deal.' ~ deal.slug ~ '-again')|trans }}</summary>
+                            <br/>
+                            <a class="btn btn-small" href="{{ deal.link }}" target="_blank"
+                               rel="noopener">{{ ('deal.' ~ deal.slug ~ '-button')|trans }}</a>
+                        </details>
                     {% else %}
                         {{ ('deal.' ~ deal.slug ~ '-missing')|trans }}:<br/>
                         <br/>
@@ -39,7 +45,9 @@
                         action="{{ url_for('pairDevice', {eventSlug: event.slug}) }}"
                         class="form-group form-group-middle"
                 >
-                    <label for="code">{{ 'device.pairing.cardText'|trans({'%app%': appReference})|raw }}</label>
+                    <label for="code" class="text-regular">
+                        {{- 'device.pairing.cardText'|trans({'%app%': appReference})|raw -}}
+                    </label>
                     <input
                             id="code"
                             name="code"
