@@ -60,12 +60,17 @@ Device pairing in eventApp:
 Programme enrolment in eventApp:
 
 1. Call `programme-api-list` to show the sections, places and programmes and the enrolment window.
-2. Call `programme-api-participant-by-session` to show the participant and the programmes they are enrolled in.
-3. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. A refusal answers 400 with `error`,
-   a code listed in the operation, and `message`, a text for a person.
-4. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
+2. Call `programme-api-occupancy` to show the free places. It is apart from the list because it changes with every
+   enrolment, so cache it for seconds only. Auto-enrolled programmes are not in it.
+3. Call `programme-api-participant-by-session` to show the participant and the programmes they are enrolled in.
+4. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. To change a pick in one step, call
+   `programme-api-swap` for the new programme with the programmes to leave in `withdrawFrom`: either everything
+   changes or nothing does. A refusal answers 400 with `error`, a code listed in the operation, and `message`, a
+   text for a person. Two programmes that overlap in time are in `conflict` when the sections of both have
+   `isExclusive`, be it one section or two. From the start of a programme on, all three calls answer `started`.
+5. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
    `participant-api-roles` or `participant-api-subcamps`.
-5. Load the images of programmes directly from the URLs in the list.
+6. Load the images of programmes directly from the URLs in the list.
 
 ## Versioning
 

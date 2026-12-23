@@ -24,7 +24,13 @@ class SeedProgrammesTest extends TestCase
             'navigamus' => [Navigamus3027Programmes::class, '2027-06-03', '2027-06-06', 8, ['ist']],
             'korbo' => [Korbo3026Programmes::class, '2026-11-13', '2026-11-17', 59, ['ist']],
             'miquik' => [Miquik3026Programmes::class, '2026-11-13', '2026-11-15', 41, ['pl', 'ist']],
-            'obrok' => [Obrok3027Programmes::class, '2027-05-19', '2027-05-23', 204, ['tl', 'ist']],
+            'obrok' => [
+                Obrok3027Programmes::class,
+                '2027-05-19',
+                '2027-05-23',
+                204,
+                ['tl', 'tp', 'ist', 'ot', 'guest'],
+            ],
         ];
     }
 
@@ -100,7 +106,7 @@ class SeedProgrammesTest extends TestCase
                 ['Závěrečná přednáška', false, 1],
             ]],
             'obrok' => [Obrok3027Programmes::class, [
-                ['Účastníci', false, 15],
+                ['Společný program', false, 15],
                 ['V areálu', false, 135],
                 ['VaPro', true, 12],
                 ['VýRo', true, 18],
@@ -139,6 +145,46 @@ class SeedProgrammesTest extends TestCase
             $actualCounts[$programme['section']]++;
         }
         self::assertSame($expectedCounts, $actualCounts);
+    }
+
+    public function testObrokAutoenrolsItsCommonProgramme(): void
+    {
+        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isExclusive', 'name');
+        self::assertSame('Společný program', array_key_first($exclusivityByName));
+        self::assertFalse($exclusivityByName['Společný program']);
+
+        $autoenrolled = array_filter(
+            Obrok3027Programmes::PROGRAMMES,
+            fn (array $programme): bool => $programme['isAutoenrolled'],
+        );
+        self::assertCount(15, $autoenrolled);
+        foreach ($autoenrolled as $programme) {
+            self::assertSame('Společný program', $programme['section'], $programme['name']);
+            self::assertSame(['tl', 'tp', 'ist', 'ot', 'guest'], $programme['roles'], $programme['name']);
+        }
+    }
+
+    public function testObrokOffersEveryPickToTroopMembers(): void
+    {
+        $picks = array_filter(
+            Obrok3027Programmes::PROGRAMMES,
+            fn (array $programme): bool => $programme['section'] !== 'Společný program',
+        );
+        self::assertCount(189, $picks);
+        foreach ($picks as $programme) {
+            self::assertSame(['ist', 'tl', 'tp'], $programme['roles'], $programme['name']);
+            self::assertFalse($programme['isAutoenrolled'], $programme['name']);
+        }
+    }
+
+    public function testObrokKeepsItsExclusiveSections(): void
+    {
+        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isExclusive', 'name');
+
+        foreach (['VaPro', 'VýRo', 'Semináře', 'RoPro', 'Inspiromat'] as $name) {
+            self::assertTrue($exclusivityByName[$name], $name);
+        }
+        self::assertFalse($exclusivityByName['V areálu']);
     }
 
     public function testMultilineDescriptionsAreKept(): void

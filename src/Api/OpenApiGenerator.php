@@ -11,10 +11,12 @@ use OpenApi\Loggers\CollectingLogger;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Symfony\Component\Yaml\Yaml;
 
 class OpenApiGenerator
 {
     public const string FILE = __DIR__ . '/../../api/openapi.yaml';
+    private const int MAX_LINE_LENGTH = 120;
 
     public function generate(): string
     {
@@ -51,7 +53,40 @@ class OpenApiGenerator
             throw new LogicException('OpenAPI generation failed: ' . implode('; ', $problems));
         }
 
-        return $result->toYaml();
+        return $this->foldLongTexts($result->toYaml());
+    }
+
+    /**
+     * The YAML dumper writes every text on one line. A folded block (>-) reads as the same text: each line break
+     * in it stands for one space.
+     */
+    private function foldLongTexts(string $yaml): string
+    {
+        $lines = [];
+        foreach (explode("\n", $yaml) as $line) {
+            $lines[] = strlen($line) > self::MAX_LINE_LENGTH ? $this->foldText($line) : $line;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function foldText(string $line): string
+    {
+        if (preg_match('/^( *)(description|summary): (.+)$/', $line, $matches) !== 1) {
+            return $line;
+        }
+
+        [, $indent, $key, $scalar] = $matches;
+        $text = Yaml::parse($scalar);
+        // a folded block cannot hold these without a change of the text
+        if (is_string($text) === false || trim($text) !== $text || preg_match('/  |[[:cntrl:]]/', $text) === 1) {
+            return $line;
+        }
+
+        $textIndent = $indent . '  ';
+
+        return $indent . $key . ": >-\n" . $textIndent
+            . wordwrap($text, self::MAX_LINE_LENGTH - strlen($textIndent), "\n" . $textIndent);
     }
 
     /**

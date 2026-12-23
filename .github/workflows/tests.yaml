@@ -92,6 +92,43 @@ jobs:
         env:
           COMPOSER_ALLOW_SUPERUSER: 1
  
+  unit-postgres:
+    name: PostgreSQL Tests
+    runs-on: ubuntu-latest
+    container: quay.io/kissj/php-ubi
+    needs: deps
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+      redis:
+        image: redis:7-alpine
+    steps:
+
+      - name: Download workdir tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: workdir
+          path: .
+
+      - name: Unpack workdir tarball
+        run: tar -xzf workdir.tgz
+
+      - name: unit-postgres
+        run: composer run-script unit:postgres --no-interaction
+        env:
+          COMPOSER_ALLOW_SUPERUSER: 1
+          TEST_POSTGRES_HOST: postgres
+          TEST_POSTGRES_USER: postgres
+          TEST_POSTGRES_PASSWORD: test
+
+
   lint: 
     name: Check PHP syntax
     runs-on: ubuntu-latest

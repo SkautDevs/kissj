@@ -11,6 +11,7 @@ use kissj\Application\migrations\seeds\programmes\Korbo3026Programmes;
 use kissj\Application\migrations\seeds\programmes\Miquik3026Programmes;
 use kissj\Application\migrations\seeds\programmes\Navigamus3027Programmes;
 use kissj\Application\migrations\seeds\programmes\Obrok3027Programmes;
+use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventType\EventTypeDefault;
 use kissj\Participant\ParticipantRepository;
@@ -574,7 +575,7 @@ class TestingEventsSeedTest extends AppTestCase
                 'Závěrečná přednáška' => false,
             ],
             'obrok3027' => [
-                'Účastníci' => false,
+                'Společný program' => false,
                 'V areálu' => false,
                 'VaPro' => true,
                 'VýRo' => true,
@@ -616,7 +617,7 @@ class TestingEventsSeedTest extends AppTestCase
         }
         self::assertSame(
             [
-                'Účastníci' => 15,
+                'Společný program' => 15,
                 'V areálu' => 135,
                 'VaPro' => 12,
                 'VýRo' => 18,
@@ -666,6 +667,79 @@ class TestingEventsSeedTest extends AppTestCase
         );
         self::assertSame(8, $programmeRepository->countIncludingDeletedForSection($sections[0]));
         self::assertCount(8, $programmeRepository->findActiveForEvent($navigamus));
+    }
+
+    public function testReseedReplacesRenamedSectionAndLeavesProgrammesAsTheyWere(): void
+    {
+        $app = $this->getTestApp();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $programmeRepository = $this->getService($app, ProgrammeRepository::class);
+        $sectionRepository = $this->getService($app, ProgrammeSectionRepository::class);
+
+        $this->runSeed();
+
+        $obrok = $eventRepository->findBySlug('obrok3027');
+        self::assertNotNull($obrok);
+        $renamedSection = $this->renameCommonSectionToFormerName($sectionRepository, $obrok);
+        foreach ($programmeRepository->findActiveForEvent($obrok) as $programme) {
+            if ($programme->section->id === $renamedSection->id) {
+                $programme->isAutoenrolled = false;
+                $programmeRepository->persist($programme);
+            }
+        }
+        $this->createProgrammeSection($app->getContainer(), $obrok, 'Sekce od admina');
+        $navigamus = $eventRepository->findBySlug('navigamus3027');
+        self::assertNotNull($navigamus);
+        $this->createProgrammeSection($app->getContainer(), $navigamus, 'Účastníci');
+
+        $this->runSeed();
+
+        self::assertNull($sectionRepository->findForEventByName($obrok, 'Účastníci'));
+        // an empty section the seed never made is not its to delete, in this event or another
+        self::assertNotNull($sectionRepository->findForEventByName($obrok, 'Sekce od admina'));
+        self::assertNotNull($sectionRepository->findForEventByName($navigamus, 'Účastníci'));
+
+        $commonSection = $sectionRepository->findForEventByName($obrok, 'Společný program');
+        self::assertNotNull($commonSection);
+        self::assertSame(15, $programmeRepository->countIncludingDeletedForSection($commonSection));
+        $programmes = $programmeRepository->findActiveForEvent($obrok);
+        self::assertCount(204, $programmes);
+        foreach ($programmes as $programme) {
+            self::assertFalse($programme->isAutoenrolled, $programme->name);
+        }
+    }
+
+    public function testReseedKeepsRenamedSectionThatStillHasProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $eventRepository = $this->getService($app, EventRepository::class);
+        $programmeRepository = $this->getService($app, ProgrammeRepository::class);
+        $sectionRepository = $this->getService($app, ProgrammeSectionRepository::class);
+
+        $this->runSeed();
+
+        $obrok = $eventRepository->findBySlug('obrok3027');
+        self::assertNotNull($obrok);
+        $renamedSection = $this->renameCommonSectionToFormerName($sectionRepository, $obrok);
+        // the seed finds programmes by name, so one renamed by an admin stays where it is, deleted or not
+        $programmesOfSection = array_values(array_filter(
+            $programmeRepository->findActiveForEvent($obrok),
+            fn (Programme $programme): bool => $programme->section->id === $renamedSection->id,
+        ));
+        self::assertCount(15, $programmesOfSection);
+        $programme = $programmesOfSection[0];
+        $programme->name = 'Program od admina';
+        $programme->deletedAt = DateTimeUtils::getDateTime();
+        $programmeRepository->persist($programme);
+
+        $this->runSeed();
+
+        $keptSection = $sectionRepository->findForEventByName($obrok, 'Účastníci');
+        self::assertSame($renamedSection->id, $keptSection?->id);
+        self::assertSame(1, $programmeRepository->countIncludingDeletedForSection($renamedSection));
+        $commonSection = $sectionRepository->findForEventByName($obrok, 'Společný program');
+        self::assertNotNull($commonSection);
+        self::assertSame(14, $programmeRepository->countIncludingDeletedForSection($commonSection));
     }
 
     public function testReseedRestoresSectionExclusivityOrderAndDescription(): void
@@ -727,6 +801,18 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertNotNull($korboClient);
         self::assertSame('manually-set-key', $korboClient->key);
         self::assertFalse($korboClient->isCurrent(DateTimeUtils::getDateTime()));
+    }
+
+    private function renameCommonSectionToFormerName(
+        ProgrammeSectionRepository $sectionRepository,
+        Event $obrok,
+    ): ProgrammeSection {
+        $section = $sectionRepository->findForEventByName($obrok, 'Společný program');
+        self::assertNotNull($section);
+        $section->name = 'Účastníci';
+        $sectionRepository->persist($section);
+
+        return $section;
     }
 
     /**

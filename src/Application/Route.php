@@ -511,8 +511,10 @@ class Route
                         $app->group('/badges', function (RouteCollectorProxy $app) {
                             $app->get('', ExportController::class . '::showBadgesForm')
                                 ->setName('admin-badges-form');
+
                             $app->get('/generate-full', ExportController::class . '::exportBadges')
                                 ->setName('admin-export-full-badges');
+
                             $app->get('/generate-blank', ExportController::class . '::exportBlankBadges')
                                 ->setName('admin-export-blank-badges');
                         })->add(BadgesAllowedOnlyMiddleware::class);
@@ -731,6 +733,9 @@ class Route
                 $app->get('/list', ProgrammeApiController::class . '::list')
                     ->setName('programme-api-list');
 
+                $app->get('/occupancy', ProgrammeApiController::class . '::occupancy')
+                    ->setName('programme-api-occupancy');
+
                 $app->get(
                     '/{programmeId:[0-9]+}/participants',
                     ProgrammeApiController::class . '::programmeParticipants',
@@ -748,11 +753,16 @@ class Route
                 $app->post('/{programmeId:[0-9]+}/withdraw', ProgrammeApiController::class . '::withdraw')
                     ->setName('programme-api-withdraw')
                     ->add(DeviceSessionMiddleware::class);
+
+                $app->post('/{programmeId:[0-9]+}/swap', ProgrammeApiController::class . '::swap')
+                    ->setName('programme-api-swap')
+                    ->add(DeviceSessionMiddleware::class);
             })->add(ApiClientMiddleware::class);
 
             $app->group('/participant', function (RouteCollectorProxy $app) {
                 $app->get('/roles', ParticipantApiController::class . '::roles')
                     ->setName('participant-api-roles');
+
                 $app->get('/subcamps', ParticipantApiController::class . '::subcamps')
                     ->setName('participant-api-subcamps');
             })->add(ApiClientMiddleware::class);
@@ -780,6 +790,7 @@ class Route
             $app->group('/deal', function (RouteCollectorProxy $app) {
                 $app->map(['GET', 'OPTIONS'], '/{token}', DealApiController::class . '::read')
                     ->setName('deal-api-read');
+
                 $app->map(['POST', 'OPTIONS'], '/{token}/completion', DealApiController::class . '::complete')
                     ->setName('deal-api-complete');
             })->add(ApiRefusalMiddleware::class)->add(OpenCorsMiddleware::class);

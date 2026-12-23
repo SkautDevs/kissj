@@ -11,7 +11,7 @@ class Obrok3027Programmes
      */
     public const array SECTIONS = [
         [
-            'name' => 'Účastníci',
+            'name' => 'Společný program',
             'description' => null,
             'isExclusive' => false,
         ],
@@ -69,10 +69,10 @@ class Obrok3027Programmes
             'start' => '2027-05-19 12:00:00',
             'end' => '2027-05-19 12:30:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -81,10 +81,10 @@ class Obrok3027Programmes
             'start' => '2027-05-19 18:00:00',
             'end' => '2027-05-19 20:00:00',
             'capacity' => 5,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na spánek',
@@ -93,10 +93,10 @@ class Obrok3027Programmes
             'start' => '2027-05-19 22:30:00',
             'end' => '2027-05-19 23:00:00',
             'capacity' => 30,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Obrokový speed dating',
@@ -107,7 +107,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -119,7 +119,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -131,7 +131,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -143,7 +143,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -155,7 +155,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -167,7 +167,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -179,7 +179,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -192,7 +192,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -204,7 +204,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -216,7 +216,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -228,7 +228,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -240,7 +240,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -252,7 +252,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -264,7 +264,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -276,7 +276,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -288,7 +288,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -300,7 +300,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -312,7 +312,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -325,7 +325,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -337,7 +337,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -349,7 +349,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -361,7 +361,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -373,7 +373,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -385,7 +385,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -395,10 +395,10 @@ class Obrok3027Programmes
             'start' => '2027-05-20 07:00:00',
             'end' => '2027-05-20 08:30:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => null,
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -407,10 +407,10 @@ class Obrok3027Programmes
             'start' => '2027-05-20 12:30:00',
             'end' => '2027-05-20 14:30:00',
             'capacity' => 5,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -419,10 +419,10 @@ class Obrok3027Programmes
             'start' => '2027-05-20 18:00:00',
             'end' => '2027-05-20 20:00:00',
             'capacity' => 30,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na spánek',
@@ -431,10 +431,10 @@ class Obrok3027Programmes
             'start' => '2027-05-20 22:00:00',
             'end' => '2027-05-20 23:00:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'VaPro',
@@ -445,7 +445,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -457,7 +457,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -469,7 +469,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -481,7 +481,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -493,7 +493,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -505,7 +505,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -517,7 +517,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -529,7 +529,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -541,7 +541,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -553,7 +553,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -565,7 +565,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -577,7 +577,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -589,7 +589,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -601,7 +601,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -613,7 +613,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -625,7 +625,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -637,7 +637,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -649,7 +649,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -661,7 +661,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -673,7 +673,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -685,7 +685,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -697,7 +697,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -709,7 +709,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -721,7 +721,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -733,7 +733,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -745,7 +745,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -757,7 +757,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -769,7 +769,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -781,7 +781,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -793,7 +793,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -805,7 +805,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -817,7 +817,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -829,7 +829,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -841,7 +841,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -853,7 +853,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -865,7 +865,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -877,7 +877,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -889,7 +889,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -901,7 +901,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -913,7 +913,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -925,7 +925,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -937,7 +937,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -949,7 +949,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -961,7 +961,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -973,7 +973,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -985,7 +985,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -998,7 +998,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1010,7 +1010,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1023,7 +1023,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1035,7 +1035,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1047,7 +1047,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1059,7 +1059,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1071,7 +1071,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1083,7 +1083,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1095,7 +1095,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1107,7 +1107,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -1119,7 +1119,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -1131,7 +1131,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -1143,7 +1143,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VaPro',
         ],
         [
@@ -1153,10 +1153,10 @@ class Obrok3027Programmes
             'start' => '2027-05-21 07:00:00',
             'end' => '2027-05-21 09:00:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -1165,10 +1165,10 @@ class Obrok3027Programmes
             'start' => '2027-05-21 12:30:00',
             'end' => '2027-05-21 14:30:00',
             'capacity' => 5,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => null,
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -1177,10 +1177,10 @@ class Obrok3027Programmes
             'start' => '2027-05-21 18:00:00',
             'end' => '2027-05-21 20:00:00',
             'capacity' => 30,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na spánek',
@@ -1189,10 +1189,10 @@ class Obrok3027Programmes
             'start' => '2027-05-21 22:00:00',
             'end' => '2027-05-21 23:00:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Úvod na stage',
@@ -1203,7 +1203,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1215,7 +1215,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Inspiromat',
         ],
         [
@@ -1227,7 +1227,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1239,7 +1239,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Inspiromat',
         ],
         [
@@ -1251,7 +1251,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1263,7 +1263,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1275,7 +1275,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1287,7 +1287,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1299,7 +1299,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1311,7 +1311,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1323,7 +1323,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1335,7 +1335,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1347,7 +1347,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1359,7 +1359,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -1371,7 +1371,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1383,7 +1383,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1395,7 +1395,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1407,7 +1407,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1419,7 +1419,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1431,7 +1431,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1443,7 +1443,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1455,7 +1455,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1467,7 +1467,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1479,7 +1479,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1491,7 +1491,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'RoPro',
         ],
         [
@@ -1503,7 +1503,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1515,7 +1515,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -1527,7 +1527,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1539,7 +1539,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1551,7 +1551,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1563,7 +1563,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1575,7 +1575,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1587,7 +1587,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1599,7 +1599,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Inspiromat',
         ],
         [
@@ -1611,7 +1611,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Inspiromat',
         ],
         [
@@ -1623,7 +1623,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1635,7 +1635,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1647,7 +1647,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1659,7 +1659,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1671,7 +1671,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1683,7 +1683,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1695,7 +1695,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1707,7 +1707,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1719,7 +1719,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1731,7 +1731,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1743,7 +1743,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1756,7 +1756,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1769,7 +1769,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1781,7 +1781,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1793,7 +1793,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1805,7 +1805,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1817,7 +1817,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1829,7 +1829,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1844,7 +1844,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1856,7 +1856,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -1866,10 +1866,10 @@ class Obrok3027Programmes
             'start' => '2027-05-22 07:00:00',
             'end' => '2027-05-22 09:00:00',
             'capacity' => 30,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -1878,10 +1878,10 @@ class Obrok3027Programmes
             'start' => '2027-05-22 12:30:00',
             'end' => '2027-05-22 14:30:00',
             'capacity' => 2,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na jídlo',
@@ -1890,10 +1890,10 @@ class Obrok3027Programmes
             'start' => '2027-05-22 18:00:00',
             'end' => '2027-05-22 20:00:00',
             'capacity' => 5,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => null,
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Čas na spánek',
@@ -1902,10 +1902,10 @@ class Obrok3027Programmes
             'start' => '2027-05-22 22:00:00',
             'end' => '2027-05-22 23:00:00',
             'capacity' => 30,
-            'isAutoenrolled' => false,
+            'isAutoenrolled' => true,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
-            'section' => 'Účastníci',
+            'roles' => ['tl', 'tp', 'ist', 'ot', 'guest'],
+            'section' => 'Společný program',
         ],
         [
             'name' => 'Velká hra',
@@ -1916,7 +1916,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1928,7 +1928,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1940,7 +1940,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1952,7 +1952,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1964,7 +1964,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1976,7 +1976,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -1988,7 +1988,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2000,7 +2000,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2012,7 +2012,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2024,7 +2024,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2036,7 +2036,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -2048,7 +2048,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2060,7 +2060,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2072,7 +2072,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2084,7 +2084,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2096,7 +2096,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2108,7 +2108,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2120,7 +2120,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2132,7 +2132,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2144,7 +2144,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2156,7 +2156,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -2168,7 +2168,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2180,7 +2180,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2192,7 +2192,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2204,7 +2204,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-21-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2216,7 +2216,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-22-flame.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2228,7 +2228,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2240,7 +2240,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-23-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2252,7 +2252,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-24-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2264,7 +2264,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-25-flower.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2276,7 +2276,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2288,7 +2288,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-26-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2300,7 +2300,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-27-leaves.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2312,7 +2312,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-01-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -2324,7 +2324,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2336,7 +2336,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-02-anchor.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2348,7 +2348,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-03-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2360,7 +2360,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-04-lily.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2372,7 +2372,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2384,7 +2384,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-05-salute.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2397,7 +2397,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-13-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2410,7 +2410,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-14-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2422,7 +2422,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2434,7 +2434,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-15-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2446,7 +2446,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-16-campfire.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2458,7 +2458,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-17-knot.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2470,7 +2470,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'V areálu',
         ],
         [
@@ -2482,7 +2482,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => 'skaut-18-teepee.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2494,7 +2494,7 @@ class Obrok3027Programmes
             'capacity' => 2,
             'isAutoenrolled' => false,
             'image' => 'skaut-19-scarf.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'VýRo',
         ],
         [
@@ -2506,7 +2506,7 @@ class Obrok3027Programmes
             'capacity' => 5,
             'isAutoenrolled' => false,
             'image' => 'skaut-20-compass.png',
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
         [
@@ -2518,7 +2518,7 @@ class Obrok3027Programmes
             'capacity' => 30,
             'isAutoenrolled' => false,
             'image' => null,
-            'roles' => ['ist', 'tl'],
+            'roles' => ['ist', 'tl', 'tp'],
             'section' => 'Semináře',
         ],
     ];

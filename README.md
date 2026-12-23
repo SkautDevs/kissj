@@ -121,6 +121,17 @@ Before you show your change to anyone, let the computer check it for you:
 docker exec -u 1000 -it kissj-app-php-fpm-1 composer test
 ```
 
+One more suite is not part of `composer test`, because it needs a server of its own. Start a throwaway one beside
+the running dev containers, and stop it when you finish:
+
+```bash
+# migrations and concurrent requests on a real PostgreSQL, never on your dev database
+docker run -d --rm --name kissj-test-pg --network kissj-app_default -e POSTGRES_PASSWORD=test postgres:18-alpine
+docker exec -u 1000 -it -e TEST_POSTGRES_HOST=kissj-test-pg -e TEST_POSTGRES_USER=postgres \
+  -e TEST_POSTGRES_PASSWORD=test kissj-app-php-fpm-1 composer unit:postgres
+docker stop kissj-test-pg
+```
+
 ## If something goes wrong
 
 - **Page does not load** - is Docker Desktop running? Then `make dev-down` and `make dev-up` again.

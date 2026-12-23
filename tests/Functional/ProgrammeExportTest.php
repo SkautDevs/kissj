@@ -50,7 +50,7 @@ class ProgrammeExportTest extends AppTestCase
         $event = $eventRepository->getOneBy(['slug' => 'test-event-slug']);
 
         $workshop = $this->createProgramme($app, 'print workshop', null, 5);
-        $this->createProgramme($app, 'print ceremony', null, 1, '2027-06-05 08:00', '2027-06-05 09:00', null, true);
+        $this->createProgramme($app, 'print ceremony', null, 1, '2099-06-05 08:00', '2099-06-05 09:00', null, true);
         $ist = $this->createPaidIstWithEmail($app, 'print-ist@example.com');
         $ist->firstName = 'Printed';
         $ist->lastName = 'Person';
@@ -85,7 +85,7 @@ class ProgrammeExportTest extends AppTestCase
 
         $workshops = $this->createProgrammeSection($app->getContainer(), $event, 'workshops', true);
         $workshop = $this->createProgramme($app, 'csv workshop', $workshops, 5);
-        $this->createProgramme($app, 'csv ceremony', null, 1, '2027-06-05 08:00', '2027-06-05 09:00', null, true);
+        $this->createProgramme($app, 'csv ceremony', null, 1, '2099-06-05 08:00', '2099-06-05 09:00', null, true);
         $active = $this->createPaidIstWithEmail($app, 'csv-active@example.com');
         $gone = $this->createPaidIstWithEmail($app, 'csv-gone@example.com');
         $service->enrol($active, $workshop->id);
@@ -267,8 +267,8 @@ class ProgrammeExportTest extends AppTestCase
         $programme->name = 'Služba';
         $programme->description = 'description';
         $programme->programmePlace = null;
-        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
-        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->start = DateTimeUtils::getDateTime('2099-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2099-06-05 12:00');
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
@@ -298,8 +298,8 @@ class ProgrammeExportTest extends AppTestCase
         $programme->name = 'Subcamp programme';
         $programme->description = 'description';
         $programme->programmePlace = null;
-        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
-        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->start = DateTimeUtils::getDateTime('2099-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2099-06-05 12:00');
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;
@@ -411,8 +411,8 @@ class ProgrammeExportTest extends AppTestCase
         string $name,
         ?ProgrammeSection $section,
         int $capacity,
-        string $start = '2027-06-05 10:00',
-        string $end = '2027-06-05 12:00',
+        string $start = '2099-06-05 10:00',
+        string $end = '2099-06-05 12:00',
         ?array $roles = null,
         bool $isAutoenrolled = false,
     ): Programme {

@@ -313,8 +313,8 @@ class ProgrammeServiceTest extends AppTestCase
         $programme = new Programme();
         $programme->name = $name;
         $programme->description = 'description';
-        $programme->start = DateTimeUtils::getDateTime('2027-06-05 10:00');
-        $programme->end = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $programme->start = DateTimeUtils::getDateTime('2099-06-05 10:00');
+        $programme->end = DateTimeUtils::getDateTime('2099-06-05 12:00');
         $programme->capacity = 5;
         $programme->isAutoenrolled = false;
         $programme->event = $event;

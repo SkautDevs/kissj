@@ -261,8 +261,8 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         string $name,
         ?ProgrammeSection $section,
         int $capacity,
-        string $start = '2027-06-05 10:00',
-        string $end = '2027-06-05 12:00',
+        string $start = '2099-06-05 10:00',
+        string $end = '2099-06-05 12:00',
         ?array $roles = null,
         bool $isAutoenrolled = false,
     ): Programme {

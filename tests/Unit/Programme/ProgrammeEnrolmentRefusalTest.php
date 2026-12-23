@@ -20,6 +20,7 @@ class ProgrammeEnrolmentRefusalTest extends TestCase
         yield 'closed' => ['closed', 'flash.warning.programmeEnrolmentClosed', 'warning', 400];
         yield 'notFound' => ['notFound', 'flash.error.programmeNotFound', 'error', 400];
         yield 'notPossible' => ['notPossible', 'flash.warning.programmeNotPossible', 'warning', 400];
+        yield 'started' => ['started', 'flash.warning.programmeStarted', 'warning', 400];
         yield 'wrongRole' => ['wrongRole', 'flash.warning.programmeWrongRole', 'warning', 400];
         yield 'wrongSubcamp' => ['wrongSubcamp', 'flash.warning.programmeWrongSubcamp', 'warning', 400];
         yield 'alreadyEnrolled' => ['alreadyEnrolled', 'flash.warning.programmeAlreadyEnrolled', 'warning', 400];
@@ -54,7 +55,7 @@ class ProgrammeEnrolmentRefusalTest extends TestCase
 
     public function testEveryReasonIsListed(): void
     {
-        self::assertCount(14, ProgrammeEnrolmentRefusal::cases());
+        self::assertCount(15, ProgrammeEnrolmentRefusal::cases());
     }
 
     #[DataProvider('localeProvider')]

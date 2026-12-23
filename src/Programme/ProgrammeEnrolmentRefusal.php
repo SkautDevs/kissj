@@ -13,6 +13,7 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
     case Closed = 'closed';
     case NotFound = 'notFound';
     case NotPossible = 'notPossible';
+    case Started = 'started';
     case WrongRole = 'wrongRole';
     case WrongSubcamp = 'wrongSubcamp';
     case AlreadyEnrolled = 'alreadyEnrolled';
@@ -36,6 +37,7 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::Closed => 'flash.warning.programmeEnrolmentClosed',
             self::NotFound => 'flash.error.programmeNotFound',
             self::NotPossible => 'flash.warning.programmeNotPossible',
+            self::Started => 'flash.warning.programmeStarted',
             self::WrongRole => 'flash.warning.programmeWrongRole',
             self::WrongSubcamp => 'flash.warning.programmeWrongSubcamp',
             self::AlreadyEnrolled => 'flash.warning.programmeAlreadyEnrolled',
@@ -56,6 +58,7 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::NotPaid,
             self::Closed,
             self::NotPossible,
+            self::Started,
             self::WrongRole,
             self::WrongSubcamp,
             self::AlreadyEnrolled,
@@ -76,6 +79,7 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::Closed,
             self::NotFound,
             self::NotPossible,
+            self::Started,
             self::WrongRole,
             self::WrongSubcamp,
             self::AlreadyEnrolled,

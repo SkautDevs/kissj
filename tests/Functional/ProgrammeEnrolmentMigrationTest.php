@@ -28,8 +28,8 @@ class ProgrammeEnrolmentMigrationTest extends AppTestCase
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
         $this->openProgrammeEnrolmentWindow($app, $event->slug);
-        $active = $this->persistProgramme($app, $event, '2027-06-05 10:00');
-        $withdrawn = $this->persistProgramme($app, $event, '2027-06-06 10:00');
+        $active = $this->persistProgramme($app, $event, '2099-06-05 10:00');
+        $withdrawn = $this->persistProgramme($app, $event, '2099-06-06 10:00');
         $ist = $this->createPaidIst($app->getContainer(), 'Migrated', 'Enrolment');
         $service->enrol($ist, $active->id);
         $service->enrol($ist, $withdrawn->id);
@@ -104,7 +104,7 @@ class ProgrammeEnrolmentMigrationTest extends AppTestCase
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
         $this->openProgrammeEnrolmentWindow($app, $event->slug);
-        $programme = $this->persistProgramme($app, $event, '2027-06-05 10:00');
+        $programme = $this->persistProgramme($app, $event, '2099-06-05 10:00');
         $ist = $this->createPaidIst($app->getContainer(), 'Cascaded', 'Enrolment');
         $service->enrol($ist, $programme->id);
 

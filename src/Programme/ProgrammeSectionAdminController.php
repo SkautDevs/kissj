@@ -77,7 +77,8 @@ class ProgrammeSectionAdminController extends AbstractController
         }
 
         if ($wasExclusive === false && $section->isExclusive) {
-            $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithOverlappingInSection($section);
+            $conflictCount = $this->programmeEnrolmentRepository
+                ->countParticipantsWithOverlapsOfExclusiveSection($section);
             if ($conflictCount > 0) {
                 $this->flashMessages->warning(
                     'flash.warning.programmeSectionExclusiveConflicts',

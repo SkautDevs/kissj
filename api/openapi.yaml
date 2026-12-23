@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 2.2.0
+  version: 3.0.0
 paths:
   /v3/kissj/health:
     get:
@@ -57,7 +57,9 @@ paths:
       tags:
         - deal
       summary: 'Marks a deal of a participant as done by its token.'
-      description: 'The request has no body. It can be repeated: a deal that is done already stays as it is and keeps the time of its first completion.'
+      description: >-
+        The request has no body. It can be repeated: a deal that is done already stays as it is and keeps the time of
+        its first completion.
       operationId: deal-api-complete
       parameters:
         -
@@ -402,7 +404,9 @@ paths:
       tags:
         - event
       summary: 'Lists the identifiers of the participants with their own login who are not cancelled, by role.'
-      description: 'Only participants whose user is open, closed, approved or paid are listed. Patrol participants and technical team participants have no own login and are left out. A role without participants is left out.'
+      description: >-
+        Only participants whose user is open, closed, approved or paid are listed. Patrol participants and technical
+        team participants have no own login and are left out. A role without participants is left out.
       operationId: participant-api-roles
       responses:
         '200':
@@ -421,7 +425,10 @@ paths:
       tags:
         - event
       summary: 'Lists the identifiers of the participants with their own login who are not cancelled, by subcamp.'
-      description: 'Only participants whose user is open, closed, approved or paid are listed. Only patrol leaders, troop leaders and troop participants have a subcamp, a troop participant has the subcamp of its leader. Participants without a subcamp, subcamps the event does not offer and subcamps without participants are left out.'
+      description: >-
+        Only participants whose user is open, closed, approved or paid are listed. Only patrol leaders, troop leaders
+        and troop participants have a subcamp, a troop participant has the subcamp of its leader. Participants without a
+        subcamp, subcamps the event does not offer and subcamps without participants are left out.
       operationId: participant-api-subcamps
       responses:
         '200':
@@ -489,7 +496,9 @@ paths:
       tags:
         - event
       summary: 'Gets the full image of a programme.'
-      description: 'Use the URL from the images of a programme. The random filename is the only credential, a found image may be cached for good.'
+      description: >-
+        Use the URL from the images of a programme. The random filename is the only credential, a found image may be
+        cached for good.
       operationId: programme-api-image
       parameters:
         -
@@ -502,7 +511,10 @@ paths:
             pattern: '^[a-f0-9]{32}$'
       responses:
         '200':
-          description: 'The image with the content type stored at its upload. Images uploaded since programmes have several images are WebP or JPEG. An older original keeps the type its upload stored: usually JPEG, PNG or GIF, but that upload did not always check the type, so any other type is possible.'
+          description: >-
+            The image with the content type stored at its upload. Images uploaded since programmes have several images
+            are WebP or JPEG. An older original keeps the type its upload stored: usually JPEG, PNG or GIF, but that
+            upload did not always check the type, so any other type is possible.
           content:
             image/webp:
               schema:
@@ -524,14 +536,18 @@ paths:
               schema:
                 type: string
         '404':
-          description: 'No image of a programme that is not deleted, of an event with eventApp, has this filename, or its file cannot be read. The body is empty.'
+          description: >-
+            No image of a programme that is not deleted, of an event with eventApp, has this filename, or its file
+            cannot be read. The body is empty.
       security: []
   '/v3/programme/image/{filename}/thumb':
     get:
       tags:
         - event
       summary: 'Gets the thumbnail of an image of a programme, a square of 256 pixels.'
-      description: 'Use the URL from the images of a programme. The random filename is the only credential, a found thumbnail may be cached for good.'
+      description: >-
+        Use the URL from the images of a programme. The random filename is the only credential, a found thumbnail may be
+        cached for good.
       operationId: programme-api-image-thumb
       parameters:
         -
@@ -555,7 +571,10 @@ paths:
                 type: string
                 contentMediaType: image/jpeg
         '404':
-          description: 'No image of a programme that is not deleted, of an event with eventApp, has this filename, or no thumbnail can be made from it. The body is empty. When the image exists but has no thumbnail, the answer may be cached for an hour.'
+          description: >-
+            No image of a programme that is not deleted, of an event with eventApp, has this filename, or no thumbnail
+            can be made from it. The body is empty. When the image exists but has no thumbnail, the answer may be cached
+            for an hour.
       security: []
   /v3/programme/list:
     get:
@@ -570,6 +589,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiListDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/programme/occupancy:
+    get:
+      tags:
+        - event
+      summary: 'Lists the capacity and the number of enrolments of every programme one can enrol in.'
+      operationId: programme-api-occupancy
+      responses:
+        '200':
+          description: 'Capacity and number of enrolments of the programmes, in the order of the list.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiOccupancyDTO'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -617,7 +654,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
-          description: 'The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant. alreadyEnrolled: the participant already has the programme. conflict: it overlaps with a programme of the same exclusive section the participant has. full: no capacity is left.'
+          description: >-
+            The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
+            notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full. notPaid: the participant has
+            not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such
+            programme or it is deleted. notPossible: the programme is autoenrolled. started: the start of the programme
+            is not in the future. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the
+            participant. alreadyEnrolled: the participant already has the programme. conflict: its section is exclusive
+            and it overlaps with a programme of an exclusive section the participant has. full: no capacity is left.
           content:
             application/json:
               schema:
@@ -651,11 +695,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
-          description: 'The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound, notPossible, notEnrolled. notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled. notEnrolled: the participant does not have the programme.'
+          description: >-
+            The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
+            notPossible, started, notEnrolled. notPaid: the participant has not paid. closed: the enrolment window is
+            not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the
+            programme is autoenrolled. started: the start of the programme is not in the future. notEnrolled: the
+            participant does not have the programme.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+          deviceSession: []
+  '/v3/programme/{programmeId}/swap':
+    post:
+      tags:
+        - event
+      summary: 'Withdraws the participant of the device session from the listed programmes and enrols them in this one.'
+      description: 'Both happen in one transaction. A refusal leaves every enrolment as it was.'
+      operationId: programme-api-swap
+      parameters:
+        -
+          name: programmeId
+          in: path
+          description: 'Identifier of a programme of the event, the one to enrol in.'
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                withdrawFrom:
+                  type: array
+                  description: >-
+                    Identifiers of the programmes to withdraw from, whether or not they overlap with the programme to
+                    enrol in.
+                  items: { type: integer, minimum: 1 }
+                  minItems: 1
+                  maxItems: 10
+                  uniqueItems: true
+              required:
+                - withdrawFrom
+        required: true
+      responses:
+        '200':
+          description: 'The participant is withdrawn from the listed programmes and enrolled in this one.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiOkDTO'
+        '400':
+          description: >-
+            The swap is refused. A malformed withdrawFrom answers plain text before any error is checked. The error is
+            the first that applies, in this order: notPaid, closed; for the programme to enrol in notFound, notPossible,
+            started, wrongRole, wrongSubcamp, alreadyEnrolled; for each listed programme, in the order sent, notFound,
+            notPossible, started, notEnrolled; then conflict, full. notPaid: the participant has not paid. closed: the
+            enrolment window is not set or now is outside it. notFound: the event has no such programme or it is
+            deleted. notPossible: the programme is autoenrolled. started: the start of the programme is not in the
+            future. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant.
+            alreadyEnrolled: the participant already has the programme. notEnrolled: the participant does not have the
+            listed programme. conflict: its section is exclusive and it overlaps with a programme of an exclusive
+            section the participant has and did not list. full: no capacity is left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorDTO'
+            text/plain:
+              schema:
+                type: string
+              example: 'Invalid withdrawFrom'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -667,7 +783,9 @@ paths:
       tags:
         - event
       summary: 'Lists the identifiers of the participants who attend a programme of the event.'
-      description: 'For an autoenrolled programme these are all participants it is meant for, for any other programme the participants with an enrolment.'
+      description: >-
+        For an autoenrolled programme these are all participants it is meant for, for any other programme the
+        participants with an enrolment.
       operationId: programme-api-programme-participants
       parameters:
         -
@@ -729,7 +847,9 @@ components:
           description: 'Readable name of the event of the participant.'
         name:
           type: string
-          description: 'Nickname of the participant, else the first name, else the first and last name. Empty when nothing is filled in.'
+          description: >-
+            Nickname of the participant, else the first name, else the first and last name. Empty when nothing is filled
+            in.
         isDone:
           type: boolean
           description: 'True when the deal is done.'
@@ -758,7 +878,9 @@ components:
             - approved
         sessionToken:
           type: string
-          description: 'Device session token, sent as the deviceSession credential. Stop polling after this answer: a repeat poll within a minute returns a new token and the earlier one stops working.'
+          description: >-
+            Device session token, sent as the deviceSession credential. Stop polling after this answer: a repeat poll
+            within a minute returns a new token and the earlier one stops working.
           pattern: '^[0-9a-f]{64}$'
         expiresAt:
           type: string
@@ -801,7 +923,9 @@ components:
       properties:
         status:
           type: string
-          description: 'pending: not approved yet. slowDown: polled sooner than the interval, poll again later. expired: the code is expired, used, unknown or replaced, start a new pairing.'
+          description: >-
+            pending: not approved yet. slowDown: polled sooner than the interval, poll again later. expired: the code is
+            expired, used, unknown or replaced, start a new pairing.
           enum:
             - pending
             - slowDown
@@ -828,7 +952,8 @@ components:
       properties:
         status:
           type: string
-          description: 'Entry status the group members were moved to, depends on whether the route made an entry or a leave.'
+          description: >-
+            Entry status the group members were moved to, depends on whether the route made an entry or a leave.
           enum:
             - valid
             - left
@@ -845,7 +970,9 @@ components:
       properties:
         status:
           type: string
-          description: 'Answered by entry-participant-from-web-app when an earlier entry exists and by leave-participant-from-web-app when a leave exists.'
+          description: >-
+            Answered by entry-participant-from-web-app when an earlier entry exists and by
+            leave-participant-from-web-app when a leave exists.
           enum:
             - used
             - valid
@@ -868,7 +995,8 @@ components:
             - invalid
         reason:
           type: string
-          description: 'English reason the request was refused, for humans and logs. The text can change, apps must check status.'
+          description: >-
+            English reason the request was refused, for humans and logs. The text can change, apps must check status.
           examples:
             - 'participant not found'
             - 'invalid event secret'
@@ -1048,12 +1176,16 @@ components:
       properties:
         used:
           type: integer
-          description: 'Number of closed, approved and paid participants of the role group. Under total: of all roles, without troop participants who are not in a troop.'
+          description: >-
+            Number of closed, approved and paid participants of the role group. Under total: of all roles, without troop
+            participants who are not in a troop.
         max:
           type:
             - integer
             - 'null'
-          description: 'Sum of the role maximums of the role group, null when a role has no maximum or the capacity is counted per contingent. Under total: the maximum of closed participants of the event, null when not set.'
+          description: >-
+            Sum of the role maximums of the role group, null when a role has no maximum or the capacity is counted per
+            contingent. Under total: the maximum of closed participants of the event, null when not set.
       required:
         - used
         - max
@@ -1291,6 +1423,16 @@ components:
         - subcamps
         - programmes
         - enrolment
+    ProgrammeApiOccupancyDTO:
+      type: object
+      properties:
+        programmes:
+          type: array
+          description: 'Programmes of the event one can enrol in, neither deleted nor autoenrolled, by start.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiProgrammeOccupancyDTO'
+      required:
+        - programmes
     ProgrammeApiOkDTO:
       type: object
       properties:
@@ -1420,7 +1562,8 @@ components:
           description: 'End of the programme as an ISO 8601 (Atom) timestamp.'
         isAutoenrolled:
           type: boolean
-          description: 'True when the programme is fixed for every participant of its roles and subcamps and nobody enrols in it.'
+          description: >-
+            True when the programme is fixed for every participant of its roles and subcamps and nobody enrols in it.
         targetRoles:
           type: array
           description: 'Participant roles the programme is meant for.'
@@ -1459,6 +1602,22 @@ components:
         - targetRoles
         - targetSubcamps
         - images
+    ProgrammeApiProgrammeOccupancyDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Programme identifier.'
+        capacity:
+          type: integer
+          description: 'Number of participants the programme has room for.'
+        enrolled:
+          type: integer
+          description: 'Number of enrolments, above the capacity when an admin assigned participants over it.'
+      required:
+        - id
+        - capacity
+        - enrolled
     ProgrammeApiSectionDTO:
       type: object
       properties:
@@ -1473,10 +1632,16 @@ components:
             - string
             - 'null'
           description: 'Longer text about the section, null when none is set.'
+        isExclusive:
+          type: boolean
+          description: >-
+            True when a programme of the section cannot be held together with an overlapping programme of this or any
+            other exclusive section.
       required:
         - id
         - name
         - description
+        - isExclusive
     ProgrammeApiSubcampDTO:
       type: object
       properties:
@@ -1498,7 +1663,9 @@ components:
         - left
   responses:
     Unauthorized:
-      description: 'The API key or the device session is missing or wrong. The body is empty or a plain text reason whatever the Content-Type says.'
+      description: >-
+        The API key or the device session is missing or wrong. The body is empty or a plain text reason whatever the
+        Content-Type says.
   securitySchemes:
     eventKey:
       type: http
@@ -1518,7 +1685,11 @@ components:
       scheme: bearer
     deviceSession:
       type: apiKey
-      description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device: device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no current eventApp client.'
+      description: >-
+        Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device:
+        device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months
+        after its last use, until it is revoked, the participant is cancelled or the event has no current eventApp
+        client.
       name: X-Kissj-Device-Session
       in: header
 tags:
@@ -1536,4 +1707,5 @@ tags:
     description: 'Open to anyone, no key needed.'
   -
     name: deal
-    description: 'Used by a training or a form that reports a finished deal. The token of the deal is the only credential.'
+    description: >-
+      Used by a training or a form that reports a finished deal. The token of the deal is the only credential.

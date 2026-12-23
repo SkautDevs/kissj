@@ -38,6 +38,15 @@ class ProgrammeTest extends TestCase
         ];
     }
 
+    public function testAProgrammeHasStartedFromItsStartOn(): void
+    {
+        $programme = $this->createProgramme('2027-06-05 08:00', '2027-06-05 10:00');
+
+        self::assertFalse($programme->hasStarted(DateTimeUtils::getDateTime('2027-06-05 07:59:59')));
+        self::assertTrue($programme->hasStarted(DateTimeUtils::getDateTime('2027-06-05 08:00:00')));
+        self::assertTrue($programme->hasStarted(DateTimeUtils::getDateTime('2027-06-05 08:00:01')));
+    }
+
     public function testRolesAreStoredCommaWrappedAndReadBackInOrder(): void
     {
         $programme = new Programme();

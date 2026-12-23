@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Programme;
 
+use DateTimeInterface;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
 use kissj\Participant\Participant;
@@ -40,40 +41,19 @@ readonly class ProgrammeEnrolmentService
                     return $refusal;
                 }
 
-                $programme = $this->programmeRepository->findWithLock($programmeId);
-
-                if (
-                    $programme === null
-                    || $programme->event->id !== $participant->getUserButNotNull()->event->id
-                ) {
-                    return ProgrammeEnrolmentRefusal::NotFound;
+                $programme = $this->findChangeable(
+                    $this->programmeRepository->findWithLock($programmeId),
+                    $participant,
+                    DateTimeUtils::getDateTime(),
+                );
+                if ($programme instanceof ProgrammeEnrolmentRefusal) {
+                    return $programme;
                 }
 
-                if ($programme->isAutoenrolled) {
-                    return ProgrammeEnrolmentRefusal::NotPossible;
-                }
-
-                if ($programme->isForRole($participant->getRoleOrFail()) === false) {
-                    return ProgrammeEnrolmentRefusal::WrongRole;
-                }
-
-                if ($programme->isForSubcamp($participant->getGroupSubcamp()) === false) {
-                    return ProgrammeEnrolmentRefusal::WrongSubcamp;
-                }
-
-                if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
-                    return ProgrammeEnrolmentRefusal::AlreadyEnrolled;
-                }
-
-                foreach ($this->programmeEnrolmentRepository->findActiveForParticipant($participant) as $existing) {
-                    if ($programme->isExclusiveWith($existing->programme)) {
-                        return ProgrammeEnrolmentRefusal::Conflict;
-                    }
-                }
-
-                $taken = $this->programmeEnrolmentRepository->countActiveForProgramme($programme);
-                if ($taken >= $programme->capacity) {
-                    return ProgrammeEnrolmentRefusal::Full;
+                $refusal = $this->findOfferRefusal($programme, $participant)
+                    ?? $this->findPlaceRefusal($programme, $participant, []);
+                if ($refusal !== null) {
+                    return $refusal;
                 }
 
                 $this->programmeEnrolmentRepository->create($programme, $participant);
@@ -104,17 +84,13 @@ readonly class ProgrammeEnrolmentService
 
         $refusal = $this->programmeRepository->transactional(
             function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
-                $programme = $this->programmeRepository->findWithLock($programmeId);
-
-                if (
-                    $programme === null
-                    || $programme->event->id !== $participant->getUserButNotNull()->event->id
-                ) {
-                    return ProgrammeEnrolmentRefusal::NotFound;
-                }
-
-                if ($programme->isAutoenrolled) {
-                    return ProgrammeEnrolmentRefusal::NotPossible;
+                $programme = $this->findChangeable(
+                    $this->programmeRepository->findWithLock($programmeId),
+                    $participant,
+                    DateTimeUtils::getDateTime(),
+                );
+                if ($programme instanceof ProgrammeEnrolmentRefusal) {
+                    return $programme;
                 }
 
                 $enrolment = $this->programmeEnrolmentRepository->findActive($programme, $participant);
@@ -139,12 +115,81 @@ readonly class ProgrammeEnrolmentService
         );
     }
 
-    public function adminAssign(Programme $programme, Participant $participant): void
+    /**
+     * @param list<int> $withdrawFromIds
+     */
+    public function swap(Participant $participant, int $programmeId, array $withdrawFromIds): void
     {
-        if ($programme->isAutoenrolled) {
-            throw new RefusalException(ProgrammeEnrolmentRefusal::AutoenrolledNoAssign);
+        $refusal = $this->programmeRepository->transactional(
+            function () use ($participant, $programmeId, $withdrawFromIds): ?ProgrammeEnrolmentRefusal {
+                $this->participantRepository->lock($participant);
+
+                $refusal = $this->findSelfServiceRefusal(
+                    $this->userRepository->get($participant->getUserButNotNull()->id),
+                );
+                if ($refusal !== null) {
+                    return $refusal;
+                }
+
+                $programmes = $this->lockProgrammes([$programmeId, ...$withdrawFromIds]);
+                $now = DateTimeUtils::getDateTime();
+
+                $target = $this->findChangeable($programmes[$programmeId], $participant, $now);
+                if ($target instanceof ProgrammeEnrolmentRefusal) {
+                    return $target;
+                }
+
+                $refusal = $this->findOfferRefusal($target, $participant);
+                if ($refusal !== null) {
+                    return $refusal;
+                }
+
+                $enrolments = [];
+                foreach ($withdrawFromIds as $withdrawFromId) {
+                    $listed = $this->findChangeable($programmes[$withdrawFromId], $participant, $now);
+                    if ($listed instanceof ProgrammeEnrolmentRefusal) {
+                        return $listed;
+                    }
+
+                    $enrolment = $this->programmeEnrolmentRepository->findActive($listed, $participant);
+                    if ($enrolment === null) {
+                        return ProgrammeEnrolmentRefusal::NotEnrolled;
+                    }
+
+                    $enrolments[] = $enrolment;
+                }
+
+                $refusal = $this->findPlaceRefusal($target, $participant, $withdrawFromIds);
+                if ($refusal !== null) {
+                    return $refusal;
+                }
+
+                foreach ($enrolments as $enrolment) {
+                    $this->programmeEnrolmentRepository->softDelete($enrolment, $now);
+                }
+                $this->programmeEnrolmentRepository->create($target, $participant);
+
+                return null;
+            },
+        );
+
+        $this->countOutcome($participant, $refusal, MetricName::ProgrammesSwapped);
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
+        $this->logger->info(
+            'Swapped programmes of participant',
+            [
+                'programmeId' => $programmeId,
+                'withdrawFromIds' => $withdrawFromIds,
+                'participantId' => $participant->id,
+            ],
+        );
+    }
+
+    public function adminAssign(Programme $programme, Participant $participant): void
+    {
         $refusal = $this->programmeRepository->transactional(
             function () use ($programme, $participant): ?ProgrammeEnrolmentRefusal {
                 $this->participantRepository->lock($participant);
@@ -154,15 +199,21 @@ readonly class ProgrammeEnrolmentService
                     return ProgrammeEnrolmentRefusal::CancelledNoAssign;
                 }
 
-                if ($this->programmeRepository->findWithLock($programme->id) === null) {
+                $lockedProgramme = $this->programmeRepository->findWithLock($programme->id);
+                if ($lockedProgramme === null) {
                     return ProgrammeEnrolmentRefusal::NotFound;
                 }
 
-                if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
+                // the given entity can be older than another admin's change
+                if ($lockedProgramme->isAutoenrolled) {
+                    return ProgrammeEnrolmentRefusal::AutoenrolledNoAssign;
+                }
+
+                if ($this->programmeEnrolmentRepository->findActive($lockedProgramme, $participant) !== null) {
                     return ProgrammeEnrolmentRefusal::AlreadyAssigned;
                 }
 
-                $this->programmeEnrolmentRepository->create($programme, $participant);
+                $this->programmeEnrolmentRepository->create($lockedProgramme, $participant);
 
                 return null;
             },
@@ -260,6 +311,90 @@ readonly class ProgrammeEnrolmentService
 
         if ($user->event->isProgrammeEnrolmentOpen() === false) {
             return ProgrammeEnrolmentRefusal::Closed;
+        }
+
+        return null;
+    }
+
+    /**
+     * Ascending ids, so that two swaps over the same programmes cannot deadlock.
+     *
+     * @param list<int> $programmeIds
+     * @return array<int, Programme|null>
+     */
+    private function lockProgrammes(array $programmeIds): array
+    {
+        $ids = array_unique($programmeIds);
+        sort($ids);
+
+        $programmes = [];
+        foreach ($ids as $id) {
+            $programmes[$id] = $this->programmeRepository->findWithLock($id);
+        }
+
+        return $programmes;
+    }
+
+    private function findChangeable(
+        ?Programme $programme,
+        Participant $participant,
+        DateTimeInterface $now,
+    ): Programme|ProgrammeEnrolmentRefusal {
+        if (
+            $programme === null
+            || $programme->event->id !== $participant->getUserButNotNull()->event->id
+        ) {
+            return ProgrammeEnrolmentRefusal::NotFound;
+        }
+
+        if ($programme->isAutoenrolled) {
+            return ProgrammeEnrolmentRefusal::NotPossible;
+        }
+
+        if ($programme->hasStarted($now)) {
+            return ProgrammeEnrolmentRefusal::Started;
+        }
+
+        return $programme;
+    }
+
+    private function findOfferRefusal(Programme $programme, Participant $participant): ?ProgrammeEnrolmentRefusal
+    {
+        if ($programme->isForRole($participant->getRoleOrFail()) === false) {
+            return ProgrammeEnrolmentRefusal::WrongRole;
+        }
+
+        if ($programme->isForSubcamp($participant->getGroupSubcamp()) === false) {
+            return ProgrammeEnrolmentRefusal::WrongSubcamp;
+        }
+
+        if ($this->programmeEnrolmentRepository->findActive($programme, $participant) !== null) {
+            return ProgrammeEnrolmentRefusal::AlreadyEnrolled;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<int> $leavingIds programmes the participant leaves in the same step
+     */
+    private function findPlaceRefusal(
+        Programme $programme,
+        Participant $participant,
+        array $leavingIds,
+    ): ?ProgrammeEnrolmentRefusal {
+        foreach ($this->programmeEnrolmentRepository->findActiveForParticipant($participant) as $existing) {
+            if (
+                in_array($existing->programme->id, $leavingIds, true) === false
+                && $programme->isExclusiveWith($existing->programme)
+            ) {
+                return ProgrammeEnrolmentRefusal::Conflict;
+            }
+        }
+
+        $taken = $this->programmeEnrolmentRepository->countActiveForProgramme($programme);
+        if ($taken >= $programme->capacity) {
+            return ProgrammeEnrolmentRefusal::Full;
         }
 
         return null;

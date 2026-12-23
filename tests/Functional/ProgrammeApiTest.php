@@ -18,6 +18,7 @@ use kissj\Programme\Place\ProgrammePlaceService;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolment;
 use kissj\Programme\ProgrammeEnrolmentRepository;
+use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
@@ -26,6 +27,7 @@ use kissj\User\UserStatus;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Uri;
@@ -42,6 +44,7 @@ class ProgrammeApiTest extends AppTestCase
     private const string QUERY_COUNT_EVENT_API_KEY = 'programme-api-query-count-event-key';
     private const string PLACES_EVENT_SLUG = 'programme-api-places-event';
     private const string PLACES_EVENT_API_KEY = 'programme-api-places-event-key';
+    private const string OCCUPANCY_EVENT_SLUG_PREFIX = 'programme-api-occupancy-';
     private const string OBROK_EVENT_API_KEY = 'programme-api-obrok-event-key';
     private const array OBROK_SUBCAMPS = [
         ['code' => 'orange', 'name' => 'Oranžový'],
@@ -144,6 +147,7 @@ class ProgrammeApiTest extends AppTestCase
             'id' => $secondCreated->id,
             'name' => 'api list second created',
             'description' => '1. blok',
+            'isExclusive' => false,
         ], $body['sections'][$sectionKey]);
         self::assertArrayNotHasKey('subtitle', $body['sections'][$sectionKey]);
 
@@ -173,6 +177,27 @@ class ProgrammeApiTest extends AppTestCase
             'targetSubcamps' => [],
             'images' => [],
         ], $body['programmes'][$autoenrolledKey]);
+    }
+
+    public function testListSectionsCarryTheirExclusiveFlag(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getAuthorizedEvent($app);
+        $exclusive = $this->createProgrammeSection($app->getContainer(), $event, 'api exclusive', true);
+        $plain = $this->createProgrammeSection($app->getContainer(), $event, 'api plain');
+
+        $body = $this->decodeJson($app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY)));
+
+        self::assertIsArray($body['sections']);
+        $flags = [];
+        foreach ($body['sections'] as $section) {
+            self::assertIsArray($section);
+            self::assertSame(['id', 'name', 'description', 'isExclusive'], array_keys($section));
+            self::assertIsInt($section['id']);
+            $flags[$section['id']] = $section['isExclusive'];
+        }
+        self::assertTrue($flags[$exclusive->id]);
+        self::assertFalse($flags[$plain->id]);
     }
 
     public function testProgrammeCarriesItsTargetSubcamps(): void
@@ -434,6 +459,165 @@ class ProgrammeApiTest extends AppTestCase
         self::assertSame($queriesWithTwoProgrammes, $queriesWithFiveProgrammes);
     }
 
+    public function testOccupancyListsCapacityAndEnrolmentsOfEveryProgrammeOneCanEnrolIn(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->createOccupancyEvent($app, 'counts');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api occupancy section');
+        $later = $this->createProgramme($app, $event, $section, 'api occupancy later', '2027-06-06 10:00', capacity: 5);
+        $earlier = $this->createProgramme(
+            $app,
+            $event,
+            $section,
+            'api occupancy earlier',
+            '2027-06-06 08:00',
+            capacity: 30,
+        );
+        $this->enrol($app, $earlier, $this->createPaidIstOnEvent($app, $event, 'First'));
+        $this->enrol($app, $earlier, $this->createPaidIstOnEvent($app, $event, 'Second'));
+        $this->getService($app, ProgrammeEnrolmentRepository::class)->softDelete(
+            $this->enrol($app, $earlier, $this->createPaidIstOnEvent($app, $event, 'Withdrawn')),
+            DateTimeUtils::getDateTime(),
+        );
+
+        $response = $app->handle($this->createOccupancyRequest('counts'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        self::assertSame(['programmes' => [
+            ['id' => $earlier->id, 'capacity' => 30, 'enrolled' => 2],
+            ['id' => $later->id, 'capacity' => 5, 'enrolled' => 0],
+        ]], $this->decodeJson($response));
+    }
+
+    public function testOccupancyLeavesOutAutoenrolledAndDeletedProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->createOccupancyEvent($app, 'left-out');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api occupancy left out section');
+        $this->createProgramme($app, $event, $section, 'api occupancy autoenrolled', '2027-06-06 08:00', true);
+        $deleted = $this->createProgramme($app, $event, $section, 'api occupancy deleted', '2027-06-06 08:00');
+        $deleted->deletedAt = DateTimeUtils::getDateTime();
+        $this->getService($app, ProgrammeRepository::class)->persist($deleted);
+        $listed = $this->createProgramme($app, $event, $section, 'api occupancy listed', '2027-06-06 09:00');
+
+        $response = $app->handle($this->createOccupancyRequest('left-out'));
+
+        self::assertSame(
+            ['programmes' => [['id' => $listed->id, 'capacity' => 10, 'enrolled' => 0]]],
+            $this->decodeJson($response),
+        );
+    }
+
+    public function testOccupancyCountsAnAdminsAssignmentsAboveTheCapacity(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->createOccupancyEvent($app, 'above-capacity');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api occupancy full section');
+        $programme = $this->createProgramme(
+            $app,
+            $event,
+            $section,
+            'api occupancy full',
+            '2027-06-06 08:00',
+            capacity: 1,
+        );
+        $enrolmentService = $this->getService($app, ProgrammeEnrolmentService::class);
+        $enrolmentService->adminAssign($programme, $this->createPaidIstOnEvent($app, $event, 'First'));
+        $enrolmentService->adminAssign($programme, $this->createPaidIstOnEvent($app, $event, 'Second'));
+
+        $response = $app->handle($this->createOccupancyRequest('above-capacity'));
+
+        self::assertSame(
+            ['programmes' => [['id' => $programme->id, 'capacity' => 1, 'enrolled' => 2]]],
+            $this->decodeJson($response),
+        );
+    }
+
+    public function testOccupancyOfAnEventWithoutProgrammesIsEmpty(): void
+    {
+        $app = $this->getTestApp();
+        $this->createOccupancyEvent($app, 'empty');
+
+        $response = $app->handle($this->createOccupancyRequest('empty'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('{"programmes":[]}', (string)$response->getBody());
+    }
+
+    public function testOccupancyIsScopedToTheKeysEvent(): void
+    {
+        $app = $this->getTestApp();
+        $container = $app->getContainer();
+        $event = $this->createOccupancyEvent($app, 'own');
+        $otherEvent = $this->createOccupancyEvent($app, 'foreign');
+        $own = $this->createProgramme(
+            $app,
+            $event,
+            $this->createProgrammeSection($container, $event, 'api occupancy own section'),
+            'api occupancy own',
+            '2027-06-06 08:00',
+        );
+        $foreign = $this->createProgramme(
+            $app,
+            $otherEvent,
+            $this->createProgrammeSection($container, $otherEvent, 'api occupancy foreign section'),
+            'api occupancy foreign',
+            '2027-06-06 08:00',
+        );
+        $this->enrol($app, $foreign, $this->createPaidIstOnEvent($app, $otherEvent, 'Foreign'));
+
+        self::assertSame(
+            ['programmes' => [['id' => $own->id, 'capacity' => 10, 'enrolled' => 0]]],
+            $this->decodeJson($app->handle($this->createOccupancyRequest('own'))),
+        );
+        self::assertSame(
+            ['programmes' => [['id' => $foreign->id, 'capacity' => 10, 'enrolled' => 1]]],
+            $this->decodeJson($app->handle($this->createOccupancyRequest('foreign'))),
+        );
+    }
+
+    public function testOccupancyWithoutAKeyIs401(): void
+    {
+        $app = $this->getTestApp();
+
+        $response = $app->handle($this->createRequest('/v3/programme/occupancy'));
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertStringStartsWith('Unauthorized', (string)$response->getBody());
+    }
+
+    public function testOccupancyQueryCountDoesNotGrowWithProgrammeCount(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->createOccupancyEvent($app, 'query-count');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api occupancy query count section');
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Counted');
+        $queryCounter = $this->attachQueryCounter($app);
+        $request = $this->createOccupancyRequest('query-count');
+
+        foreach ([0, 1] as $index) {
+            $name = 'api occupancy query count ' . $index;
+            $programme = $this->createProgramme($app, $event, $section, $name, '2027-06-06 08:00');
+            $this->enrol($app, $programme, $participant);
+        }
+        $queriesWithTwoProgrammes = $this->countQueriesOf($app, $queryCounter, $request);
+
+        foreach ([2, 3, 4] as $index) {
+            $name = 'api occupancy query count ' . $index;
+            $programme = $this->createProgramme($app, $event, $section, $name, '2027-06-06 09:00');
+            $this->enrol($app, $programme, $participant);
+        }
+        $queriesWithFiveProgrammes = $this->countQueriesOf($app, $queryCounter, $request);
+
+        $response = $app->handle($request);
+        self::assertSame(200, $response->getStatusCode());
+        $programmes = $this->decodeJson($response)['programmes'];
+        self::assertIsArray($programmes);
+        self::assertCount(5, $programmes);
+        self::assertSame($queriesWithTwoProgrammes, $queriesWithFiveProgrammes);
+    }
+
     public function testProgrammeParticipantsQueryCountDoesNotGrowWithParticipants(): void
     {
         $app = $this->getTestApp();
@@ -640,6 +824,26 @@ class ProgrammeApiTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
+    private function createOccupancyEvent(App $app, string $name): Event
+    {
+        $slug = self::OCCUPANCY_EVENT_SLUG_PREFIX . $name;
+        $event = $this->getTypedTestEvent($app, 'default', $slug);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, $slug . '-key');
+
+        return $event;
+    }
+
+    private function createOccupancyRequest(string $eventName): ServerRequestInterface
+    {
+        return $this->createApiRequest(
+            '/v3/programme/occupancy',
+            self::OCCUPANCY_EVENT_SLUG_PREFIX . $eventName . '-key',
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
     private function createProgramme(
         App $app,
         Event $event,
@@ -648,13 +852,14 @@ class ProgrammeApiTest extends AppTestCase
         string $start,
         bool $isAutoenrolled = false,
         ?ProgrammePlace $place = null,
+        int $capacity = 10,
     ): Programme {
         $programme = new Programme();
         $programme->name = $name;
         $programme->description = 'description of ' . $name . "\nsecond line";
         $programme->start = DateTimeUtils::getDateTime($start);
         $programme->end = DateTimeUtils::getDateTime($start . ' +2 hours');
-        $programme->capacity = 10;
+        $programme->capacity = $capacity;
         $programme->isAutoenrolled = $isAutoenrolled;
         $programme->event = $event;
         $programme->section = $section;

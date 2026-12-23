@@ -123,7 +123,7 @@ class ProgrammeEnrolmentRepository extends Repository
         return $occupancy;
     }
 
-    public function countParticipantsWithOverlappingInSection(ProgrammeSection $section): int
+    public function countParticipantsWithOverlapsOfExclusiveSection(ProgrammeSection $section): int
     {
         /** @var int $count */
         $count = $this->connection->select('COUNT(DISTINCT pr1.participant_id)')
@@ -132,11 +132,13 @@ class ProgrammeEnrolmentRepository extends Repository
             ->join($this->getTable())->as('pr2')
             ->on('pr2.participant_id = pr1.participant_id AND pr2.id <> pr1.id')
             ->join('programme')->as('p2')->on('p2.id = pr2.programme_id')
+            ->join('programme_section')->as('s2')->on('s2.id = p2.section_id')
             ->join('participant')->as('pa')->on('pa.id = pr1.participant_id')
             ->leftJoin('participant')->as('pl')->on('pl.id = pa.patrol_leader_id')
             ->join('user')->as('u')->on('u.id = COALESCE(pa.user_id, pl.user_id)')
             ->where('p1.section_id = %i', $section->id)
-            ->where('p2.section_id = %i', $section->id)
+            ->where('p2.event_id = %i', $section->event->id)
+            ->where('(s2.id = %i OR s2.is_exclusive = %b)', $section->id, true)
             ->where('pr1.deleted_at IS NULL')
             ->where('pr2.deleted_at IS NULL')
             ->where('p1.deleted_at IS NULL')

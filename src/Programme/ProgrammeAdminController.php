@@ -193,7 +193,7 @@ class ProgrammeAdminController extends AbstractController
             return;
         }
 
-        $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithOverlappingInSection(
+        $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithOverlapsOfExclusiveSection(
             $programme->section,
         );
         if ($conflictCount > 0) {

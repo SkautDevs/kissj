@@ -145,6 +145,41 @@ class ProgrammeSectionAdminTest extends AppTestCase
         self::assertTrue($this->reloadSection($app, $section)->isExclusive);
     }
 
+    public function testEnablingExclusivityCountsOverlapsWithOtherExclusiveSections(): void
+    {
+        $app = $this->createLoggedAdmin('section-admin-exclusive-cross@example.com');
+        $container = $app->getContainer();
+        $event = $this->getEvent($app);
+        $section = $this->createProgrammeSection($container, $event, 'becomes exclusive too');
+        $otherExclusive = $this->createProgrammeSection($container, $event, 'already exclusive', true);
+        $plain = $this->createProgrammeSection($container, $event, 'stays plain');
+        $programme = $this->createProgramme($app, $event, $section, false);
+        $inExclusive = $this->createProgramme($app, $event, $otherExclusive, false);
+        $alsoInExclusive = $this->createProgramme($app, $event, $otherExclusive, false);
+        $inPlain = $this->createProgramme($app, $event, $plain, false);
+
+        $acrossExclusive = $this->createParticipantWithRole($container, 'ist', $event);
+        $acrossPlain = $this->createParticipantWithRole($container, 'ist', $event);
+        $outsideTheSection = $this->createParticipantWithRole($container, 'ist', $event);
+        $this->enrol($app, $programme, $acrossExclusive);
+        $this->enrol($app, $inExclusive, $acrossExclusive);
+        $this->enrol($app, $programme, $acrossPlain);
+        $this->enrol($app, $inPlain, $acrossPlain);
+        $this->enrol($app, $inExclusive, $outsideTheSection);
+        $this->enrol($app, $alsoInExclusive, $outsideTheSection);
+
+        $app->handle($this->createRequest(
+            self::SECTIONS_URL . '/' . $section->id . '/edit',
+            'POST',
+            ['name' => 'becomes exclusive too', 'description' => '', 'isExclusive' => '1'],
+        ));
+
+        self::assertContains(
+            str_replace('%count%', '1', $this->translate($app, 'flash.warning.programmeSectionExclusiveConflicts')),
+            $this->flashed($app),
+        );
+    }
+
     public function testEnablingExclusivityWithoutOverlapsDoesNotWarn(): void
     {
         $app = $this->createLoggedAdmin('section-admin-exclusive-clean@example.com');

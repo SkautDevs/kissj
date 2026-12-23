@@ -32,6 +32,11 @@ class Programme extends EntityDatetime implements SoftDeletable
 {
     private const string VALUES_DELIMITER = ',';
 
+    public function hasStarted(DateTimeInterface $now): bool
+    {
+        return $this->start <= $now;
+    }
+
     public function overlapsWith(self $other): bool
     {
         return $this->start < $other->end && $other->start < $this->end;
@@ -98,8 +103,8 @@ class Programme extends EntityDatetime implements SoftDeletable
 
     public function isExclusiveWith(self $other): bool
     {
-        return $this->section->id === $other->section->id
-            && $this->section->isExclusive
+        return $this->section->isExclusive
+            && $other->section->isExclusive
             && $this->overlapsWith($other);
     }
 

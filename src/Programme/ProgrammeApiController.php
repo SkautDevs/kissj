@@ -16,12 +16,14 @@ use kissj\Participant\ParticipantRole;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentWindowDTO;
 use kissj\Programme\DTO\ProgrammeApiImageDTO;
 use kissj\Programme\DTO\ProgrammeApiListDTO;
+use kissj\Programme\DTO\ProgrammeApiOccupancyDTO;
 use kissj\Programme\DTO\ProgrammeApiOkDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantIdsDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantProgrammesDTO;
 use kissj\Programme\DTO\ProgrammeApiPlaceDTO;
 use kissj\Programme\DTO\ProgrammeApiProgrammeDTO;
+use kissj\Programme\DTO\ProgrammeApiProgrammeOccupancyDTO;
 use kissj\Programme\DTO\ProgrammeApiSectionDTO;
 use kissj\Programme\DTO\ProgrammeApiSubcampDTO;
 use kissj\Programme\Image\ProgrammeImage;
@@ -32,10 +34,12 @@ use kissj\Translation\TranslatorFactory;
 use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use stdClass;
 
 class ProgrammeApiController extends AbstractController
 {
     private const string SUBCAMP_LOCALE = 'cs';
+    private const int SWAP_WITHDRAW_LIMIT = 10;
 
     public function __construct(
         private readonly ProgrammeSectionRepository $programmeSectionRepository,
@@ -80,6 +84,41 @@ class ProgrammeApiController extends AbstractController
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForEvent($authorizedEvent)),
             $this->presentEnrolmentWindow($authorizedEvent),
         ));
+    }
+
+    #[OA\Operation\Get(
+        path: '/v3/programme/occupancy',
+        operationId: 'programme-api-occupancy',
+        summary: 'Lists the capacity and the number of enrolments of every programme one can enrol in.',
+        tags: ['event'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Capacity and number of enrolments of the programmes, in the order of the list.',
+                content: new OA\Schema(ref: ProgrammeApiOccupancyDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
+    #[AcceptsApiClients(ApiClientType::Event)]
+    public function occupancy(Response $response, Event $authorizedEvent): Response
+    {
+        $enrolmentCounts = $this->programmeEnrolmentRepository->countActiveByProgramme($authorizedEvent);
+        $programmes = array_filter(
+            $this->programmeRepository->findActiveForEvent($authorizedEvent),
+            static fn (Programme $programme): bool => $programme->isAutoenrolled === false,
+        );
+
+        return $this->getResponseWithJson($response, new ProgrammeApiOccupancyDTO(array_map(
+            static fn (Programme $programme): ProgrammeApiProgrammeOccupancyDTO
+                => new ProgrammeApiProgrammeOccupancyDTO(
+                    $programme->id,
+                    $programme->capacity,
+                    $enrolmentCounts[$programme->id] ?? 0,
+                ),
+            array_values($programmes),
+        )));
     }
 
     #[OA\Operation\Get(
@@ -130,13 +169,14 @@ class ProgrammeApiController extends AbstractController
             new OA\Response(
                 response: 400,
                 description: 'The enrolment is refused. The error is the first that applies, in this order:'
-                    . ' notPaid, closed, notFound, notPossible, wrongRole, wrongSubcamp, alreadyEnrolled,'
+                    . ' notPaid, closed, notFound, notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled,'
                     . ' conflict, full. notPaid: the participant has not paid. closed: the enrolment window is not'
                     . ' set or now is outside it. notFound: the event has no such programme or it is deleted.'
-                    . ' notPossible: the programme is autoenrolled. wrongRole and wrongSubcamp: the programme is'
+                    . ' notPossible: the programme is autoenrolled. started: the start of the programme is not in'
+                    . ' the future. wrongRole and wrongSubcamp: the programme is'
                     . ' not meant for the role or subcamp of the participant. alreadyEnrolled: the participant'
-                    . ' already has the programme. conflict: it overlaps with a programme of the same exclusive'
-                    . ' section the participant has. full: no capacity is left.',
+                    . ' already has the programme. conflict: its section is exclusive and it overlaps with'
+                    . ' a programme of an exclusive section the participant has. full: no capacity is left.',
                 content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -172,9 +212,11 @@ class ProgrammeApiController extends AbstractController
             new OA\Response(
                 response: 400,
                 description: 'The withdrawal is refused. The error is the first that applies, in this order:'
-                    . ' notPaid, closed, notFound, notPossible, notEnrolled. notPaid: the participant has not paid.'
+                    . ' notPaid, closed, notFound, notPossible, started, notEnrolled. notPaid: the participant has'
+                    . ' not paid.'
                     . ' closed: the enrolment window is not set or now is outside it. notFound: the event has no'
-                    . ' such programme or it is deleted. notPossible: the programme is autoenrolled. notEnrolled:'
+                    . ' such programme or it is deleted. notPossible: the programme is autoenrolled. started: the'
+                    . ' start of the programme is not in the future. notEnrolled:'
                     . ' the participant does not have the programme.',
                 content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
@@ -186,6 +228,92 @@ class ProgrammeApiController extends AbstractController
     public function withdraw(Response $response, Participant $sessionParticipant, int $programmeId): Response
     {
         $this->programmeEnrolmentService->withdraw($sessionParticipant, $programmeId);
+
+        return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
+    }
+
+    #[OA\Operation\Post(
+        path: '/v3/programme/{programmeId}/swap',
+        operationId: 'programme-api-swap',
+        summary: 'Withdraws the participant of the device session from the listed programmes and enrols them in'
+            . ' this one.',
+        description: 'Both happen in one transaction. A refusal leaves every enrolment as it was.',
+        tags: ['event'],
+        parameters: [
+            new OA\Parameter\Path(
+                name: 'programmeId',
+                description: 'Identifier of a programme of the event, the one to enrol in.',
+                schema: new OA\Schema(type: 'integer', minimum: 0),
+            ),
+        ],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\Schema(
+                properties: [
+                    new OA\Property(property: 'withdrawFrom', schema: new OA\Schema(
+                        description: 'Identifiers of the programmes to withdraw from, whether or not they overlap'
+                            . ' with the programme to enrol in.',
+                        type: 'array',
+                        items: new OA\Schema(type: 'integer', minimum: 1),
+                        minItems: 1,
+                        maxItems: self::SWAP_WITHDRAW_LIMIT,
+                        uniqueItems: true,
+                    )),
+                ],
+                required: ['withdrawFrom'],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The participant is withdrawn from the listed programmes and enrolled in this one.',
+                content: new OA\Schema(ref: ProgrammeApiOkDTO::class),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'The swap is refused. A malformed withdrawFrom answers plain text before any error is'
+                    . ' checked. The error is the first that applies, in this order: notPaid, closed; for the'
+                    . ' programme to enrol in notFound, notPossible, started, wrongRole, wrongSubcamp,'
+                    . ' alreadyEnrolled; for each listed programme, in the order sent, notFound, notPossible,'
+                    . ' started, notEnrolled; then conflict, full. notPaid: the participant has not paid. closed:'
+                    . ' the enrolment window is not set or now is outside it. notFound: the event has no such'
+                    . ' programme or it is deleted. notPossible: the programme is autoenrolled. started: the start'
+                    . ' of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not'
+                    . ' meant for the role or subcamp of the participant. alreadyEnrolled: the participant already'
+                    . ' has the programme. notEnrolled: the participant does not have the listed programme.'
+                    . ' conflict: its section is exclusive and it overlaps with a programme of an exclusive section'
+                    . ' the participant has and did not list. full: no capacity is left.',
+                content: [
+                    new OA\MediaType(
+                        mediaType: 'application/json',
+                        schema: new OA\Schema(ref: ApiErrorDTO::class),
+                    ),
+                    new OA\MediaType(
+                        mediaType: 'text/plain',
+                        schema: new OA\Schema(type: 'string'),
+                        example: 'Invalid withdrawFrom',
+                    ),
+                ],
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
+    )]
+    #[AcceptsApiClients(ApiClientType::Event)]
+    public function swap(
+        Request $request,
+        Response $response,
+        Participant $sessionParticipant,
+        int $programmeId,
+    ): Response {
+        $withdrawFromIds = $this->findWithdrawFromIds($request);
+        if ($withdrawFromIds === null) {
+            $response->getBody()->write('Invalid withdrawFrom');
+
+            return $response->withStatus(400)->withHeader('Content-Type', 'text/plain');
+        }
+
+        $this->programmeEnrolmentService->swap($sessionParticipant, $programmeId, $withdrawFromIds);
 
         return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
     }
@@ -230,6 +358,30 @@ class ProgrammeApiController extends AbstractController
             $response,
             new ProgrammeApiParticipantIdsDTO($this->findParticipantIds($programme)),
         );
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function findWithdrawFromIds(Request $request): ?array
+    {
+        // not getParsedJsonFromBody(): decoded to an array, the object {"0": 12} looks like the list [12]
+        $body = json_decode((string)$request->getBody());
+        $values = $body instanceof stdClass ? $body->withdrawFrom ?? null : null;
+        if (is_array($values) === false || $values === [] || count($values) > self::SWAP_WITHDRAW_LIMIT) {
+            return null;
+        }
+
+        $ids = [];
+        foreach ($values as $value) {
+            if (is_int($value) === false || $value < 1 || in_array($value, $ids, true)) {
+                return null;
+            }
+
+            $ids[] = $value;
+        }
+
+        return $ids;
     }
 
     /**
@@ -359,6 +511,11 @@ class ProgrammeApiController extends AbstractController
 
     private function presentSection(ProgrammeSection $section): ProgrammeApiSectionDTO
     {
-        return new ProgrammeApiSectionDTO($section->id, $section->name, $section->description);
+        return new ProgrammeApiSectionDTO(
+            $section->id,
+            $section->name,
+            $section->description,
+            $section->isExclusive,
+        );
     }
 }

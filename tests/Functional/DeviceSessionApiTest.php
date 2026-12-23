@@ -30,6 +30,7 @@ use kissj\Programme\ProgrammeSection;
 use kissj\User\UserRepository;
 use kissj\User\UserStatus;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Slim\App;
@@ -117,9 +118,9 @@ class DeviceSessionApiTest extends AppTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
         $section = $this->createSection($app, $event, false);
         $participant = $this->createPaidIstOnEvent($app, $event, 'Ordered');
-        $later = $this->createProgramme($app, $event, $section, start: '2027-06-04 10:00');
-        $earlier = $this->createProgramme($app, $event, $section, start: '2027-06-04 08:00');
-        $removed = $this->createProgramme($app, $event, $section, start: '2027-06-04 09:00');
+        $later = $this->createProgramme($app, $event, $section, start: '2099-06-04 10:00');
+        $earlier = $this->createProgramme($app, $event, $section, start: '2099-06-04 08:00');
+        $removed = $this->createProgramme($app, $event, $section, start: '2099-06-04 09:00');
         $this->enrol($app, $later, $participant);
         $this->enrol($app, $earlier, $participant);
         $this->getService($app, ProgrammeEnrolmentRepository::class)
@@ -134,7 +135,7 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame([$earlier->id, $later->id], array_column($body['programmes'], 'id'));
         $earlierProgramme = $body['programmes'][0];
         self::assertIsArray($earlierProgramme);
-        self::assertSame('2027-06-04T08:00:00+02:00', $earlierProgramme['start']);
+        self::assertSame('2099-06-04T08:00:00+02:00', $earlierProgramme['start']);
         self::assertSame($section->id, $earlierProgramme['sectionId']);
     }
 
@@ -209,7 +210,7 @@ class DeviceSessionApiTest extends AppTestCase
         foreach ([0, 1] as $index) {
             $this->enrol(
                 $app,
-                $this->createProgramme($app, $event, $sections[$index], start: '2027-06-07 08:00'),
+                $this->createProgramme($app, $event, $sections[$index], start: '2099-06-07 08:00'),
                 $participant,
             );
         }
@@ -218,7 +219,7 @@ class DeviceSessionApiTest extends AppTestCase
         foreach ([2, 3, 4] as $index) {
             $this->enrol(
                 $app,
-                $this->createProgramme($app, $event, $sections[$index % 2], start: '2027-06-07 09:00'),
+                $this->createProgramme($app, $event, $sections[$index % 2], start: '2099-06-07 09:00'),
                 $participant,
             );
         }
@@ -453,6 +454,8 @@ class DeviceSessionApiTest extends AppTestCase
 
         $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
         $autoenrolled = $this->createProgramme($app, $event, $section, autoenrolled: true);
+        $started = $this->createProgramme($app, $event, $section, start: '-1 hour');
+        $this->enrol($app, $started, $participant);
         $guestOnly = $this->createProgramme($app, $event, $section, roles: [ParticipantRole::Guest]);
         $greenOnly = $this->createProgramme($app, $event, $section, subcamps: ['green']);
         $deleted = $this->createProgramme($app, $event, $section);
@@ -502,6 +505,20 @@ class DeviceSessionApiTest extends AppTestCase
             'notPossible',
             'flash.warning.programmeNotPossible',
             '/v3/programme/' . $autoenrolled->id . '/withdraw',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'started',
+            'flash.warning.programmeStarted',
+            '/v3/programme/' . $started->id . '/enrol',
+            $token,
+        );
+        $this->assertError(
+            $app,
+            'started',
+            'flash.warning.programmeStarted',
+            '/v3/programme/' . $started->id . '/withdraw',
             $token,
         );
         $this->assertError(
@@ -620,6 +637,168 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('', (string)$response->getBody());
+    }
+
+    public function testSwapOk(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Swaps');
+        $section = $this->createSection($app, $event, true);
+        $held = $this->createProgramme($app, $event, $section);
+        $target = $this->createProgramme($app, $event, $section);
+        $this->enrol($app, $held, $participant);
+        $token = $this->createSession($app, $participant);
+
+        $swap = $this->swap($app, $target->id, $token, '{"withdrawFrom":[' . $held->id . ']}');
+
+        self::assertSame(200, $swap->getStatusCode());
+        self::assertSame('application/json', $swap->getHeaderLine('Content-Type'));
+        self::assertSame('{"ok":true}', (string)$swap->getBody());
+        $programmes = $this->decodeJson(
+            $this->handle($app, '/v3/programme/participant/session', $token),
+        )['programmes'];
+        self::assertIsArray($programmes);
+        self::assertSame([$target->id], array_column($programmes, 'id'));
+    }
+
+    #[DataProvider('malformedSwapBodies')]
+    public function testSwapWithAMalformedBodyIs400(string $body, UserStatus $status = UserStatus::Paid): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Malformed');
+        $this->setUserStatus($app, $participant, $status);
+        $token = $this->createSession($app, $participant);
+
+        $response = $this->swap($app, 99999999, $token, $body);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('text/plain', $response->getHeaderLine('Content-Type'));
+        self::assertSame('Invalid withdrawFrom', (string)$response->getBody());
+    }
+
+    /**
+     * @return array<string, array{0: string, 1?: UserStatus}>
+     */
+    public static function malformedSwapBodies(): array
+    {
+        return [
+            'no body' => [''],
+            'no JSON' => ['{"withdrawFrom":'],
+            'a body that is no object' => ['[12]'],
+            'no withdrawFrom' => ['{}'],
+            'null' => ['{"withdrawFrom":null}'],
+            'an empty list' => ['{"withdrawFrom":[]}'],
+            'a list with a string' => ['{"withdrawFrom":["a"]}'],
+            'a numeric string' => ['{"withdrawFrom":["12"]}'],
+            'a fraction' => ['{"withdrawFrom":[1.5]}'],
+            'zero' => ['{"withdrawFrom":[0]}'],
+            'a negative number' => ['{"withdrawFrom":[-1]}'],
+            'a repeated number' => ['{"withdrawFrom":[3,3]}'],
+            'eleven ids' => ['{"withdrawFrom":[1,2,3,4,5,6,7,8,9,10,11]}'],
+            'a string' => ['{"withdrawFrom":"12"}'],
+            'an object' => ['{"withdrawFrom":{"id":12}}'],
+            'an object with list keys' => ['{"withdrawFrom":{"0":12}}'],
+            'an unpaid participant' => ['{}', UserStatus::Open],
+        ];
+    }
+
+    public function testSwapAcceptsTenIds(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
+        $token = $this->createSession($app, $this->createPaidIstOnEvent($app, $event, 'Lists ten'));
+
+        $response = $this->swap($app, 99999999, $token, '{"withdrawFrom":[1,2,3,4,5,6,7,8,9,10]}');
+
+        self::assertSame('notFound', $this->decodeJson($response)['error']);
+    }
+
+    public function testSwapWithoutSessionIs401BeforeAnyCode(): void
+    {
+        $app = $this->getTestApp();
+        $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+
+        $response = $app->handle($this->createApiRequest('/v3/programme/1/swap', self::API_KEY, 'POST'));
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('', (string)$response->getBody());
+    }
+
+    public function testEverySwapErrorCode(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $participant = $this->createPaidIstOnEvent($app, $event, 'Swap errors');
+        $token = $this->createSession($app, $participant);
+        $section = $this->createSection($app, $event, true);
+        $held = $this->createProgramme($app, $event, $section);
+        $this->enrol($app, $held, $participant);
+        $alsoHeld = $this->createProgramme($app, $event, $section, start: '2099-06-03 11:00');
+        $this->enrol($app, $alsoHeld, $participant);
+        $autoenrolled = $this->createProgramme($app, $event, $section, autoenrolled: true);
+        $started = $this->createProgramme($app, $event, $section, start: '-1 hour');
+        $this->enrol($app, $started, $participant);
+        $guestOnly = $this->createProgramme($app, $event, $section, roles: [ParticipantRole::Guest]);
+        $greenOnly = $this->createProgramme($app, $event, $section, subcamps: ['green']);
+        $full = $this->createProgramme($app, $event, $section, capacity: 0, start: '2099-06-03 09:00');
+        $otherEvent = $this->getTypedTestEvent($app, 'default', self::OTHER_EVENT_SLUG);
+        $foreign = $this->createProgramme($app, $otherEvent, $this->createSection($app, $otherEvent, false));
+
+        $this->setUserStatus($app, $participant, UserStatus::Open);
+        $this->assertSwapError($app, 'notPaid', 'flash.warning.programmeNotPaid', $full, [$held->id], $token);
+        $this->setUserStatus($app, $participant, UserStatus::Paid);
+        $this->assertSwapError($app, 'closed', 'flash.warning.programmeEnrolmentClosed', $full, [$held->id], $token);
+        $this->openProgrammeEnrolmentWindow($app, self::EVENT_SLUG);
+
+        $notFound = 'flash.error.programmeNotFound';
+        $notPossible = 'flash.warning.programmeNotPossible';
+        $startedKey = 'flash.warning.programmeStarted';
+        $notListed = [99999999];
+        $this->assertSwapError($app, 'notFound', $notFound, $foreign, $notListed, $token);
+        $this->assertSwapError($app, 'notPossible', $notPossible, $autoenrolled, $notListed, $token);
+        $this->assertSwapError($app, 'started', $startedKey, $started, $notListed, $token);
+        $this->assertSwapError($app, 'wrongRole', 'flash.warning.programmeWrongRole', $guestOnly, $notListed, $token);
+        $this->assertSwapError(
+            $app,
+            'wrongSubcamp',
+            'flash.warning.programmeWrongSubcamp',
+            $greenOnly,
+            $notListed,
+            $token,
+        );
+        $this->assertSwapError(
+            $app,
+            'alreadyEnrolled',
+            'flash.warning.programmeAlreadyEnrolled',
+            $held,
+            $notListed,
+            $token,
+        );
+
+        $this->assertSwapError($app, 'notFound', $notFound, $full, [$foreign->id], $token);
+        $this->assertSwapError($app, 'notPossible', $notPossible, $full, [$autoenrolled->id], $token);
+        $this->assertSwapError($app, 'started', $startedKey, $full, [$started->id], $token);
+        $this->assertSwapError(
+            $app,
+            'notEnrolled',
+            'flash.warning.programmeNotEnrolled',
+            $full,
+            [$guestOnly->id],
+            $token,
+        );
+
+        $this->assertSwapError($app, 'conflict', 'flash.warning.programmeConflict', $full, [$alsoHeld->id], $token);
+        $this->assertSwapError($app, 'full', 'flash.warning.programmeFull', $full, [$held->id], $token);
+
+        $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
+        foreach ([$held, $alsoHeld, $started] as $kept) {
+            self::assertNotNull($enrolmentRepository->findActive($kept, $participant));
+        }
     }
 
     public function testRevokeDeletesTheSession(): void
@@ -770,8 +949,42 @@ class DeviceSessionApiTest extends AppTestCase
      */
     private function assertError(App $app, string $code, string $translationKey, string $path, string $token): void
     {
-        $response = $this->handle($app, $path, $token, 'POST');
+        $this->assertErrorResponse($app, $code, $translationKey, $path, $this->handle($app, $path, $token, 'POST'));
+    }
 
+    /**
+     * @param App<ContainerInterface> $app
+     * @param list<int> $withdrawFromIds
+     */
+    private function assertSwapError(
+        App $app,
+        string $code,
+        string $translationKey,
+        Programme $target,
+        array $withdrawFromIds,
+        string $token,
+    ): void {
+        $body = json_encode(['withdrawFrom' => $withdrawFromIds], JSON_THROW_ON_ERROR);
+
+        $this->assertErrorResponse(
+            $app,
+            $code,
+            $translationKey,
+            '/v3/programme/' . $target->id . '/swap',
+            $this->swap($app, $target->id, $token, $body),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assertErrorResponse(
+        App $app,
+        string $code,
+        string $translationKey,
+        string $path,
+        Response $response,
+    ): void {
         self::assertSame(400, $response->getStatusCode(), $code . ' on ' . $path);
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertSame(
@@ -792,6 +1005,18 @@ class DeviceSessionApiTest extends AppTestCase
         return $app->handle(
             $this->createApiRequest($path, self::API_KEY, $method)->withHeader(self::SESSION_HEADER, $token),
         );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function swap(App $app, int $programmeId, string $token, string $body): Response
+    {
+        $request = $this->createApiRequest('/v3/programme/' . $programmeId . '/swap', self::API_KEY, 'POST')
+            ->withHeader(self::SESSION_HEADER, $token);
+        $request->getBody()->write($body);
+
+        return $app->handle($request);
     }
 
     /**
@@ -857,7 +1082,7 @@ class DeviceSessionApiTest extends AppTestCase
         bool $autoenrolled = false,
         array $roles = [ParticipantRole::Ist],
         int $capacity = 10,
-        string $start = '2027-06-03 10:00',
+        string $start = '2099-06-03 10:00',
         array $subcamps = [],
     ): Programme {
         $programme = new Programme();

@@ -178,6 +178,11 @@ class TestingEventsSeed extends AbstractSeed
 
     private const string LEGACY_SECTION_NAME = 'Program';
 
+    /** names an earlier version of the seed gave to sections it has since renamed */
+    private const array FORMER_SECTION_NAMES_BY_SLUG = [
+        'obrok3027' => ['Účastníci'],
+    ];
+
     public function run(): void
     {
         if ($this->getAdapter()->getAdapterType() === 'pgsql') {
@@ -250,13 +255,13 @@ class TestingEventsSeed extends AbstractSeed
 
         if ($this->fetchRow(sprintf('SELECT id FROM programme WHERE event_id = %d', $eventId)) !== false) {
             $this->reassignProgrammeSections($slug, $eventId, $sectionIds);
-            $this->deleteEmptyLegacySection($eventId);
+            $this->deleteEmptyFormerSections($slug, $eventId);
 
             return;
         }
 
         $programmeCount = $this->insertProgrammes($slug, $eventId, $sectionIds);
-        $this->deleteEmptyLegacySection($eventId);
+        $this->deleteEmptyFormerSections($slug, $eventId);
         $this->execute(sprintf(
             "UPDATE event SET programme_enrolment_start = '%s', programme_enrolment_end = '%s' WHERE id = %d",
             self::PROGRAMME_WINDOW_START,
@@ -504,13 +509,16 @@ class TestingEventsSeed extends AbstractSeed
         }
     }
 
-    private function deleteEmptyLegacySection(int $eventId): void
+    private function deleteEmptyFormerSections(string $slug, int $eventId): void
     {
-        $this->execute(
-            'DELETE FROM programme_section WHERE event_id = ? AND name = ? AND NOT EXISTS '
-            . '(SELECT 1 FROM programme WHERE programme.section_id = programme_section.id)',
-            [$eventId, self::LEGACY_SECTION_NAME],
-        );
+        $formerNames = [self::LEGACY_SECTION_NAME, ...(self::FORMER_SECTION_NAMES_BY_SLUG[$slug] ?? [])];
+        foreach ($formerNames as $formerName) {
+            $this->execute(
+                'DELETE FROM programme_section WHERE event_id = ? AND name = ? AND NOT EXISTS '
+                . '(SELECT 1 FROM programme WHERE programme.section_id = programme_section.id)',
+                [$eventId, $formerName],
+            );
+        }
     }
 
     /**

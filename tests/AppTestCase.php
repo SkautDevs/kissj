@@ -205,7 +205,7 @@ class AppTestCase extends TestCase
      */
     protected function getTestApp(bool $freshInit = true): App
     {
-        $this->forceSqliteDbType();
+        $this->selectDatabase();
 
         if ($freshInit) {
             if (!self::$runDirInitialized) {
@@ -230,7 +230,7 @@ class AppTestCase extends TestCase
 
         // provide the db also when getTestApp(false) is a process's first call - the
         // per-process database does not exist yet
-        if ($freshInit || !file_exists($runTempPath . '/' . self::DB_FILENAME)) {
+        if ($freshInit || $this->isDatabaseProvided($runTempPath) === false) {
             $this->provideCleanDatabase($runTempPath);
         }
 
@@ -242,11 +242,7 @@ class AppTestCase extends TestCase
         );
 
         $connection = $this->getService($app, Connection::class);
-        if ($connection->getConfig('driver') !== 'sqlite') {
-            throw new LogicException(
-                'Functional tests must run on the per-test sqlite database, refusing to touch a real database.',
-            );
-        }
+        $this->assertTestConnection($connection);
         $this->connectionsToClose[] = $connection;
 
         $this->getService($app, Logger::class)->setHandlers([$this->getTestLogHandler()]);
@@ -336,9 +332,23 @@ class AppTestCase extends TestCase
         return false;
     }
 
+    protected function assertTestConnection(Connection $connection): void
+    {
+        if ($connection->getConfig('driver') !== 'sqlite') {
+            throw new LogicException(
+                'Functional tests must run on the per-test sqlite database, refusing to touch a real database.',
+            );
+        }
+    }
+
+    protected function isDatabaseProvided(string $runTempPath): bool
+    {
+        return file_exists($runTempPath . '/' . self::DB_FILENAME);
+    }
+
     // clean database per init without paying the migration chain each time:
     // migrate once per process, snapshot, then clone the snapshot
-    private function provideCleanDatabase(string $runTempPath): void
+    protected function provideCleanDatabase(string $runTempPath): void
     {
         $dbPath = $runTempPath . '/' . self::DB_FILENAME;
         $templatePath = $runTempPath . '/' . self::DB_TEMPLATE_FILENAME;
@@ -383,13 +393,7 @@ class AppTestCase extends TestCase
      */
     protected function runPhinx(array $arguments): string
     {
-        // tripwire: if the DB_TYPE force-set in forceSqliteDbType() is ever removed or reordered,
-        // fail before phinx applies DDL to a real database; under a config-driven
-        // phpunit run the phpunit.xml env force makes this unreachable - it guards
-        // config-less invocations (custom -c, IDE runners)
-        if ($_ENV['DB_TYPE'] !== 'sqlite') {
-            throw new LogicException('Test migrations must run on sqlite, refusing to migrate a real database.');
-        }
+        $this->assertTestMigrationTarget();
 
         $phinx = new PhinxApplication();
         $phinx->setAutoExit(false);
@@ -404,6 +408,22 @@ class AppTestCase extends TestCase
         }
 
         return $output;
+    }
+
+    protected function assertTestMigrationTarget(): void
+    {
+        // tripwire: if the DB_TYPE force-set in forceSqliteDbType() is ever removed or reordered,
+        // fail before phinx applies DDL to a real database; under a config-driven
+        // phpunit run the phpunit.xml env force makes this unreachable - it guards
+        // config-less invocations (custom -c, IDE runners)
+        if ($_ENV['DB_TYPE'] !== 'sqlite') {
+            throw new LogicException('Test migrations must run on sqlite, refusing to migrate a real database.');
+        }
+    }
+
+    protected function selectDatabase(): void
+    {
+        $this->forceSqliteDbType();
     }
 
     // the container env pins DB_TYPE=postgresql and phpdotenv never overrides

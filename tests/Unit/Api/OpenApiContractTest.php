@@ -9,7 +9,9 @@ use LogicException;
 use OpenApi\Spec as OA;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Symfony\Component\Yaml\Yaml;
 use Tests\Support\ProjectFiles;
+use Tests\Unit\Api\Fixture\LongDescription\LongDescriptionController;
 use Tests\Unit\Api\Fixture\UndocumentedProperty\UndocumentedPropertyDTO;
 
 class OpenApiContractTest extends TestCase
@@ -29,6 +31,39 @@ class OpenApiContractTest extends TestCase
         $this->expectExceptionMessage('matches no component');
 
         (new OpenApiGenerator())->build([__DIR__ . '/Fixture/BrokenRef']);
+    }
+
+    public function testContractHasNoLongLine(): void
+    {
+        $longLines = array_filter(
+            explode("\n", (new OpenApiGenerator())->generate()),
+            static fn (string $line): bool => strlen($line) > 120,
+        );
+
+        self::assertSame([], $longLines);
+    }
+
+    public function testLongDescriptionIsFoldedWithoutAChangeOfItsText(): void
+    {
+        $yaml = (new OpenApiGenerator())->build([__DIR__ . '/Fixture/LongDescription']);
+
+        self::assertStringContainsString("description: >-\n", $yaml);
+        self::assertStringContainsString("description: 'Short: one line.'\n", $yaml);
+        self::assertSame(
+            [
+                'openapi' => '3.1.0',
+                'info' => ['title' => 'Long descriptions', 'version' => '1.0.0'],
+                'paths' => ['/long' => ['get' => [
+                    'operationId' => 'long',
+                    'responses' => [
+                        200 => ['description' => LongDescriptionController::LONG],
+                        403 => ['description' => LongDescriptionController::DOUBLE_SPACE],
+                        404 => ['description' => 'Short: one line.'],
+                    ],
+                ]]],
+            ],
+            Yaml::parse($yaml),
+        );
     }
 
     public function testEverySchemaPropertyIsDocumented(): void

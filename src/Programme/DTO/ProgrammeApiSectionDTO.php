@@ -19,6 +19,11 @@ readonly class ProgrammeApiSectionDTO
             required: true,
         )]
         public ?string $description,
+        #[OA\Property(schema: new OA\Schema(
+            description: 'True when a programme of the section cannot be held together with an overlapping programme'
+                . ' of this or any other exclusive section.',
+        ))]
+        public bool $isExclusive,
     ) {
     }
 }
