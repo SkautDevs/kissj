@@ -5,7 +5,7 @@ info:
     Texts for a person, such as names and the message of a refusal, come in the language of the request: the best match
     of its Accept-Language header among the languages of the event its API key belongs to, and the first language of the
     event when nothing matches or the header is missing. A request without an API key gets Czech.
-  version: 3.3.0
+  version: 3.4.0
 paths:
   /v3/kissj/health:
     get:
@@ -997,7 +997,9 @@ components:
         verificationUrl:
           type: string
           format: uri
-          description: 'Absolute URL of the pairing card on the kissj dashboard of the event.'
+          description: >-
+            Absolute URL of the pairing card on the kissj dashboard of the event, with the user code in its query
+            parameter code. The card asks the participant to confirm that code.
         expiresAt:
           type: string
           format: date-time

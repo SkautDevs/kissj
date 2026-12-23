@@ -71,6 +71,8 @@ use kissj\Middleware\OwnerTicketTransferAllowedOnlyMiddleware;
 use kissj\Middleware\PaidCancelledStatusOnlyMiddleware;
 use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
+use kissj\Middleware\PhoneDetectionMiddleware;
+use kissj\Middleware\PhoneDetector;
 use kissj\Middleware\ProgrammeAdminsOnlyMiddleware;
 use kissj\Middleware\RequestTooLargeMiddleware;
 use kissj\Middleware\RoleChoosableOnlyMiddleware;
@@ -336,6 +338,8 @@ class Settings
             PaymentRepository::class => autowire(),
             PaymentService::class => autowire(),
             PaymentTransferService::class => autowire(),
+            PhoneDetectionMiddleware::class => autowire(),
+            PhoneDetector::class => autowire(),
             ProgrammeAdminController::class => autowire(),
             ProgrammeAdminsOnlyMiddleware::class => autowire(),
             ProgrammeApiController::class => autowire(),

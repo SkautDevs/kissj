@@ -10,7 +10,6 @@ use kissj\Orm\EntityNotFoundException;
 use kissj\Orm\Order;
 use kissj\Orm\Repository;
 use kissj\Participant\Participant;
-use kissj\Participant\ParticipantRole;
 use kissj\Programme\DTO\ProgrammePlaceCountsDTO;
 use kissj\Programme\DTO\ProgrammeSectionCountsDTO;
 use kissj\Programme\Place\ProgrammePlace;
@@ -47,26 +46,6 @@ class ProgrammeRepository extends Repository
         $qb->where('r.participant_id = %i', $participant->id);
         $qb->where('r.deleted_at IS NULL');
         $qb->orderBy('programme.start')->asc();
-        $qb->orderBy('programme.id')->asc();
-
-        return $this->hydrateProgrammes($qb->fetchAll());
-    }
-
-    /**
-     * @return list<Programme>
-     */
-    public function findActiveAutoenrolledFor(Event $event, ParticipantRole $role, ?string $subcamp): array
-    {
-        $qb = $this->createFluent();
-        $qb->where('roles LIKE %~like~', Programme::encodeRoleValues([$role->value]));
-        if ($subcamp === null) {
-            $qb->where('subcamps = %s', '');
-        } else {
-            $qb->where('(subcamps = %s OR subcamps LIKE %~like~)', '', Programme::encodeSubcampValues([$subcamp]));
-        }
-        $qb->where('event_id = %i', $event->id);
-        $qb->where('programme.is_autoenrolled = %b', true);
-        $qb->orderBy('start')->asc();
         $qb->orderBy('programme.id')->asc();
 
         return $this->hydrateProgrammes($qb->fetchAll());

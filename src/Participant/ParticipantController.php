@@ -7,6 +7,7 @@ namespace kissj\Participant;
 use Exception;
 use kissj\AbstractController;
 use kissj\Deal\ParticipantDeal;
+use kissj\Device\DevicePairingCodes;
 use kissj\Device\DevicePairingService;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
@@ -23,8 +24,6 @@ use kissj\Participant\Troop\TroopParticipant;
 use kissj\Participant\Troop\TroopParticipantRepository;
 use kissj\Deal\DealService;
 use kissj\PdfGenerator\PdfGenerator;
-use kissj\Programme\Programme;
-use kissj\Programme\ProgrammeEnrolment;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\User\User;
 use kissj\User\UserService;
@@ -92,6 +91,7 @@ class ParticipantController extends AbstractController
             : null;
         if ($devicePairingAvailable) {
             $templateData['connectedDevices'] = $this->devicePairingService->countConnectedDevices($participant);
+            $templateData['pairingCode'] = DevicePairingCodes::fromAddress($request->getQueryParams()['code'] ?? null);
         }
         $templateData['sections'] = $this->getDashboardSections($user->status);
 
@@ -112,7 +112,6 @@ class ParticipantController extends AbstractController
                 DashboardSection::Details,
                 DashboardSection::DealsAndPairing,
                 DashboardSection::Payment,
-                DashboardSection::MyProgrammes,
             ],
             UserStatus::Cancelled => [
                 DashboardSection::Details,
@@ -122,13 +121,11 @@ class ParticipantController extends AbstractController
                 DashboardSection::Payment,
                 DashboardSection::DealsAndPairing,
                 DashboardSection::Details,
-                DashboardSection::MyProgrammes,
             ],
             UserStatus::Closed, UserStatus::Paid => [
                 DashboardSection::DealsAndPairing,
                 DashboardSection::Details,
                 DashboardSection::Payment,
-                DashboardSection::MyProgrammes,
             ],
             UserStatus::WithoutRole => throw new LogicException('Dashboard is shown only to a user with a role'),
         };
@@ -371,7 +368,6 @@ class ParticipantController extends AbstractController
      *     string,
      *     User|Participant|AbstractContentArbiter|bool
      *     |PatrolParticipant[]|TroopParticipant[]|TechnicalTeamParticipant[]
-     *     |ProgrammeEnrolment[]|Programme[]
      * >
      */
     private function getTemplateData(Participant $participant): array
@@ -395,9 +391,6 @@ class ParticipantController extends AbstractController
             'ca' => $ca,
             'detailsEditableAfterLock' => $this->isDetailsEditableAfterLock($participant, $ca),
             'ownerTicketTransferAllowed' => $participant->canTransferOwnerTicket(),
-            'enrolledProgrammes' => $this->programmeEnrolmentService->getDashboardEnrolments($participant),
-            'autoenrolledProgrammes' => $this->programmeEnrolmentService
-                ->getDashboardAutoenrolledProgrammes($participant),
             'programmeSelfEnrolmentOpen' => $this->programmeEnrolmentService->isSelfEnrolmentOpenFor($participant),
         ];
     }

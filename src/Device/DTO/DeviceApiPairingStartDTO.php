@@ -21,7 +21,8 @@ readonly class DeviceApiPairingStartDTO
         ))]
         public string $userCode,
         #[OA\Property(schema: new OA\Schema(
-            description: 'Absolute URL of the pairing card on the kissj dashboard of the event.',
+            description: 'Absolute URL of the pairing card on the kissj dashboard of the event, with the user code in'
+                . ' its query parameter code. The card asks the participant to confirm that code.',
             format: 'uri',
         ))]
         public string $verificationUrl,

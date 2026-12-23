@@ -39,12 +39,19 @@ readonly class DeviceLoginService
             function () use ($participant, $loginToken): void {
                 // two creations at once would each leave a working token
                 $this->participantRepository->lock($participant);
+
+                // purge everyone's tokens before our own: two creations that each hold their own old token
+                // would wait for the other's in the purge, a deadlock
+                $now = DateTimeUtils::getDateTime();
+                $this->deviceLoginTokenRepository->deleteExpiredBefore(
+                    $now->sub(new DateInterval(DeviceLoginToken::RETENTION_AFTER_EXPIRY)),
+                );
                 $this->deviceLoginTokenRepository->deleteUnusedOfParticipant($participant);
 
                 $token = new DeviceLoginToken();
                 $token->participant = $participant;
                 $token->tokenHash = DeviceLoginToken::hashToken($loginToken);
-                $token->expiresAt = DateTimeUtils::getDateTime()->add(new DateInterval(DeviceLoginToken::LIFETIME));
+                $token->expiresAt = $now->add(new DateInterval(DeviceLoginToken::LIFETIME));
                 $token->usedAt = null;
                 $this->deviceLoginTokenRepository->persist($token);
             },
@@ -72,11 +79,16 @@ readonly class DeviceLoginService
         return $result;
     }
 
-    public function loginUrl(Event $event, #[SensitiveParameter] string $loginToken): ?string
-    {
+    public function loginUrl(
+        Event $event,
+        Participant $participant,
+        #[SensitiveParameter] string $loginToken,
+    ): ?string {
         $eventAppUrl = $this->devicePairingService->eventAppUrl($event);
 
-        return $eventAppUrl === null ? null : $eventAppUrl . 'prihlaseni?kod=' . $loginToken;
+        return $eventAppUrl === null
+            ? null
+            : $eventAppUrl . 'prihlaseni?kod=' . $loginToken . '&ucastnik=' . $participant->id;
     }
 
     private function exchangeUnderLock(string $tokenHash, Event $event): DevicePairingPollResult

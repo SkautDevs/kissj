@@ -1064,16 +1064,24 @@ class AppTestCase extends TestCase
         return $payment;
     }
 
-    protected function renderDashboardBody(Participant $participant): string
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, mixed> $query
+     */
+    protected function renderDashboardBody(Participant $participant, array $headers = [], array $query = []): string
     {
         $_SESSION['user'] = ['id' => $participant->getUserButNotNull()->id];
         session_write_close();
 
         $app = $this->getTestApp(false);
         $event = $participant->getUserButNotNull()->event;
+        $request = $this->createRequest('/v2/event/' . $event->slug . '/participant/dashboard')
+            ->withHeader('X-Forwarded-Proto', 'https');
+        foreach ($headers as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
         $response = $app->handle(
-            $this->createRequest('/v2/event/' . $event->slug . '/participant/dashboard')
-                ->withHeader('X-Forwarded-Proto', 'https'),
+            $request->withUri($request->getUri()->withQuery(http_build_query($query)))->withQueryParams($query),
         );
 
         self::assertSame(200, $response->getStatusCode());

@@ -10,6 +10,7 @@ use kissj\Middleware\EntityNotFoundMiddleware;
 use kissj\Middleware\EventInfoMiddleware;
 use kissj\Middleware\LocalizationResolverMiddleware;
 use kissj\Middleware\MonologContextMiddleware;
+use kissj\Middleware\PhoneDetectionMiddleware;
 use kissj\Settings\EnvSettings;
 use kissj\Telemetry\Sentry\ContextMiddleware;
 use kissj\Telemetry\Sentry\HttpContextMiddleware;
@@ -41,6 +42,9 @@ class Middleware
         // LOCALIZATION RESOLVER
         // https://github.com/willdurand/Negotiation
         $app->add(LocalizationResolverMiddleware::class);
+
+        // PHONE OR COMPUTER
+        $app->add(PhoneDetectionMiddleware::class);
 
         // Monolog additional context
         $app->add(MonologContextMiddleware::class);

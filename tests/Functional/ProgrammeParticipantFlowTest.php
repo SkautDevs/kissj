@@ -51,20 +51,15 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
         $this->setEventApiKey($app, 'flow-widget-key');
-        $programme = $this->createProgramme($app, 'widget link workshop', null, 3);
         $ist = $this->createPaidIstWithEmail($app, 'widget-link-ist@example.com');
-        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
         $app = $this->loginAs($app, $ist->getUserButNotNull());
 
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
-        self::assertStringContainsString('widget link workshop', $body);
-        foreach (['dashboardProgrammes', 'devicePairing'] as $id) {
-            self::assertStringContainsString(
-                'href="https://app.example.org/test-event-slug/"',
-                $this->cardBody($body, $id),
-            );
-        }
+        self::assertStringContainsString(
+            'action="/v2/event/test-event-slug/participant/appOpen"',
+            $this->cardBody($body, 'devicePairing'),
+        );
     }
 
     public function testDashboardWidgetHasNoButtonWithoutEventAppUrl(): void
@@ -72,15 +67,13 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $this->setEnv('EVENT_APP_URL', '');
         $app = $this->getTestApp();
         $this->setEventApiKey($app, 'flow-widget-key');
-        $programme = $this->createProgramme($app, 'widget no url workshop', null, 3);
         $ist = $this->createPaidIstWithEmail($app, 'widget-no-url-ist@example.com');
-        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
         $app = $this->loginAs($app, $ist->getUserButNotNull());
 
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
-        self::assertStringContainsString('widget no url workshop', $body);
-        self::assertStringNotContainsString('href="https://app.', $body);
+        self::assertStringNotContainsString('participant/appOpen', $body);
+        self::assertStringNotContainsString('participant/appLogin', $body);
         self::assertStringContainsString('id="devicePairing"', $body);
     }
 
@@ -88,15 +81,11 @@ class ProgrammeParticipantFlowTest extends AppTestCase
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
-        $programme = $this->createProgramme($app, 'widget no key workshop', null, 3);
         $ist = $this->createPaidIstWithEmail($app, 'widget-no-key-ist@example.com');
-        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
         $app = $this->loginAs($app, $ist->getUserButNotNull());
 
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
-        self::assertStringContainsString('widget no key workshop', $body);
-        self::assertStringNotContainsString('href="https://app.example.org', $body);
         self::assertStringNotContainsString('id="devicePairing"', $body);
     }
 
@@ -155,59 +144,6 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         self::assertStringNotContainsString($this->translate($app, 'device.pairing.enrolmentOpen'), $body);
     }
 
-    public function testDashboardWidgetShowsAutoenrolledProgrammesToUnpaidParticipant(): void
-    {
-        $app = $this->getTestApp();
-        $this->setEventApiKey($app, 'flow-widget-key');
-        $this->createProgramme(
-            $app,
-            'widget unpaid ceremony',
-            null,
-            3,
-            roles: [ParticipantRole::Ist],
-            isAutoenrolled: true,
-        );
-        $user = $this->registerUser($app, 'widget-unpaid-auto-ist@example.com');
-        $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
-        $this->setProgrammeWindow($app, '-1 day', '+1 day');
-        $app = $this->loginAs($app, $user);
-
-        $response = $app->handle($this->createRequest(self::DASHBOARD_PATH));
-
-        self::assertSame(200, $response->getStatusCode());
-        $body = (string)$response->getBody();
-        self::assertStringContainsString('widget unpaid ceremony', $body);
-        self::assertStringNotContainsString($this->translate($app, 'device.pairing.enrolmentOpen'), $body);
-    }
-
-    public function testDashboardWidgetHiddenForCancelledParticipant(): void
-    {
-        $app = $this->getTestApp();
-        $this->createProgramme(
-            $app,
-            'widget cancelled ceremony',
-            null,
-            3,
-            roles: [ParticipantRole::Ist],
-            isAutoenrolled: true,
-        );
-        $ist = $this->createPaidIstWithEmail($app, 'widget-cancelled-ist@example.com');
-        $userRepository = $this->getService($app, UserRepository::class);
-        $user = $userRepository->get($ist->getUserButNotNull()->id);
-        $user->status = UserStatus::Cancelled;
-        $userRepository->persist($user);
-        $this->setProgrammeWindow($app, '-1 day', '+1 day');
-        $app = $this->loginAs($app, $user);
-
-        $response = $app->handle($this->createRequest(self::DASHBOARD_PATH));
-
-        self::assertSame(200, $response->getStatusCode());
-        $body = (string)$response->getBody();
-        self::assertStringNotContainsString('widget cancelled ceremony', $body);
-        self::assertStringNotContainsString('My programmes', $body);
-        self::assertStringNotContainsString('Moje programy', $body);
-    }
-
     /**
      * @param App<ContainerInterface> $app
      */
@@ -255,7 +191,6 @@ class ProgrammeParticipantFlowTest extends AppTestCase
 
     /**
      * @param App<ContainerInterface> $app
-     * @param list<ParticipantRole>|null $roles
      */
     private function createProgramme(
         App $app,
@@ -264,8 +199,6 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         int $capacity,
         string $start = '2099-06-05 10:00',
         string $end = '2099-06-05 12:00',
-        ?array $roles = null,
-        bool $isAutoenrolled = false,
     ): Programme {
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
         $eventRepository = $this->getService($app, EventRepository::class);
@@ -276,11 +209,11 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $programme->start = DateTimeUtils::getDateTime($start);
         $programme->end = DateTimeUtils::getDateTime($end);
         $programme->capacity = $capacity;
-        $programme->isAutoenrolled = $isAutoenrolled;
+        $programme->isAutoenrolled = false;
         $programme->event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $programme->section = $section
             ?? $this->createProgrammeSection($app->getContainer(), $programme->event);
-        $programme->roles = $roles ?? [
+        $programme->roles = [
             ParticipantRole::Ist,
             ParticipantRole::TroopLeader,
             ParticipantRole::TroopParticipant,

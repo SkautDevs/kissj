@@ -129,6 +129,35 @@ jobs:
           TEST_POSTGRES_PASSWORD: test
 
 
+  unit-browser:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    container: quay.io/kissj/php-ubi
+    needs: deps
+    services:
+      chrome:
+        image: selenium/standalone-chrome
+        options: --shm-size=2g
+      redis:
+        image: redis:7-alpine
+    steps:
+
+      - name: Download workdir tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: workdir
+          path: .
+
+      - name: Unpack workdir tarball
+        run: tar -xzf workdir.tgz
+
+      - name: unit-browser
+        run: composer run-script unit:browser --no-interaction
+        env:
+          COMPOSER_ALLOW_SUPERUSER: 1
+          TEST_CHROME_URL: http://chrome:4444
+
+
   lint: 
     name: Check PHP syntax
     runs-on: ubuntu-latest

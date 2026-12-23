@@ -28,4 +28,16 @@ readonly class DevicePairingCodes
     {
         return str_replace([' ', '-'], '', $entered);
     }
+
+    /** The six digits of a code that came in an address, null for anything else */
+    public static function fromAddress(mixed $value): ?string
+    {
+        if (is_string($value) === false) {
+            return null;
+        }
+
+        $userCode = self::normaliseUserCode($value);
+
+        return preg_match('/^\d{6}$/D', $userCode) === 1 ? $userCode : null;
+    }
 }

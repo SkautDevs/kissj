@@ -95,6 +95,7 @@ class DeviceApiController extends AbstractController
             $request->getUri(),
             'dashboard',
             ['eventSlug' => $authorizedEvent->slug],
+            ['code' => $pairing->userCode],
         ) . '#devicePairing';
 
         return $this->getResponseWithJson($response, new DeviceApiPairingStartDTO(

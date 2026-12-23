@@ -7,6 +7,7 @@ namespace Tests\Functional;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\DTO\ProgrammePlaceCountsDTO;
 use kissj\Programme\Place\ProgrammePlaceService;
@@ -43,17 +44,20 @@ class ProgrammeRepositoryTest extends AppTestCase
             true,
         );
 
-        // functional tests share one persistent event; assert on the rows we created, not on event-global counts
-        $istProgrammeIds = array_map(
-            static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
-        );
-        self::assertContains($istProgramme->id, $istProgrammeIds);
-        self::assertNotContains($tlProgramme->id, $istProgrammeIds);
-
         $user = $this->registerUser($app, 'programme-repo-test@example.com');
         $userService = $this->getService($app, UserService::class);
         $participant = $userService->createParticipantSetRole($user, 'ist');
+
+        // functional tests share one persistent event; assert on the rows we created, not on event-global counts
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
+        self::assertContains(
+            $participant->id,
+            $participantRepository->findParticipantIdsForAutoenrolledProgramme($istProgramme),
+        );
+        self::assertNotContains(
+            $participant->id,
+            $participantRepository->findParticipantIdsForAutoenrolledProgramme($tlProgramme),
+        );
 
         $enrolment = new ProgrammeEnrolment();
         $enrolment->programme = $istProgramme;
@@ -71,11 +75,12 @@ class ProgrammeRepositoryTest extends AppTestCase
 
         $istProgramme->deletedAt = DateTimeUtils::getDateTime();
         $programmeRepository->persist($istProgramme);
-        $activeIstIdsAfterDelete = array_map(
+        $activeIdsAfterDelete = array_map(
             static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
+            $programmeRepository->findActiveForEvent($event),
         );
-        self::assertNotContains($istProgramme->id, $activeIstIdsAfterDelete);
+        self::assertContains($tlProgramme->id, $activeIdsAfterDelete);
+        self::assertNotContains($istProgramme->id, $activeIdsAfterDelete);
     }
 
     public function testCountProgrammesOfSectionIncludesSoftDeletedAndActiveCountSkipsThem(): void
@@ -250,34 +255,6 @@ class ProgrammeRepositoryTest extends AppTestCase
         );
     }
 
-    public function testFindActiveAutoenrolledForRoleFiltersInRepository(): void
-    {
-        $app = $this->getTestApp();
-        $eventRepository = $this->getService($app, EventRepository::class);
-        $event = $eventRepository->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
-        $programmeRepository = $this->getService($app, ProgrammeRepository::class);
-
-        $istCeremony = $this->createProgramme($app, 'ist ceremony', null, [ParticipantRole::Ist], true);
-        $istWorkshop = $this->createProgramme($app, 'ist workshop', null, [ParticipantRole::Ist]);
-        $tlCeremony = $this->createProgramme($app, 'tl ceremony', null, [ParticipantRole::TroopLeader], true);
-
-        $autoenrolledIstIds = array_map(
-            static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
-        );
-        self::assertContains($istCeremony->id, $autoenrolledIstIds);
-        self::assertNotContains($istWorkshop->id, $autoenrolledIstIds);
-        self::assertNotContains($tlCeremony->id, $autoenrolledIstIds);
-
-        $istCeremony->deletedAt = DateTimeUtils::getDateTime();
-        $programmeRepository->persist($istCeremony);
-        $autoenrolledIstIdsAfterDelete = array_map(
-            static fn (Programme $programme): int => $programme->id,
-            $programmeRepository->findActiveAutoenrolledFor($event, ParticipantRole::Ist, null),
-        );
-        self::assertNotContains($istCeremony->id, $autoenrolledIstIdsAfterDelete);
-    }
-
     public function testSoftDeleteStoresGivenTime(): void
     {
         $app = $this->getTestApp();
@@ -379,6 +356,7 @@ class ProgrammeRepositoryTest extends AppTestCase
         $programme->section = $section
             ?? $this->createProgrammeSection($app->getContainer(), $programme->event);
         $programme->roles = $roles;
+        $programme->subcamps = [];
         $programmeRepository->persist($programme);
 
         return $programme;

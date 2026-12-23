@@ -23,9 +23,6 @@ use Tests\AppTestCase;
 
 class DashboardOrderTest extends AppTestCase
 {
-    private const string APP_BUTTON = '#<a class="btn" href="https://app\.example\.org/navigamus37/" target="_blank"'
-        . ' rel="noopener">\s*Zobrazit programy v aplikaci akce\s*</a>#';
-
     /**
      * @param list<string> $expectedOrder
      */
@@ -50,10 +47,10 @@ class DashboardOrderTest extends AppTestCase
             self::assertGreaterThan($previousPosition, $position, $id . ' is out of order');
             $previousPosition = $position;
         }
+        self::assertStringNotContainsString('id="dashboardProgrammes"', $body);
         if ($status === UserStatus::Cancelled) {
             self::assertStringNotContainsString('id="dashboardDeals"', $body);
             self::assertStringNotContainsString('id="devicePairing"', $body);
-            self::assertStringNotContainsString('id="dashboardProgrammes"', $body);
         }
     }
 
@@ -70,7 +67,6 @@ class DashboardOrderTest extends AppTestCase
                 'dashboardDeals',
                 'devicePairing',
                 'dashboardPayment',
-                'dashboardProgrammes',
             ],
         ];
         yield 'closed' => [
@@ -81,7 +77,6 @@ class DashboardOrderTest extends AppTestCase
                 'devicePairing',
                 'dashboardDetails',
                 'dashboardPayment',
-                'dashboardProgrammes',
             ],
         ];
         yield 'approved' => [
@@ -92,7 +87,6 @@ class DashboardOrderTest extends AppTestCase
                 'dashboardDeals',
                 'devicePairing',
                 'dashboardDetails',
-                'dashboardProgrammes',
             ],
         ];
         yield 'paid' => [
@@ -103,7 +97,6 @@ class DashboardOrderTest extends AppTestCase
                 'devicePairing',
                 'dashboardDetails',
                 'dashboardPayment',
-                'dashboardProgrammes',
             ],
         ];
         yield 'cancelled' => [UserStatus::Cancelled, ['dashboardHeader', 'dashboardDetails', 'dashboardPayment']];
@@ -176,23 +169,6 @@ class DashboardOrderTest extends AppTestCase
         self::assertStringNotContainsString('id="devicePairing"', $body);
     }
 
-    public function testConnectedProgrammesCardLinksToTheApp(): void
-    {
-        $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
-        $app = $this->getTestApp();
-        $event = $this->getNavigamusTestEvent($app);
-        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-link-key');
-        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
-        $this->createDeviceSession($app, $ist);
-
-        $body = $this->renderDashboardBody($ist);
-
-        $card = $this->cardBody($body, 'devicePairing');
-        self::assertStringContainsString('href="https://app.example.org/navigamus37/"', $card);
-        self::assertStringContainsString($this->translate($app, 'device.pairing.openApp'), $card);
-        self::assertStringContainsString('Zobrazit programy v aplikaci akce', $card);
-    }
-
     public function testEnrolmentOpenLineShowsInTheProgrammesCard(): void
     {
         $app = $this->getTestApp();
@@ -208,7 +184,7 @@ class DashboardOrderTest extends AppTestCase
         self::assertStringContainsString($line, $this->cardBody($this->renderDashboardBody($ist), 'devicePairing'));
     }
 
-    public function testThePairingCardLinksTheAppBeforeAnyDeviceIsPaired(): void
+    public function testTheProgrammesCardLeadsToTheAppByFormsOnly(): void
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
@@ -216,41 +192,33 @@ class DashboardOrderTest extends AppTestCase
         $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-first-key');
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
 
-        $card = $this->cardBody($this->renderDashboardBody($ist), 'devicePairing');
+        $cardBefore = $this->cardBody($this->renderDashboardBody($ist), 'devicePairing');
+        $this->createDeviceSession($app, $ist);
+        $cardAfter = $this->cardBody($this->renderDashboardBody($ist), 'devicePairing');
 
-        self::assertStringNotContainsString('<details', $card);
-        self::assertSame(1, preg_match_all(self::APP_BUTTON, $card));
+        foreach ([$cardBefore, $cardAfter] as $card) {
+            self::assertStringContainsString('action="/v2/event/navigamus37/participant/appLogin"', $card);
+            self::assertStringContainsString('action="/v2/event/navigamus37/participant/appOpen"', $card);
+            self::assertStringNotContainsString('<a ', $card);
+        }
     }
 
-    public function testMyProgrammesLinksTheApp(): void
+    public function testTheDashboardHasNoProgrammeList(): void
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
         $event = $this->getNavigamusTestEvent($app);
-        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-list-link-key');
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-no-list-key');
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
         $this->enrol($app, $event, $ist);
-
-        $card = $this->cardBody($this->renderDashboardBody($ist), 'dashboardProgrammes');
-
-        self::assertStringContainsString('dashboard order workshop', $card);
-        self::assertSame(1, preg_match_all(self::APP_BUTTON, $card));
-    }
-
-    public function testNoAppLinkWithoutAnAppAddress(): void
-    {
-        $this->setEnv('EVENT_APP_URL', '');
-        $app = $this->getTestApp();
-        $event = $this->getNavigamusTestEvent($app);
-        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-no-address-key');
-        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
-        $this->enrol($app, $event, $ist);
+        $this->createAutoenrolledProgramme($app, $event);
 
         $body = $this->renderDashboardBody($ist);
 
-        foreach (['devicePairing', 'dashboardProgrammes'] as $id) {
-            self::assertStringNotContainsString('<a ', $this->cardBody($body, $id));
-        }
+        self::assertStringContainsString('id="devicePairing"', $body);
+        self::assertStringNotContainsString('id="dashboardProgrammes"', $body);
+        self::assertStringNotContainsString('dashboard order workshop', $body);
+        self::assertStringNotContainsString('dashboard order ceremony', $body);
     }
 
     public function testNoAppLinkWithoutAnEventAppClient(): void
@@ -259,32 +227,10 @@ class DashboardOrderTest extends AppTestCase
         $app = $this->getTestApp();
         $event = $this->getNavigamusTestEvent($app);
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
-        $this->enrol($app, $event, $ist);
 
         $body = $this->renderDashboardBody($ist);
 
-        self::assertStringContainsString('id="dashboardProgrammes"', $body);
         self::assertStringNotContainsString('id="devicePairing"', $body);
-        self::assertStringNotContainsString('app.example.org', $body);
-    }
-
-    public function testMyProgrammesHasNothingButTheListAndTheAppLink(): void
-    {
-        $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
-        $app = $this->getTestApp();
-        $event = $this->getNavigamusTestEvent($app);
-        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-list-key');
-        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
-        $this->openProgrammeEnrolmentWindow($app, 'navigamus37');
-
-        self::assertStringNotContainsString('id="dashboardProgrammes"', $this->renderDashboardBody($ist));
-
-        $this->enrol($app, $event, $ist);
-
-        $card = $this->cardBody($this->renderDashboardBody($ist), 'dashboardProgrammes');
-        self::assertStringContainsString('dashboard order workshop', $card);
-        self::assertSame(1, substr_count($card, '<a '));
-        self::assertStringNotContainsString('<form', $card);
     }
 
     public function testPaymentCardHoldsPaymentReceiptAndTransfer(): void

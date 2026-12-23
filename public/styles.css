@@ -192,6 +192,23 @@ main {
     }
 }
 
+.card-fold {
+	margin-top: 1rem;
+}
+
+.card-fold > form {
+	margin-top: 1rem;
+}
+
+/* the drawing brings its own white ground, so a phone reads it on a dark card too */
+.app-login-qr > svg {
+	display: block;
+	width: 100%;
+	max-width: 240px;
+	height: auto;
+	margin: 0 auto;
+}
+
 h1 {
 	margin-top: 30px;
 }
@@ -248,6 +265,18 @@ input.btn {
 	font-size: inherit;
 	padding: 2px 6px;
 	margin: 1px 0;
+}
+
+/* a submit button that looks like a text link */
+.btn-link {
+	background: none;
+	border: none;
+	color: var(--color-link);
+	cursor: pointer;
+	font-size: .8rem;
+	padding: 6px;
+	text-decoration: underline;
+	white-space: normal;
 }
 
 .heading-with-action h2 {

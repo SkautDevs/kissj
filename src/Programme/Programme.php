@@ -72,14 +72,6 @@ class Programme extends EntityDatetime implements SoftDeletable
     }
 
     /**
-     * @param list<string> $subcamps
-     */
-    public static function encodeSubcampValues(array $subcamps): string
-    {
-        return self::encodeValues($subcamps);
-    }
-
-    /**
      * @return list<string>
      */
     protected function subcampsFromString(string $subcamps): array
@@ -92,7 +84,7 @@ class Programme extends EntityDatetime implements SoftDeletable
      */
     protected function subcampsToString(array $subcamps): string
     {
-        return self::encodeSubcampValues($subcamps);
+        return self::encodeValues($subcamps);
     }
 
     public function isForSubcamp(?string $subcamp): bool

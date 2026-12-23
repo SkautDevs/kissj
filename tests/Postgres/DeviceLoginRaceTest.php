@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Postgres;
 
 use Closure;
+use kissj\Application\DateTimeUtils;
 use kissj\Device\DeviceLoginService;
 use kissj\Device\DeviceLoginToken;
 use kissj\Device\DeviceLoginTokenRepository;
@@ -35,6 +36,30 @@ class DeviceLoginRaceTest extends RaceTestCase
         self::assertSame(1, $this->countTokens($app));
         $usable = array_filter($outcomes, fn (WorkerOutcome $outcome): bool => $this->isUsable($app, $outcome));
         self::assertCount(1, $usable);
+    }
+
+    public function testTwoParticipantsWithOldTokensAskForNewOnes(): void
+    {
+        $app = $this->getTestApp();
+        $oldestToken = $this->persistOldToken($app, $this->createLoginParticipant($app, 'Forgetful'));
+        $first = $this->createLoginParticipant($app, 'First');
+        $second = $this->createLoginParticipant($app, 'Second');
+        $this->persistOldToken($app, $first);
+        $this->persistOldToken($app, $second);
+
+        // the purge reads the oldest row first: a creation that deleted its own token before the purge waits here
+        // with that token locked, and the other creation purges it next
+        $outcomes = $this->raceBehindRowLock(
+            $app,
+            'device_login_token',
+            $oldestToken->id,
+            $this->create($first->id),
+            $this->create($second->id),
+        );
+
+        self::assertSame(2, $this->countTokens($app));
+        self::assertTrue($this->isUsable($app, $outcomes[0]));
+        self::assertTrue($this->isUsable($app, $outcomes[1]));
     }
 
     public function testOneTokenIsExchangedTwice(): void
@@ -111,5 +136,20 @@ class DeviceLoginRaceTest extends RaceTestCase
         $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, 'device-login-race-key');
 
         return $this->createPaidIstOnEvent($app, $event, $nickname);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function persistOldToken(App $app, Participant $participant): DeviceLoginToken
+    {
+        $token = new DeviceLoginToken();
+        $token->participant = $participant;
+        $token->tokenHash = DeviceLoginToken::hashToken(bin2hex(random_bytes(32)));
+        $token->expiresAt = DateTimeUtils::getDateTime('-2 days');
+        $token->usedAt = null;
+        $this->getService($app, DeviceLoginTokenRepository::class)->persist($token);
+
+        return $token;
     }
 }

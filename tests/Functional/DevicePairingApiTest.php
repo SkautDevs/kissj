@@ -28,7 +28,11 @@ class DevicePairingApiTest extends AppTestCase
         $app = $this->getTestApp();
         $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
 
-        $response = $app->handle($this->createPairingStartRequest(self::API_KEY));
+        $request = $this->createPairingStartRequest(self::API_KEY);
+
+        $response = $app->handle($request->withUri(
+            $request->getUri()->withScheme('https')->withHost('kissj.example')->withPort(null),
+        ));
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
@@ -37,8 +41,9 @@ class DevicePairingApiTest extends AppTestCase
         self::assertIsString($body['userCode']);
         self::assertMatchesRegularExpression('/^\d{6}$/', $body['userCode']);
         self::assertIsString($body['verificationUrl']);
-        self::assertStringEndsWith(
-            '/v2/event/test-event-slug/participant/dashboard#devicePairing',
+        self::assertSame(
+            'https://kissj.example/v2/event/test-event-slug/participant/dashboard?code=' . $body['userCode']
+                . '#devicePairing',
             $body['verificationUrl'],
         );
         self::assertSame(5, $body['interval']);

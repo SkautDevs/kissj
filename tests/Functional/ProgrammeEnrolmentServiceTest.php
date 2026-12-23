@@ -51,56 +51,6 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->assertRefusedWith('full', fn () => $service->enrol($second, $programme->id));
     }
 
-    public function testDashboardProgrammesAreShownToPaidParticipant(): void
-    {
-        $app = $this->getTestApp();
-        $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $programme = $this->createProgramme($app, 'dashboard workshop', null, 3);
-        $autoenrolled = $this->createProgramme($app, 'dashboard ceremony', null, 3, isAutoenrolled: true);
-        $ist = $this->createPaidIstWithEmail($app, 'dashboard-paid-ist@example.com');
-        $service->adminAssign($programme, $ist);
-
-        $enrolments = $service->getDashboardEnrolments($ist);
-        self::assertCount(1, $enrolments);
-        self::assertSame($programme->id, $enrolments[0]->programme->id);
-        self::assertContains(
-            $autoenrolled->id,
-            array_map(fn (Programme $p): int => $p->id, $service->getDashboardAutoenrolledProgrammes($ist)),
-        );
-    }
-
-    public function testUnpaidParticipantSeesAutoenrolledProgrammesButNoEnrolments(): void
-    {
-        $app = $this->getTestApp();
-        $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $autoenrolled = $this->createProgramme($app, 'open ceremony', null, 3, isAutoenrolled: true);
-        $user = $this->registerUser($app, 'dashboard-unpaid-ist@example.com');
-        $ist = $this->getService($app, UserService::class)->createParticipantSetRole($user, 'ist');
-
-        self::assertSame(UserStatus::Open, $ist->getUserButNotNull()->status);
-        self::assertSame([], $service->getDashboardEnrolments($ist));
-        self::assertSame(
-            [$autoenrolled->id],
-            array_map(fn (Programme $p): int => $p->id, $service->getDashboardAutoenrolledProgrammes($ist)),
-        );
-    }
-
-    public function testCancelledParticipantSeesNoAutoenrolledProgrammes(): void
-    {
-        $app = $this->getTestApp();
-        $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $this->createProgramme($app, 'cancelled ceremony', null, 3, isAutoenrolled: true);
-        $ist = $this->createPaidIstWithEmail($app, 'dashboard-cancelled-ist@example.com');
-        $userRepository = $this->getService($app, UserRepository::class);
-        $user = $userRepository->get($ist->getUserButNotNull()->id);
-        $user->status = UserStatus::Cancelled;
-        $userRepository->persist($user);
-        $cancelledIst = $this->getService($app, ParticipantRepository::class)->getParticipantFromUser($user);
-
-        self::assertSame(UserStatus::Cancelled, $cancelledIst->getUserButNotNull()->status);
-        self::assertSame([], $service->getDashboardAutoenrolledProgrammes($cancelledIst));
-    }
-
     public function testWithdrawFreesSpotAndReEnrolWorks(): void
     {
         $app = $this->getTestApp();
@@ -1158,10 +1108,10 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->assertRefusedWith('wrongRole', fn () => $service->enrol($ist, $programme->id));
     }
 
-    public function testDashboardAutoenrolledFilteredBySubcamp(): void
+    public function testAutoenrolledProgrammesAreFilteredBySubcamp(): void
     {
         $app = $this->getTestApp();
-        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $participantRepository = $this->getService($app, ParticipantRepository::class);
         $roles = [ParticipantRole::TroopLeader];
         $section = $this->createProgrammeSection($app->getContainer(), $this->getTestSlugEvent(
             $this->getService($app, EventRepository::class),
@@ -1176,7 +1126,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             isAutoenrolled: true,
             subcamps: ['orange'],
         );
-        $this->createProgramme(
+        $green = $this->createProgramme(
             $app,
             'green',
             $section,
@@ -1187,13 +1137,20 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $orangeLeader = $this->createPaidGroupMember($app, 'tl', 'orange');
         $plainLeader = $this->createPaidGroupMember($app, 'tl', null);
-        $idsOf = static fn (Participant $participant): array => array_map(
-            static fn (Programme $programme): int => $programme->id,
-            $service->getDashboardAutoenrolledProgrammes($participant),
-        );
+        $namesOf = static fn (Participant $participant): array => array_values(array_map(
+            static fn (Programme $programme): string => $programme->name,
+            array_filter(
+                [$open, $orange, $green],
+                static fn (Programme $programme): bool => in_array(
+                    $participant->id,
+                    $participantRepository->findParticipantIdsForAutoenrolledProgramme($programme),
+                    true,
+                ),
+            ),
+        ));
 
-        self::assertSame([$open->id, $orange->id], $idsOf($orangeLeader));
-        self::assertSame([$open->id], $idsOf($plainLeader));
+        self::assertSame(['open', 'orange'], $namesOf($orangeLeader));
+        self::assertSame(['open'], $namesOf($plainLeader));
     }
 
     public function testAdminAssignIgnoresSubcamp(): void

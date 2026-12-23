@@ -82,6 +82,27 @@ class DeviceLoginServiceTest extends AppTestCase
         self::assertApproved($service->exchange($othersToken, $this->event($app)));
     }
 
+    public function testMintingPurgesOnlyTokensExpiredMoreThanADayAgo(): void
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $other = $this->createLoginParticipant($app);
+        $oldUsed = $this->persistToken($app, $other, '-25 hours', '-25 hours');
+        $oldUnused = $this->persistToken($app, $other, '-25 hours');
+        $expiredToday = $this->persistToken($app, $other, '-23 hours');
+        $valid = $this->persistToken($app, $other, '+4 minutes');
+
+        $this->service($app)->create($participant);
+
+        $repository = $this->getService($app, DeviceLoginTokenRepository::class);
+        self::assertNull($repository->findByTokenHash($oldUsed));
+        self::assertNull($repository->findByTokenHash($oldUnused));
+        self::assertNotNull($repository->findByTokenHash($expiredToday));
+        self::assertNotNull($repository->findByTokenHash($valid));
+        self::assertSame(1, $repository->countBy(['participant' => $participant]));
+        self::assertSame(3, $repository->countBy([]));
+    }
+
     public function testCreateLocksTheParticipantRow(): void
     {
         $app = $this->getTestApp();
@@ -91,6 +112,23 @@ class DeviceLoginServiceTest extends AppTestCase
         $this->service($app)->create($participant);
 
         self::assertSame(['participant ' . $participant->id], $this->findRowLocks($queries));
+    }
+
+    public function testMintPurgesExpiredTokensBeforeItDeletesTheParticipantsOwn(): void
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $queries = $this->attachQueryCounter($app);
+
+        $this->service($app)->create($participant);
+
+        $deletes = array_values(array_filter(
+            $queries->getArrayCopy(),
+            static fn (string $query): bool => preg_match('/^DELETE\s+FROM \W?device_login_token\b/', $query) === 1,
+        ));
+        self::assertCount(2, $deletes);
+        self::assertStringContainsString('expires_at <', $deletes[0]);
+        self::assertStringContainsString('used_at IS NULL', $deletes[1]);
     }
 
     public function testCreateRefusesAParticipantWithoutDeviceAccess(): void
@@ -254,18 +292,25 @@ class DeviceLoginServiceTest extends AppTestCase
         self::assertExpired($service->exchange($loginToken, $this->event($app)));
     }
 
-    public function testLoginUrlLeadsToTheEventsApp(): void
+    public function testTheLoginAddressNamesTheParticipant(): void
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example');
         $app = $this->getTestApp();
-        self::assertSame(
-            'https://app.example/' . self::EVENT_SLUG . '/prihlaseni?kod=abc',
-            $this->service($app)->loginUrl($this->event($app), 'abc'),
-        );
+        $participant = $this->createLoginParticipant($app);
 
+        self::assertSame(
+            'https://app.example/' . self::EVENT_SLUG . '/prihlaseni?kod=abc&ucastnik=' . $participant->id,
+            $this->service($app)->loginUrl($this->event($app), $participant, 'abc'),
+        );
+    }
+
+    public function testThereIsNoLoginAddressWithoutAnAppAddress(): void
+    {
         $this->setEnv('EVENT_APP_URL', '');
         $app = $this->getTestApp();
-        self::assertNull($this->service($app)->loginUrl($this->event($app), 'abc'));
+        $participant = $this->createLoginParticipant($app);
+
+        self::assertNull($this->service($app)->loginUrl($this->event($app), $participant, 'abc'));
     }
 
     private static function assertApproved(DevicePairingPollResult $result): void
@@ -330,6 +375,25 @@ class DeviceLoginServiceTest extends AppTestCase
         $user = $participant->getUserButNotNull();
         $user->status = UserStatus::Cancelled;
         $this->getService($app, UserRepository::class)->persist($user);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function persistToken(
+        App $app,
+        Participant $participant,
+        string $expiresAt,
+        ?string $usedAt = null,
+    ): string {
+        $token = new DeviceLoginToken();
+        $token->participant = $participant;
+        $token->tokenHash = DeviceLoginToken::hashToken(bin2hex(random_bytes(32)));
+        $token->expiresAt = DateTimeUtils::getDateTime($expiresAt);
+        $token->usedAt = $usedAt === null ? null : DateTimeUtils::getDateTime($usedAt);
+        $this->getService($app, DeviceLoginTokenRepository::class)->persist($token);
+
+        return $token->tokenHash;
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Device;
 
+use DateTimeInterface;
+use kissj\Application\DateTimeUtils;
 use kissj\Orm\Order;
 use kissj\Orm\Repository;
 use kissj\Participant\Participant;
@@ -29,6 +31,13 @@ class DeviceLoginTokenRepository extends Repository
         $this->connection->delete($this->getTable())
             ->where('participant_id = %i', $participant->id)
             ->where('used_at IS NULL')
+            ->execute();
+    }
+
+    public function deleteExpiredBefore(DateTimeInterface $before): void
+    {
+        $this->connection->delete($this->getTable())
+            ->where('expires_at < %s', DateTimeUtils::formatAtom($before))
             ->execute();
     }
 }

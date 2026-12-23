@@ -269,35 +269,6 @@ readonly class ProgrammeEnrolmentService
         }
     }
 
-    /**
-     * @return list<ProgrammeEnrolment>
-     */
-    public function getDashboardEnrolments(Participant $participant): array
-    {
-        if ($participant->getUserButNotNull()->status !== UserStatus::Paid) {
-            return [];
-        }
-
-        return $this->programmeEnrolmentRepository->findActiveForParticipant($participant);
-    }
-
-    /**
-     * @return list<Programme>
-     */
-    public function getDashboardAutoenrolledProgrammes(Participant $participant): array
-    {
-        $user = $participant->getUserButNotNull();
-        if ($user->status === UserStatus::Cancelled) {
-            return [];
-        }
-
-        return $this->programmeRepository->findActiveAutoenrolledFor(
-            $user->event,
-            $participant->getRoleOrFail(),
-            $participant->getGroupSubcamp(),
-        );
-    }
-
     public function isSelfEnrolmentOpenFor(Participant $participant): bool
     {
         return $this->findSelfServiceRefusal($participant->getUserButNotNull()) === null;

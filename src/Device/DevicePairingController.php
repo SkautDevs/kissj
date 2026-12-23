@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kissj\Device;
 
 use kissj\AbstractController;
+use kissj\Device\DTO\AppLoginQrDTO;
 use kissj\Event\Event;
 use kissj\Middleware\ContentSecurityPolicy;
 use kissj\Participant\ParticipantRepository;
@@ -44,29 +45,56 @@ class DevicePairingController extends AbstractController
         return $this->redirect($request, $response, 'dashboard');
     }
 
-    /** Answers with the page itself: a redirect would have to carry the token in a URL or in the session */
+    /**
+     * Answers with the QR itself, as a page or as JSON: neither puts the token into an address of kissj, which
+     * a redirect to a page of our own would have to do. The JSON holds the drawing only, never the address as text.
+     */
     public function createLogin(Request $request, Response $response, Event $event, User $user): Response
     {
-        if ($this->devicePairingService->eventAppUrl($event) === null) {
-            throw new HttpNotFoundException($request);
+        $loginUrl = $this->mintLoginUrl($request, $event, $user);
+        $response = $response->withHeader('Cache-Control', 'no-store');
+
+        if (str_contains($request->getHeaderLine('Accept'), 'application/json')) {
+            return $this->getResponseWithJson($response, new AppLoginQrDTO(
+                $this->qrCodeService->generateQrSvgFromString($loginUrl),
+                DeviceLoginToken::lifetimeInSeconds(),
+            ));
         }
 
-        $loginToken = $this->deviceLoginService->create($this->participantRepository->getParticipantFromUser($user));
-        $loginUrl = $this->deviceLoginService->loginUrl($event, $loginToken)
-            ?? throw new LogicException('Event with an app address has no login address');
-
         return $this->view->render(
-            $response
-                ->withHeader('Cache-Control', 'no-store')
-                ->withHeader(
-                    'Content-Security-Policy',
-                    $this->contentSecurityPolicy->getHeaderValueWithDataImages($request),
-                ),
+            $response->withHeader(
+                'Content-Security-Policy',
+                $this->contentSecurityPolicy->getHeaderValueWithDataImages($request),
+            ),
             'participant/appLogin.twig',
             [
                 'loginUrl' => $loginUrl,
                 'loginQrCode' => $this->qrCodeService->generateQrBase64FromString($loginUrl),
             ],
         );
+    }
+
+    /** Puts the token only into the redirect to the app, which is where it is going */
+    public function open(Request $request, Response $response, Event $event, User $user): Response
+    {
+        return $response
+            ->withHeader('Cache-Control', 'no-store')
+            ->withHeader('Location', $this->mintLoginUrl($request, $event, $user))
+            ->withStatus(303);
+    }
+
+    private function mintLoginUrl(Request $request, Event $event, User $user): string
+    {
+        if ($this->devicePairingService->eventAppUrl($event) === null) {
+            throw new HttpNotFoundException($request);
+        }
+
+        $participant = $this->participantRepository->getParticipantFromUser($user);
+
+        return $this->deviceLoginService->loginUrl(
+            $event,
+            $participant,
+            $this->deviceLoginService->create($participant),
+        ) ?? throw new LogicException('Event with an app address has no login address');
     }
 }

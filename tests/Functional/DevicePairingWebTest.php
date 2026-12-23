@@ -44,7 +44,7 @@ class DevicePairingWebTest extends AppTestCase
     private const string ADMIN_PROGRAMMES_PATH = '/v2/event/test-event-slug/admin/programmes';
     private const string PURGE_PATH = '/v2/event/test-event-slug/admin/programmes/pairings/purge';
 
-    public function testDashboardWithoutDeviceShowsFormAndAppLink(): void
+    public function testDashboardWithoutDeviceShowsTheFormInTheFold(): void
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
@@ -54,15 +54,18 @@ class DevicePairingWebTest extends AppTestCase
 
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
-        self::assertStringContainsString('href="https://app.example.org/test-event-slug/"', $body);
         self::assertStringContainsString('<h2>' . $this->translate($app, 'device.pairing.cardTitle') . '</h2>', $body);
-        self::assertStringContainsString(
-            '<label for="code" class="text-regular">'
-                . explode('%app%', $this->translate($app, 'device.pairing.cardText'))[0],
-            $body,
+        $fold = strpos($body, '<details');
+        self::assertNotFalse($fold);
+        self::assertGreaterThan(
+            $fold,
+            strpos(
+                $body,
+                '<label for="code" class="text-regular">'
+                    . $this->translate($app, 'device.app.codeLabelComputer') . '</label>',
+            ),
         );
-        self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
-        self::assertStringNotContainsString('<details', $body);
+        self::assertGreaterThan($fold, strpos($body, 'action="/v2/event/test-event-slug/participant/pairing"'));
     }
 
     public function testDashboardAfterPairingShowsConnectedCountAndCollapsedForm(): void
@@ -82,23 +85,23 @@ class DevicePairingWebTest extends AppTestCase
             str_replace('%count%', '1', $this->translate($app, 'device.pairing.connectedCount')),
             $body,
         );
-        self::assertStringContainsString($this->translate($app, 'device.pairing.openApp'), $body);
-        self::assertStringContainsString('href="https://app.example.org/test-event-slug/"', $body);
         self::assertStringContainsString('<details', $body);
         self::assertStringContainsString('<h2>' . $this->translate($app, 'device.pairing.cardTitle') . '</h2>', $body);
-        self::assertStringContainsString($this->translate($app, 'device.pairing.connectAnother'), $body);
+        self::assertStringContainsString($this->translate($app, 'device.app.otherWays'), $body);
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
         self::assertStringContainsString('id="devicePairing"', $body);
         $card = $this->cardBody($body, 'devicePairing');
-        $openApp = strpos($card, $this->translate($app, 'device.pairing.openApp'));
+        $showOnPhone = strpos($card, $this->translate($app, 'device.app.showOnPhone'));
+        $fold = strpos($card, '<details');
         $connectedCount = strpos(
             $card,
             str_replace('%count%', '1', $this->translate($app, 'device.pairing.connectedCount')),
         );
-        self::assertNotFalse($openApp);
+        self::assertNotFalse($showOnPhone);
+        self::assertNotFalse($fold);
         self::assertNotFalse($connectedCount);
-        self::assertLessThan($connectedCount, $openApp);
-        self::assertLessThan(strpos($card, '<details'), $connectedCount);
+        self::assertLessThan($fold, $showOnPhone);
+        self::assertLessThan($connectedCount, $fold);
     }
 
     public function testDashboardWithoutEventAppUrlHasNoAppLink(): void
@@ -119,7 +122,7 @@ class DevicePairingWebTest extends AppTestCase
             $connectedBody,
         );
         self::assertStringNotContainsString(
-            $this->translate($connectedApp, 'device.pairing.openApp'),
+            $this->translate($connectedApp, 'device.app.showOnPhone'),
             $connectedBody,
         );
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace kissj\Device;
 
+use DateInterval;
 use DateTimeInterface;
+use kissj\Application\DateTimeUtils;
 use kissj\Orm\EntityDatetime;
 use kissj\Participant\Participant;
 use SensitiveParameter;
@@ -19,10 +21,16 @@ use SensitiveParameter;
 class DeviceLoginToken extends EntityDatetime
 {
     public const string LIFETIME = 'PT5M'; // 5 minutes
+    public const string RETENTION_AFTER_EXPIRY = 'P1D'; // 1 day
 
     public function isUsable(DateTimeInterface $now): bool
     {
         return $this->usedAt === null && $this->expiresAt > $now;
+    }
+
+    public static function lifetimeInSeconds(): int
+    {
+        return DateTimeUtils::getDateTime('@0')->add(new DateInterval(self::LIFETIME))->getTimestamp();
     }
 
     public static function hashToken(#[SensitiveParameter] string $loginToken): string

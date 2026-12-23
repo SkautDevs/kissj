@@ -22,6 +22,10 @@
         <testsuite name="Postgres">
             <directory>tests/Postgres</directory>
         </testsuite>
+        <!-- needs a Chrome: composer unit:browser, see README.md -->
+        <testsuite name="Browser">
+            <directory>tests/Browser</directory>
+        </testsuite>
     </testsuites>
     <php>
         <!-- the dev container pins DB_TYPE=postgresql; immutable dotenv never

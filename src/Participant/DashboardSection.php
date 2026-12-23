@@ -9,5 +9,4 @@ enum DashboardSection: string
     case Details = 'details';
     case DealsAndPairing = 'dealsAndPairing';
     case Payment = 'payment';
-    case MyProgrammes = 'myProgrammes';
 }

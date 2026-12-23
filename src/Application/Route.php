@@ -324,6 +324,9 @@ class Route
 
                             $app->post('/appLogin', DevicePairingController::class . '::createLogin')
                                 ->setName('createAppLogin');
+
+                            $app->post('/appOpen', DevicePairingController::class . '::open')
+                                ->setName('openApp');
                         })->add(DevicePairingAllowedOnlyMiddleware::class);
                     });
                 })->add(LoggedOnlyMiddleware::class)->add(ChoosedRoleOnlyMiddleware::class);

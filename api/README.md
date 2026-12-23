@@ -51,8 +51,11 @@ The entry app:
 Device pairing in eventApp:
 
 1. Call `device-api-pairing-start` with an identifier of the device. Show the participant the user code and the
-   verification URL.
-2. The participant logs in to KISSJ, opens the URL and enters the user code. This approves the pairing.
+   verification URL. The URL carries the user code as `code`.
+2. The participant logs in to KISSJ and opens the URL. The dashboard shows the user code and asks whether it is the one
+   the app shows; confirming it approves the pairing. Without `code` in the address the participant enters the user
+   code by hand. Keep the user code visible in the app: a participant who logs in to KISSJ only after opening the URL
+   loses `code` on the way and has to enter it by hand. KISSJ never approves a pairing just because the URL was opened.
 3. Meanwhile call `device-api-pairing-poll` with the device code, no sooner than the interval. Once the answer is
    `approved`, keep its session token on the server and send it as `deviceSession` from then on. Stop polling
    after this answer: a repeat poll within a minute returns a new token and the earlier one stops working.
@@ -63,7 +66,9 @@ Device pairing in eventApp:
 Login by a KISSJ address in eventApp:
 
 1. The participant logs in to KISSJ and asks on the dashboard for a one-time address of eventApp. KISSJ shows it as
-   a QR code and a button. The address is `prihlaseni?kod=<login token>` under the address of the event in eventApp.
+   a QR code and a button. The address is `prihlaseni?kod=<login token>&ucastnik=<participant id>` under the address of
+   the event in eventApp. With `ucastnik` the app can skip its question when the phone is already logged in as that
+   participant. The number is no secret and proves nothing: only the login token tells who the participant is.
 2. The phone opens the address. Show a page with one button and use the token only once the participant taps it: a link
    preview or a prefetch must not use the token up.
 3. Call `device-api-login-exchange` with the token from the address. If the answer is `approved`, keep its session

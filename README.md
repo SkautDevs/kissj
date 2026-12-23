@@ -121,7 +121,7 @@ Before you show your change to anyone, let the computer check it for you:
 docker exec -u 1000 -it kissj-app-php-fpm-1 composer test
 ```
 
-One more suite is not part of `composer test`, because it needs a server of its own. Start a throwaway one beside
+Two more suites are not part of `composer test`, because each needs a server of its own. Start a throwaway one beside
 the running dev containers, and stop it when you finish:
 
 ```bash
@@ -130,6 +130,11 @@ docker run -d --rm --name kissj-test-pg --network kissj-app_default -e POSTGRES_
 docker exec -u 1000 -it -e TEST_POSTGRES_HOST=kissj-test-pg -e TEST_POSTGRES_USER=postgres \
   -e TEST_POSTGRES_PASSWORD=test kissj-app-php-fpm-1 composer unit:postgres
 docker stop kissj-test-pg
+
+# pages in a real Chrome
+docker run -d --rm --name kissj-test-chrome --network kissj-app_default --shm-size=2g selenium/standalone-chrome
+docker exec -u 1000 -it -e TEST_CHROME_URL=http://kissj-test-chrome:4444 kissj-app-php-fpm-1 composer unit:browser
+docker stop kissj-test-chrome
 ```
 
 ## If something goes wrong

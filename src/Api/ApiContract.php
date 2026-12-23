@@ -13,7 +13,7 @@ use OpenApi\Spec as OA;
         . ' request: the best match of its Accept-Language header among the languages of the event its API key'
         . ' belongs to, and the first language of the event when nothing matches or the header is missing.'
         . ' A request without an API key gets Czech.',
-    version: '3.3.0',
+    version: '3.4.0',
 )]
 #[OA\Tag(name: 'event', description: 'Used by eventApp, the self-service app of event participants.')]
 #[OA\Tag(name: 'entry', description: 'Used by the entry app at the event gate.')]

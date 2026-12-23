@@ -31,23 +31,30 @@
             </div>
         {% endif %}
         {% if devicePairingAvailable %}
-            {% set appName = 'device.pairing.appName'|trans %}
-            {% set appReference -%}
-                {%- if eventAppUrl -%}
-                    <a href="{{ eventAppUrl }}" target="_blank" rel="noopener">{{ appName }}</a>
-                {%- else -%}
-                    {{ appName }}
-                {%- endif -%}
-            {%- endset %}
-            {% set connectForms %}
+            {% if eventAppUrl %}
+                {% set codeLabel = (isPhone ? 'device.app.codeLabelPhone' : 'device.app.codeLabelComputer')|trans %}
+            {% else %}
+                {% set codeLabel = 'device.pairing.cardText'|trans({'%app%': 'device.pairing.appName'|trans}) %}
+            {% endif %}
+            {% set codeForm %}
+                {% if pairingCode %}
+                    {% set shownCode = pairingCode|slice(0, 3) ~ ' ' ~ pairingCode|slice(3) %}
+                    <form
+                            method="POST"
+                            action="{{ url_for('pairDevice', {eventSlug: event.slug}) }}"
+                            class="form-group form-group-middle"
+                    >
+                        <p class="text-center">{{ 'device.app.confirmCode'|trans({'%code%': shownCode}) }}</p>
+                        <input type="hidden" name="code" value="{{ pairingCode }}">
+                        <input type="submit" value="{{ 'device.app.confirmSubmit'|trans }}" class="btn">
+                    </form>
+                {% endif %}
                 <form
                         method="POST"
                         action="{{ url_for('pairDevice', {eventSlug: event.slug}) }}"
                         class="form-group form-group-middle"
                 >
-                    <label for="code" class="text-regular">
-                        {{- 'device.pairing.cardText'|trans({'%app%': appReference})|raw -}}
-                    </label>
+                    <label for="code" class="text-regular">{{ codeLabel }}</label>
                     <input
                             id="code"
                             name="code"
@@ -62,27 +69,52 @@
                     ><br>
                     <input type="submit" value="{{ 'device.pairing.submit'|trans }}" class="btn btn-small">
                 </form>
-                {% if eventAppUrl %}
-                    <form method="POST" action="{{ url_for('createAppLogin', {eventSlug: event.slug}) }}">
-                        <p class="text-center">{{ 'device.login.cardText'|trans }}</p>
-                        <input type="submit" value="{{ 'device.login.submit'|trans }}" class="btn btn-small">
-                    </form>
-                {% endif %}
             {% endset %}
             <div class="card card-double" id="devicePairing">
                 <h2>{{ 'device.pairing.cardTitle'|trans }}</h2>
                 {% if eventAppUrl %}
-                    <a class="btn" href="{{ eventAppUrl }}" target="_blank" rel="noopener">
-                        {{ 'device.pairing.openApp'|trans }}</a>
+                    <p class="text-center">{{ 'device.app.intro'|trans }}</p>
+                    {% if isPhone %}
+                        <form method="POST" action="{{ url_for('openApp', {eventSlug: event.slug}) }}">
+                            <input type="submit" value="{{ 'device.app.open'|trans }}" class="btn">
+                        </form>
+                    {% else %}
+                        {# js/app-login-qr.js draws the QR code here, without it the form opens a page with the code #}
+                        <form
+                                method="POST"
+                                action="{{ url_for('createAppLogin', {eventSlug: event.slug}) }}"
+                                class="js-app-login-qr"
+                        >
+                            <input type="submit" value="{{ 'device.app.showOnPhone'|trans }}" class="btn">
+                        </form>
+                        <div class="js-app-login-qr-panel" role="status" hidden>
+                            <p class="text-center">{{ 'device.app.scan'|trans }}</p>
+                            <div
+                                    class="app-login-qr js-app-login-qr-code"
+                                    role="img"
+                                    aria-label="{{ 'device.login.qrAlt'|trans }}"
+                            ></div>
+                            <p class="text-center">{{ 'device.login.validity'|trans }}</p>
+                        </div>
+                        <p class="text-center js-app-login-qr-expired" role="status" hidden>
+                            {{- 'device.app.expired'|trans -}}
+                        </p>
+                        <script src="{{ base_path() }}/js/app-login-qr.js" defer></script>
+                    {% endif %}
+                    <details class="card-fold"{% if pairingCode %} open{% endif %}>
+                        <summary>{{ (isPhone ? 'device.app.haveCode' : 'device.app.otherWays')|trans }}</summary>
+                        {% if not isPhone %}
+                            <form method="POST" action="{{ url_for('openApp', {eventSlug: event.slug}) }}">
+                                <input type="submit" value="{{ 'device.app.openHere'|trans }}" class="btn-link">
+                            </form>
+                        {% endif %}
+                        {{ codeForm }}
+                    </details>
+                {% else %}
+                    {{ codeForm }}
                 {% endif %}
                 {% if connectedDevices > 0 %}
                     <p class="text-center">{{ 'device.pairing.connectedCount'|trans({'%count%': connectedDevices}) }}</p>
-                    <details>
-                        <summary>{{ 'device.pairing.connectAnother'|trans }}</summary>
-                        {{ connectForms }}
-                    </details>
-                {% else %}
-                    {{ connectForms }}
                 {% endif %}
                 {% if programmeSelfEnrolmentOpen %}
                     <p class="text-center">{{ 'device.pairing.enrolmentOpen'|trans }}</p>
