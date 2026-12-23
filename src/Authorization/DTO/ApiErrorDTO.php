@@ -13,7 +13,7 @@ readonly class ApiErrorDTO
         #[OA\Property(schema: new OA\Schema(description: 'Code of the refusal. Each operation lists its codes.'))]
         public string $error,
         #[OA\Property(schema: new OA\Schema(
-            description: 'The refusal as a text for a person. Its language is not negotiated yet: for now it is Czech.',
+            description: 'The refusal as a text for a person, in the language of the request.',
         ))]
         public string $message,
     ) {

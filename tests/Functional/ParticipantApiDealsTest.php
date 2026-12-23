@@ -47,6 +47,21 @@ class ParticipantApiDealsTest extends AppTestCase
         self::assertSame($dealRowsBefore, $this->countDealRows($app));
     }
 
+    public function testDealNamesComeInTheLanguageTheRequestAsksFor(): void
+    {
+        $app = $this->getTestApp();
+        $this->authorizeObrokEvent($app);
+
+        $response = $app->handle(
+            $this->createApiRequest(self::PATH, self::API_KEY)->withHeader('Accept-Language', 'en'),
+        );
+
+        self::assertSame(
+            ['deals' => [['slug' => 'sfh', 'name' => 'Safe From Harm', 'participantIds' => []]]],
+            $this->decodeJson($response),
+        );
+    }
+
     public function testADealMarkedDoneByAnAdminCounts(): void
     {
         $app = $this->getTestApp();

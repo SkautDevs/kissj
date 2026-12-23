@@ -34,6 +34,9 @@ routes of programmes are tagged `event` but need no credential: the random filen
 - A wrong or missing key or device session gives 401. Its body is empty or a plain text reason whatever the
   `Content-Type` says, it is not meant for parsing.
 - Clients must ignore properties they do not know. New properties can appear in any minor version.
+- Texts for a person, such as names and the `message` of a refusal, come in the language of the request: the best
+  match of its `Accept-Language` header among the languages of the event the key belongs to. Without the header or
+  a match they come in the first language of the event. A request without a key gets Czech.
 - There is no push. Apps poll.
 
 ## Flows

@@ -13,7 +13,7 @@ readonly class ProgrammeApiSubcampDTO
         #[OA\Property(schema: new OA\Schema(description: 'Subcamp code, as in targetSubcamps.'))]
         public string $code,
         #[OA\Property(schema: new OA\Schema(
-            description: 'Czech name of the subcamp whatever the language of the request, the code when it has none.',
+            description: 'Name of the subcamp in the language of the request.',
         ))]
         public string $name,
     ) {

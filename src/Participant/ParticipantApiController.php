@@ -15,7 +15,6 @@ use kissj\Participant\DTO\ParticipantApiRoleDTO;
 use kissj\Participant\DTO\ParticipantApiRolesDTO;
 use kissj\Participant\DTO\ParticipantApiSubcampDTO;
 use kissj\Participant\DTO\ParticipantApiSubcampsDTO;
-use kissj\Translation\TranslatorFactory;
 use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 
@@ -24,7 +23,6 @@ class ParticipantApiController extends AbstractController
     public function __construct(
         private readonly ParticipantRepository $participantRepository,
         private readonly DealService $dealService,
-        private readonly TranslatorFactory $translatorFactory,
     ) {
     }
 
@@ -122,13 +120,11 @@ class ParticipantApiController extends AbstractController
     #[AcceptsApiClients(ApiClientType::Event)]
     public function deals(Response $response, Event $authorizedEvent): Response
     {
-        $czechNames = $this->translatorFactory->createCzechNames($authorizedEvent->getEventType());
-
         $deals = [];
         foreach ($this->dealService->getRolesByOfferedDeal($authorizedEvent) as $slug => $roles) {
             $deals[] = new ParticipantApiDealDTO(
                 $slug,
-                $czechNames->getDealName($slug),
+                $this->translator->trans('deal.' . $slug),
                 $this->participantRepository->findParticipantIdsWithoutDoneDeal($authorizedEvent, $slug, $roles),
             );
         }

@@ -22,6 +22,11 @@ readonly class ApiClientAuthenticator
     ) {
     }
 
+    public function acceptsApiClients(ServerRequestInterface $request): bool
+    {
+        return $this->getAcceptedTypes($request) !== [];
+    }
+
     public function authenticate(ServerRequestInterface $request): ApiClient
     {
         $acceptedTypes = $this->getAcceptedTypes($request);

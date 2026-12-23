@@ -12,7 +12,6 @@ use kissj\Authorization\DTO\ApiErrorDTO;
 use kissj\Deal\DealService;
 use kissj\Deal\ParticipantDeal;
 use kissj\Event\Event;
-use kissj\Event\EventType\EventType;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -43,7 +42,6 @@ use kissj\Programme\Image\ProgrammeImage;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
-use kissj\Translation\TranslatorFactory;
 use kissj\User\UserStatus;
 use LogicException;
 use OpenApi\Spec as OA;
@@ -62,7 +60,6 @@ class ProgrammeApiController extends AbstractController
         private readonly ProgrammeEnrolmentService $programmeEnrolmentService,
         private readonly ProgrammePlaceRepository $programmePlaceRepository,
         private readonly ProgrammeImageRepository $programmeImageRepository,
-        private readonly TranslatorFactory $translatorFactory,
         private readonly ParticipantRepository $participantRepository,
         private readonly DealService $dealService,
         private readonly TieCodeVisibility $tieCodeVisibility,
@@ -473,7 +470,7 @@ class ProgrammeApiController extends AbstractController
             $this->findPersonalCode($participant),
             $this->findEntryCode($participant),
             $this->presentGroup($participant),
-            $this->presentDeals($request, $participant, $user->event->getEventType()),
+            $this->presentDeals($request, $participant),
         );
     }
 
@@ -524,23 +521,16 @@ class ProgrammeApiController extends AbstractController
     /**
      * @return list<ProgrammeApiDealDTO>
      */
-    private function presentDeals(Request $request, Participant $participant, EventType $eventType): array
+    private function presentDeals(Request $request, Participant $participant): array
     {
-        $deals = $this->dealService->getOfferedDeals($participant, $this->getPublicBaseUrl($request));
-        if ($deals === []) {
-            return [];
-        }
-
-        $czechNames = $this->translatorFactory->createCzechNames($eventType);
-
         return array_map(
-            static fn (ParticipantDeal $deal): ProgrammeApiDealDTO => new ProgrammeApiDealDTO(
+            fn (ParticipantDeal $deal): ProgrammeApiDealDTO => new ProgrammeApiDealDTO(
                 $deal->slug,
-                $czechNames->getDealName($deal->slug),
+                $this->translator->trans('deal.' . $deal->slug),
                 $deal->isDone,
                 $deal->link,
             ),
-            $deals,
+            $this->dealService->getOfferedDeals($participant, $this->getPublicBaseUrl($request)),
         );
     }
 
@@ -549,19 +539,9 @@ class ProgrammeApiController extends AbstractController
      */
     private function presentSubcamps(Event $event): array
     {
-        $eventType = $event->getEventType();
-        $options = $eventType->getSubcampOptions();
-        if ($options === []) {
-            return [];
-        }
-
-        $czechNames = $this->translatorFactory->createCzechNames($eventType);
         $subcamps = [];
-        foreach ($options as $code => $labelKey) {
-            $subcamps[] = new ProgrammeApiSubcampDTO(
-                $code,
-                $czechNames->getName($labelKey, $code),
-            );
+        foreach ($event->getEventType()->getSubcampOptions() as $code => $labelKey) {
+            $subcamps[] = new ProgrammeApiSubcampDTO($code, $this->translator->trans($labelKey));
         }
 
         return $subcamps;

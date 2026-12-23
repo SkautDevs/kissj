@@ -7,7 +7,14 @@ namespace kissj\Api;
 use kissj\Middleware\DeviceSessionMiddleware;
 use OpenApi\Spec as OA;
 
-#[OA\Info(title: 'KISSJ API', version: '3.2.0')]
+#[OA\Info(
+    title: 'KISSJ API',
+    description: 'Texts for a person, such as names and the message of a refusal, come in the language of the'
+        . ' request: the best match of its Accept-Language header among the languages of the event its API key'
+        . ' belongs to, and the first language of the event when nothing matches or the header is missing.'
+        . ' A request without an API key gets Czech.',
+    version: '3.3.0',
+)]
 #[OA\Tag(name: 'event', description: 'Used by eventApp, the self-service app of event participants.')]
 #[OA\Tag(name: 'entry', description: 'Used by the entry app at the event gate.')]
 #[OA\Tag(name: 'vendor', description: 'Used by the security and medical scanners.')]

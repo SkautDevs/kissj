@@ -32,7 +32,7 @@ class LocalizationResolverMiddleware extends BaseMiddleware
     public function process(Request $request, ResponseHandler $handler): Response
     {
         // EventInfoMiddleware sets the event-scoped translator delegate for an event if present
-        if (!$this->tryGetEvent($request) instanceof Event) {
+        if (!$this->tryGetScopedEvent($request) instanceof Event) {
             $this->eventScope->resetToBase();
         }
 
@@ -78,7 +78,7 @@ class LocalizationResolverMiddleware extends BaseMiddleware
      */
     private function getAvailableLanguages(Request $request): array
     {
-        $event = $this->tryGetEvent($request);
+        $event = $this->tryGetScopedEvent($request);
 
         if ($event instanceof Event) {
             $availableLanguages = $event->getEventType()->getLanguages();

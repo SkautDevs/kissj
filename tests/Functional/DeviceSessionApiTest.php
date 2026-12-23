@@ -416,15 +416,17 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame([], $this->readSessionParticipant($app, $guest)['deals']);
     }
 
-    public function testDealNamesAreCzechWhateverTheRequestLanguage(): void
+    public function testDealNamesComeInTheLanguageTheRequestAsksFor(): void
     {
         $app = $this->getTestApp();
         $event = $this->authorizeObrokEvent($app);
         $ist = $this->createPaidIstOnEvent($app, $event, 'English');
 
-        $participant = $this->readSessionParticipant($app, $ist, 'en');
-
-        self::assertSame('Bezpečný skauting', $this->getOnlyDeal($participant)['name']);
+        self::assertSame('Safe From Harm', $this->getOnlyDeal($this->readSessionParticipant($app, $ist, 'en'))['name']);
+        self::assertSame(
+            'Bezpečný skauting',
+            $this->getOnlyDeal($this->readSessionParticipant($app, $ist, 'cs'))['name'],
+        );
     }
 
     public function testPatrolMemberReadsItsLeadersStatus(): void
@@ -874,6 +876,27 @@ class DeviceSessionApiTest extends AppTestCase
             'flash.warning.programmeNotPaid',
             '/v3/programme/' . $plain->id . '/withdraw',
             $token,
+        );
+    }
+
+    public function testRefusalMessageComesInTheLanguageTheRequestAsksFor(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::API_KEY);
+        $this->openProgrammeEnrolmentWindow($app, $event->slug);
+        $capped = $this->createProgramme($app, $event, $this->createSection($app, $event, false), capacity: 1);
+        $this->enrol($app, $capped, $this->createPaidIstOnEvent($app, $event, 'Takes the spot'));
+        $token = $this->createSession($app, $this->createPaidIstOnEvent($app, $event, 'Comes late'));
+        $request = $this->createApiRequest('/v3/programme/' . $capped->id . '/enrol', self::API_KEY, 'POST')
+            ->withHeader(self::SESSION_HEADER, $token)
+            ->withHeader('Accept-Language', 'en');
+
+        $response = $app->handle($request);
+
+        self::assertSame(
+            ['error' => 'full', 'message' => 'This programme is full.'],
+            $this->decodeJson($response),
         );
     }
 

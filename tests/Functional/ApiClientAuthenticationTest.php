@@ -10,12 +10,15 @@ use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
+use kissj\Middleware\ApiClientMiddleware;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
+use LogicException;
 use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Slim\App;
 use Slim\Routing\RouteContext;
 use Tests\AppTestCase;
@@ -141,6 +144,35 @@ class ApiClientAuthenticationTest extends AppTestCase
         $this->expectExceptionMessage('route accepts no api client');
 
         $this->getService($app, ApiClientAuthenticator::class)->authenticate($request);
+    }
+
+    public function testGuardRefusesARequestNobodyLookedForAClientOf(): void
+    {
+        $app = $this->getTestApp();
+        $handler = new class () implements RequestHandlerInterface {
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                throw new LogicException('the guard let the request through');
+            }
+        };
+        $this->expectLog(Level::Error, 'API client route has no AcceptsApiClients attribute');
+
+        $response = $this->getService($app, ApiClientMiddleware::class)
+            ->process($this->createApiRequest('/v3/entry/list', self::KEY), $handler);
+
+        $this->assertUnauthorized('route accepts no api client', $response);
+    }
+
+    public function testARouteThatAcceptsNoClientLooksForNone(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getSmallTestEvent($this->getService($app, EventRepository::class));
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Entry, self::KEY);
+
+        $response = $app->handle($this->createApiRequest('/v3/kissj/health', self::KEY));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], $this->getLoggedContexts('API client route has no AcceptsApiClients attribute'));
     }
 
     private function createEntryListRequest(): ServerRequestInterface

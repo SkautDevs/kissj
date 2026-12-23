@@ -27,6 +27,7 @@ use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Payment\Payment;
+use kissj\Translation\TranslatorFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -223,6 +224,35 @@ class EventTypeConsistencyTest extends AppTestCase
         }
 
         self::assertSame([], $missingKeys);
+    }
+
+    /**
+     * The API sends these names to eventApp, and a name that is missing would go out as its raw key.
+     *
+     * @param class-string<EventType> $eventTypeClass
+     */
+    #[DataProvider('provideEventTypes')]
+    public function testEveryDealAndSubcampHasANameInEveryLanguageOfTheEvent(string $eventTypeClass): void
+    {
+        $eventType = new $eventTypeClass();
+        $keys = array_values($eventType->getSubcampOptions());
+        foreach (ParticipantRole::cases() as $role) {
+            foreach ($eventType->getEventDeals($role) as $deal) {
+                $keys[] = 'deal.' . $deal->slug;
+            }
+        }
+        $translator = (new TranslatorFactory('cs', null, false))->createForEventType($eventType);
+
+        $nameless = [];
+        foreach (array_keys($eventType->getLanguages()) as $language) {
+            foreach (array_unique($keys) as $key) {
+                if ($translator->getCatalogue($language)->has($key) === false) {
+                    $nameless[] = $language . ': ' . $key;
+                }
+            }
+        }
+
+        self::assertSame([], $nameless, $eventTypeClass . ' offers a deal or a subcamp without a name');
     }
 
     /**

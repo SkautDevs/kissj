@@ -260,17 +260,52 @@ class ProgrammeApiTest extends AppTestCase
         self::assertSame(self::OBROK_SUBCAMPS, $body['subcamps']);
     }
 
-    public function testListSubcampsAreCzechWhateverTheRequestLanguage(): void
+    public function testListSubcampsComeInTheLanguageTheRequestAsksFor(): void
     {
         $app = $this->getTestApp();
         $event = $this->getObrokTestEvent($app);
         $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::OBROK_EVENT_API_KEY);
 
         $request = $this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY)
-            ->withQueryParams(['locale' => 'en'])
             ->withHeader('Accept-Language', 'en');
         $body = $this->decodeJson($app->handle($request));
 
+        self::assertSame(
+            [
+                ['code' => 'orange', 'name' => 'Orange'],
+                ['code' => 'green', 'name' => 'Green'],
+                ['code' => 'purple', 'name' => 'Purple'],
+                ['code' => 'white', 'name' => 'White'],
+            ],
+            $body['subcamps'],
+        );
+    }
+
+    public function testListSubcampsComeInTheEventsFirstLanguageWhenItOffersNoneOfTheAskedOnes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::OBROK_EVENT_API_KEY);
+
+        $request = $this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY)
+            ->withHeader('Accept-Language', 'de, fr;q=0.8');
+        $body = $this->decodeJson($app->handle($request));
+
+        self::assertSame(self::OBROK_SUBCAMPS, $body['subcamps']);
+    }
+
+    public function testAWrongKeyGetsNoEventAndTheNextRequestItsOwn(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getObrokTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::OBROK_EVENT_API_KEY);
+
+        $refused = $app->handle($this->createApiRequest('/v3/programme/list', 'not-a-key-of-any-event'));
+        $body = $this->decodeJson(
+            $app->handle($this->createApiRequest('/v3/programme/list', self::OBROK_EVENT_API_KEY)),
+        );
+
+        self::assertSame(401, $refused->getStatusCode());
         self::assertSame(self::OBROK_SUBCAMPS, $body['subcamps']);
     }
 

@@ -1,7 +1,11 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 3.2.0
+  description: >-
+    Texts for a person, such as names and the message of a refusal, come in the language of the request: the best match
+    of its Accept-Language header among the languages of the event its API key belongs to, and the first language of the
+    event when nothing matches or the header is missing. A request without an API key gets Czech.
+  version: 3.3.0
 paths:
   /v3/kissj/health:
     get:
@@ -921,7 +925,7 @@ components:
           description: 'Code of the refusal. Each operation lists its codes.'
         message:
           type: string
-          description: 'The refusal as a text for a person. Its language is not negotiated yet: for now it is Czech.'
+          description: 'The refusal as a text for a person, in the language of the request.'
       required:
         - error
         - message
@@ -1316,7 +1320,7 @@ components:
           description: 'Deal slug.'
         name:
           type: string
-          description: 'Czech name of the deal, whatever the language of the request.'
+          description: 'Name of the deal in the language of the request.'
         participantIds:
           type: array
           description: 'Identifiers of the participants who are offered the deal and have not finished it, ascending.'
@@ -1483,7 +1487,7 @@ components:
           description: 'Slug of the deal.'
         name:
           type: string
-          description: 'Czech name of the deal, whatever the language of the request.'
+          description: 'Name of the deal in the language of the request.'
         isDone:
           type: boolean
           description: 'True when the participant has finished the deal.'
@@ -1905,7 +1909,7 @@ components:
           description: 'Subcamp code, as in targetSubcamps.'
         name:
           type: string
-          description: 'Czech name of the subcamp whatever the language of the request, the code when it has none.'
+          description: 'Name of the subcamp in the language of the request.'
       required:
         - code
         - name

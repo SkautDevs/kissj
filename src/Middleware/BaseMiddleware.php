@@ -14,6 +14,10 @@ use Slim\Routing\RouteContext;
 
 abstract class BaseMiddleware implements MiddlewareInterface
 {
+    protected const string AUTHORIZED_EVENT_ATTRIBUTE = 'authorizedEvent';
+    protected const string API_CLIENT_ATTRIBUTE = 'apiClient';
+    protected const string API_CLIENT_REFUSAL_ATTRIBUTE = 'apiClientRefusal';
+
     public function __invoke(Request $request, RequestHandler $handler): Response
     {
         return $this->process($request, $handler);
@@ -52,6 +56,16 @@ abstract class BaseMiddleware implements MiddlewareInterface
         $event = $request->getAttribute('event');
 
         return $event;
+    }
+
+    /**
+     * The event the request is scoped to: the one in its address, or the one its API key authorizes.
+     */
+    protected function tryGetScopedEvent(Request $request): ?Event
+    {
+        $authorizedEvent = $request->getAttribute(self::AUTHORIZED_EVENT_ATTRIBUTE);
+
+        return $this->tryGetEvent($request) ?? ($authorizedEvent instanceof Event ? $authorizedEvent : null);
     }
 
     protected function tryGetUser(Request $request): ?User

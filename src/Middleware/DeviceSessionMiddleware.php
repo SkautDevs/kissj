@@ -32,7 +32,7 @@ class DeviceSessionMiddleware extends BaseMiddleware
         }
 
         $session = $this->deviceSessionRepository->findByTokenHash(DeviceSession::hashToken($token));
-        $authorizedEvent = $request->getAttribute('authorizedEvent');
+        $authorizedEvent = $request->getAttribute(self::AUTHORIZED_EVENT_ATTRIBUTE);
         if ($authorizedEvent instanceof Event === false) {
             throw new LogicException('Device session middleware runs without authorized event');
         }

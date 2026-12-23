@@ -4,31 +4,37 @@ declare(strict_types=1);
 
 namespace kissj\Middleware;
 
-use kissj\ApiClient\ApiClientAuthenticator;
+use kissj\ApiClient\ApiClient;
 use kissj\ApiClient\ApiClientRefusedException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\RequestHandlerInterface as ResponseHandler;
+use Psr\Log\LoggerInterface;
 
+/**
+ * Lets through only a request whose API key EventInfoMiddleware matched to a client the route accepts.
+ */
 class ApiClientMiddleware extends BaseMiddleware
 {
     public function __construct(
-        private readonly ApiClientAuthenticator $apiClientAuthenticator,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
     public function process(Request $request, ResponseHandler $handler): Response
     {
-        try {
-            $apiClient = $this->apiClientAuthenticator->authenticate($request);
-        } catch (ApiClientRefusedException $exception) {
-            return $this->createUnauthorizedResponse($exception->getMessage());
+        if ($request->getAttribute(self::API_CLIENT_ATTRIBUTE) instanceof ApiClient) {
+            return $handler->handle($request);
         }
 
-        return $handler->handle(
-            $request
-                ->withAttribute('authorizedEvent', $apiClient->event)
-                ->withAttribute('apiClient', $apiClient),
-        );
+        $refusal = $request->getAttribute(self::API_CLIENT_REFUSAL_ATTRIBUTE);
+        if ($refusal instanceof ApiClientRefusedException) {
+            return $this->createUnauthorizedResponse($refusal->getMessage());
+        }
+
+        // nobody looked for a client, because the route has no attribute that says which clients it accepts
+        $this->logger->error('API client route has no AcceptsApiClients attribute');
+
+        return $this->createUnauthorizedResponse('route accepts no api client');
     }
 }
