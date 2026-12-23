@@ -15,6 +15,7 @@ use kissj\Event\Event;
 use kissj\FlashMessages\MessageSeverity;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
@@ -71,6 +72,7 @@ class UpdatePaymentsTest extends TestCase
             Mockery::mock(TranslatorInterface::class),
             Mockery::mock(Logger::class),
             $metrics,
+            new EntryCodeVisibility(),
         );
         $userService = new UserService(
             Mockery::mock(LoginTokenRepository::class),

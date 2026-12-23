@@ -93,6 +93,8 @@ use kissj\Participant\Admin\AdminService;
 use kissj\Participant\Admin\AdminTroopController;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Admin\SubcampAssignmentService;
+use kissj\Participant\CancellationPolicy;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Guest\GuestRepository;
 use kissj\Participant\Ist\IstRepository;
 use kissj\Participant\ParticipantApiController;
@@ -265,6 +267,7 @@ class Settings
             ApiClientRepository::class => autowire(),
             ApiRefusalMiddleware::class => autowire(),
             BankPaymentRepository::class => autowire(),
+            CancellationPolicy::class => autowire(),
             CheckLeaderParticipants::class => autowire(),
             ChoosedRoleOnlyMiddleware::class => autowire(),
             ContentArbiterGuest::class => autowire(),
@@ -290,6 +293,7 @@ class Settings
             DevicePairingService::class => autowire(),
             DeviceSessionMiddleware::class => autowire(),
             DeviceSessionRepository::class => autowire(),
+            EntryCodeVisibility::class => autowire(),
             EntryController::class => autowire(),
             EventController::class => autowire(),
             EventInfoMiddleware::class => autowire(),

@@ -7,6 +7,7 @@ namespace kissj\Mailer;
 use kissj\Event\Event;
 use kissj\Event\EventType\Cej\EventTypeCej;
 use kissj\Participant\Gender;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
 use kissj\Payment\Payment;
 use kissj\Payment\QrCodeService;
@@ -28,6 +29,7 @@ readonly class Mailer
         private TranslatorInterface $translator,
         private LoggerInterface $logger,
         private Metrics $metrics,
+        private EntryCodeVisibility $entryCodeVisibility,
     ) {
     }
 
@@ -194,6 +196,7 @@ readonly class Mailer
             'payment-successful',
             [
                 'textPrefix' => $user->event->getEventType()->getPaidMailTranslationPrefix($participant),
+                'isEntryCodeShown' => $this->entryCodeVisibility->isShownTo($participant),
             ],
             embeds: $this->getEmbeddedQr($participant),
             participant: $participant,
@@ -209,6 +212,7 @@ readonly class Mailer
             'approved-without-payment',
             [
                 'participant' => $participant,
+                'isEntryCodeShown' => $this->entryCodeVisibility->isShownTo($participant),
             ],
             $this->getEmbeddedQr($participant),
             participant: $participant,
@@ -245,6 +249,9 @@ readonly class Mailer
             $participant->getUserButNotNull()->email,
             $this->translator->trans('email.payment-transfered-to-you.subject'),
             'payment-transfered-to-you',
+            [
+                'isEntryCodeShown' => $this->entryCodeVisibility->isShownTo($participant),
+            ],
             embeds: $this->getEmbeddedQr($participant),
             participant: $participant,
         );
@@ -361,6 +368,10 @@ readonly class Mailer
      */
     private function getEmbeddedQr(Participant $participant): array
     {
+        if ($this->entryCodeVisibility->isShownTo($participant) === false) {
+            return [];
+        }
+
         $qrCode = fopen(
             $this->qrCodeService->generateQrBase64FromString($participant->getQrParticipantInfoString()),
             'rb',

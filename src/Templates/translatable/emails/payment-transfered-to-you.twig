@@ -4,7 +4,7 @@
     <div class="text-center">
         <p>{{ 'email.payment-transfered-to-you.paidRegistrationReceived' | trans }}</p>
 
-        {% if event.getEventType.showParticipantInfoInMail %}
+        {% if isEntryCodeShown %}
             <p>{{ 'email.payment-successful.qrInfo' | trans }}</p>
             <img src="cid:qr_info" alt="QR participant info"/>
         {% endif %}

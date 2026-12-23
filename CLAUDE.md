@@ -97,6 +97,17 @@ needs no client key: the token is the only credential.
 - Metrics are counted in the service method that makes the change, never in a controller.
 - A service method must be callable from both the web and the API.
 
+**Policies:**
+- A rule that combines role, status or event type settings and is needed in two places lives in its own `*Policy` or
+  `*Visibility` class in the folder of its domain (`TieCodeVisibility`, `EntryCodeVisibility`,
+  `CancellationPolicy`).
+- The class answers one question, or one about an action and one about its undo. It is `readonly`, takes entities and
+  returns a `bool`, or a refusal reason when the caller must say why. It never writes, and it knows nothing about the
+  request or the presentation.
+- Controllers, emails and templates ask it and add no conditions of their own. A template gets the answer as a Twig
+  test or a variable.
+- Its test is a table with one row per case of the rule.
+
 **Refusals:**
 - A refused action throws `RefusalException` with a reason from the enum of its domain (`RefusalReason`). A reason
   gives its code, translation key, severity and HTTP status.

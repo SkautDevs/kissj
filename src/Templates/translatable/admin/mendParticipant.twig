@@ -72,7 +72,7 @@
         </div>
         <br/>
         {% include 'widgets/paymentList.twig' with {'payments': participant.getPayments} %}
-        {% if userStatus == 'cancelled' %}
+        {% if isUncancelOffered %}
             {% if canAccessRoute('admin-uncancel-participant') %}
                 <form
                         method="POST"
@@ -116,8 +116,7 @@
                     <br/>
                 {% endif %}
             {% endif %}
-            {% if participant is hasUser and participant is not PatrolLeader and participant is not TechnicalTeamLeader %}
-                {# PatrolParticipant shares the leader's user - cancelling would cancel the whole patrol #}
+            {% if isCancelOffered %}
                 {% if canAccessRoute('admin-cancel-participant') %}
                     <form
                             method="POST"

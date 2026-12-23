@@ -7,6 +7,7 @@ namespace Tests\Unit\User;
 use kissj\Event\Event;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\QrCodeService;
 use kissj\Telemetry\Metrics;
@@ -76,6 +77,7 @@ class UserServiceTest extends TestCase
             Mockery::mock(TranslatorInterface::class),
             Mockery::mock(Logger::class),
             $metrics,
+            new EntryCodeVisibility(),
         );
 
         return new UserService(

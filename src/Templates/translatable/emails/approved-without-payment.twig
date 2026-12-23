@@ -5,7 +5,7 @@
         <p>{{ 'email.approved-without-payment.approved' | trans }} {{ event.readableName }}!</p>
         <p>{{ 'email.approved-without-payment.noPayment' | trans }}</p>
 
-        {% if event.getEventType.showParticipantInfoInMail %}
+        {% if isEntryCodeShown %}
             <p>{{ 'email.payment-successful.qrInfo' | trans }}</p>
             <img src="cid:qr_info" alt="QR participant info"/>
         {% endif %}

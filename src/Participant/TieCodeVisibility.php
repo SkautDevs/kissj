@@ -14,6 +14,11 @@ readonly class TieCodeVisibility
 {
     public function isShownTo(Participant $participant): bool
     {
+        // a member registered by its leader has no dashboard that could show the code
+        if ($participant->hasOwnUser() === false) {
+            return false;
+        }
+
         return (
             $participant instanceof TroopLeader
             && $participant->getUserButNotNull()->status === UserStatus::Open

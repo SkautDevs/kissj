@@ -11,6 +11,8 @@ use kissj\Event\ContentArbiterIst;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Participant\CancellationPolicy;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Guest\Guest;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\ParticipantRepository;
@@ -122,6 +124,7 @@ class ParticipantServiceInvalidItemsTest extends TestCase
             Mockery::mock(TranslatorInterface::class),
             Mockery::mock(Logger::class),
             $metrics,
+            new EntryCodeVisibility(),
         );
 
         return new ParticipantService(
@@ -150,6 +153,7 @@ class ParticipantServiceInvalidItemsTest extends TestCase
                 Mockery::mock(LoggerInterface::class),
             ),
             Mockery::mock(PaymentRepository::class),
+            new CancellationPolicy(),
         );
     }
 }

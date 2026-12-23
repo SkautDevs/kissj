@@ -13,6 +13,11 @@ enum ParticipantRefusal: string implements RefusalReason
     case TroopParticipantsNotApproved = 'troopParticipantsNotApproved';
     case CannotReturnToApproval = 'cannotReturnToApproval';
     case NotWaitingForApproval = 'notWaitingForApproval';
+    case NotCancelled = 'notCancelled';
+    case CancelPatrolLeader = 'cancelPatrolLeader';
+    case CancelPatrolParticipant = 'cancelPatrolParticipant';
+    case CancelTechnicalTeamLeader = 'cancelTechnicalTeamLeader';
+    case CancelTechnicalTeamParticipant = 'cancelTechnicalTeamParticipant';
 
     public function code(): string
     {
@@ -26,6 +31,11 @@ enum ParticipantRefusal: string implements RefusalReason
             self::TroopParticipantsNotApproved => 'flash.warning.troopParticipantsNotApproved',
             self::CannotReturnToApproval => 'flash.warning.cannotReturnToApproval',
             self::NotWaitingForApproval => 'flash.warning.notWaitingForApproval',
+            self::NotCancelled => 'flash.warning.participantNotInCancelledStatus',
+            self::CancelPatrolLeader => 'flash.warning.cancelPatrolLeaderNotSupported',
+            self::CancelPatrolParticipant => 'flash.warning.cancelPatrolParticipantNotSupported',
+            self::CancelTechnicalTeamLeader => 'flash.warning.cancelTechnicalTeamLeaderNotSupported',
+            self::CancelTechnicalTeamParticipant => 'flash.warning.cancelTechnicalTeamParticipantNotSupported',
         };
     }
 

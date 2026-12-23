@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use kissj\Participant\TieCodeVisibility;
+use kissj\User\UserRepository;
 use kissj\User\UserStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AppTestCase;
@@ -56,6 +57,21 @@ class TieCodeVisibilityTest extends AppTestCase
         $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Paid);
         $member = $this->createParticipantWithStatus($app, 'tp', $event, $status);
         $this->tieToTroop($app, $member, $leader);
+
+        self::assertFalse(
+            $this->getService($app, TieCodeVisibility::class)->isShownTo($this->getFreshParticipant($app, $member)),
+        );
+    }
+
+    public function testTieCodeIsNotShownToAMemberRegisteredByItsLeader(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'korbo', 'tie-code-korbo');
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Vlk');
+        $leaderUser = $member->getUserButNotNull();
+        // the status in which a participant with its own user sees the code on an event with ticket transfer
+        $leaderUser->status = UserStatus::Approved;
+        $this->getService($app, UserRepository::class)->persist($leaderUser);
 
         self::assertFalse(
             $this->getService($app, TieCodeVisibility::class)->isShownTo($this->getFreshParticipant($app, $member)),

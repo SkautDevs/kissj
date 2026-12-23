@@ -9,6 +9,8 @@ use kissj\Event\ContentArbiterGuest;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Participant\CancellationPolicy;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Guest\Guest;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
@@ -163,6 +165,7 @@ class ParticipantServicePhoneTest extends TestCase
             Mockery::mock(TranslatorInterface::class),
             Mockery::mock(Logger::class),
             $metrics,
+            new EntryCodeVisibility(),
         );
 
         return new ParticipantService(
@@ -190,6 +193,7 @@ class ParticipantServicePhoneTest extends TestCase
                 Mockery::mock(LoggerInterface::class),
             ),
             Mockery::mock(PaymentRepository::class),
+            new CancellationPolicy(),
         );
     }
 }

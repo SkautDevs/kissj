@@ -17,7 +17,6 @@ use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\Patrol\PatrolsRoster;
 use kissj\Participant\Patrol\SinglePatrolRoster;
 use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
-use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
 use kissj\Participant\Troop\TroopParticipantRepository;
@@ -34,7 +33,6 @@ use kissj\User\UserLoginType;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
-use LogicException;
 
 readonly class ParticipantService
 {
@@ -50,6 +48,7 @@ readonly class ParticipantService
         private UserRepository $userRepository,
         private ProgrammeEnrolmentService $programmeEnrolmentService,
         private PaymentRepository $paymentRepository,
+        private CancellationPolicy $cancellationPolicy,
     ) {
     }
 
@@ -614,18 +613,14 @@ readonly class ParticipantService
         );
     }
 
+    /**
+     * @throws RefusalException
+     */
     public function cancelParticipant(Participant $participant): Participant
     {
-        if (
-            $participant instanceof PatrolLeader
-            || $participant instanceof PatrolParticipant
-            || $participant instanceof TechnicalTeamLeader
-            || $participant instanceof TechnicalTeamParticipant
-        ) {
-            // group members share the leader's user - cancelling would flip the whole group
-            throw new LogicException(
-                'Cancelling patrol or technical team roles is not supported - it would cancel the whole group',
-            );
+        $refusal = $this->cancellationPolicy->findCancelRefusal($participant);
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
         }
 
         $this->participantRepository->transactional(
@@ -639,10 +634,16 @@ readonly class ParticipantService
         return $participant;
     }
 
+    /**
+     * @throws RefusalException
+     */
     public function uncancelParticipant(Participant $participant): Participant
     {
-        // deliberately no patrol-role guard: uncancelling via a patrol participant is the
-        // admin recovery path that restores a whole accidentally cancelled patrol
+        $refusal = $this->cancellationPolicy->findUncancelRefusal($participant);
+        if ($refusal !== null) {
+            throw new RefusalException($refusal);
+        }
+
         $this->userService->setUserPaid($participant->getUserButNotNull());
 
         return $participant;

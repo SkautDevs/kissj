@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Functional;
 
 use ArrayObject;
+use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Participant\CancellationPolicy;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolLeader;
@@ -22,7 +24,6 @@ use kissj\Telemetry\Metrics;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
-use LogicException;
 use RuntimeException;
 use Slim\App;
 use Tests\AppTestCase;
@@ -102,6 +103,7 @@ class CancelPatrolParticipantTest extends AppTestCase
             $this->getService($app, UserRepository::class),
             $this->getService($app, ProgrammeEnrolmentService::class),
             $this->getService($app, PaymentRepository::class),
+            new CancellationPolicy(),
         );
 
         try {
@@ -123,7 +125,7 @@ class CancelPatrolParticipantTest extends AppTestCase
         $participantService = $this->getService($app, ParticipantService::class);
         [, $patrolParticipant] = $this->makePatrol($app);
 
-        $this->expectException(LogicException::class);
+        $this->expectException(RefusalException::class);
         $participantService->cancelParticipant($patrolParticipant);
     }
 
@@ -133,7 +135,7 @@ class CancelPatrolParticipantTest extends AppTestCase
         $participantService = $this->getService($app, ParticipantService::class);
         [$patrolLeader] = $this->makePatrol($app);
 
-        $this->expectException(LogicException::class);
+        $this->expectException(RefusalException::class);
         $participantService->cancelParticipant($patrolLeader);
     }
 

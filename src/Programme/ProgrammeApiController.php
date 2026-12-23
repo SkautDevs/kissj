@@ -13,6 +13,7 @@ use kissj\Deal\DealService;
 use kissj\Deal\ParticipantDeal;
 use kissj\Event\Event;
 use kissj\Event\EventType\EventType;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
@@ -43,7 +44,6 @@ use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Translation\TranslatorFactory;
-use kissj\User\User;
 use kissj\User\UserStatus;
 use LogicException;
 use OpenApi\Spec as OA;
@@ -66,6 +66,7 @@ class ProgrammeApiController extends AbstractController
         private readonly ParticipantRepository $participantRepository,
         private readonly DealService $dealService,
         private readonly TieCodeVisibility $tieCodeVisibility,
+        private readonly EntryCodeVisibility $entryCodeVisibility,
     ) {
     }
 
@@ -470,7 +471,7 @@ class ProgrammeApiController extends AbstractController
             $participant->getGroupSubcamp(),
             $this->presentStatus($user->status),
             $this->findPersonalCode($participant),
-            $this->findEntryCode($participant, $user),
+            $this->findEntryCode($participant),
             $this->presentGroup($participant),
             $this->presentDeals($request, $participant, $user->event->getEventType()),
         );
@@ -488,15 +489,12 @@ class ProgrammeApiController extends AbstractController
 
     private function findPersonalCode(Participant $participant): ?string
     {
-        // a member registered by its leader has no dashboard that could show the code
-        return $participant->hasOwnUser() && $this->tieCodeVisibility->isShownTo($participant)
-            ? $participant->tieCode
-            : null;
+        return $this->tieCodeVisibility->isShownTo($participant) ? $participant->tieCode : null;
     }
 
-    private function findEntryCode(Participant $participant, User $user): ?string
+    private function findEntryCode(Participant $participant): ?string
     {
-        return $user->status === UserStatus::Paid && $user->event->getEventType()->showParticipantInfoInMail()
+        return $this->entryCodeVisibility->isShownTo($participant)
             ? $participant->getQrParticipantInfoString()
             : null;
     }

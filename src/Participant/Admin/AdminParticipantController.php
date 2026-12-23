@@ -6,14 +6,11 @@ namespace kissj\Participant\Admin;
 
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
-use kissj\Participant\Patrol\PatrolLeader;
-use kissj\Participant\Patrol\PatrolParticipant;
-use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
-use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\Troop\TroopParticipant;
 use kissj\AbstractController;
 use kissj\Deal\DealService;
 use kissj\Event\Event;
+use kissj\Participant\CancellationPolicy;
 use kissj\Participant\ParticipantFileService;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
@@ -33,6 +30,7 @@ class AdminParticipantController extends AbstractController
         private readonly AdminService $adminService,
         private readonly SubcampAssignmentService $subcampAssignmentService,
         private readonly DealService $dealService,
+        private readonly CancellationPolicy $cancellationPolicy,
     ) {
     }
 
@@ -264,21 +262,8 @@ class AdminParticipantController extends AbstractController
         int $participantId,
     ): Response {
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
-
-        if ($participant instanceof PatrolLeader) {
-            $this->flashMessages->warning('flash.warning.cancelPatrolLeaderNotSupported');
-        } elseif ($participant instanceof PatrolParticipant) {
-            // a patrol participant has no own user - cancelling would flip the patrol leader's
-            // shared user to cancelled and hide the whole patrol from the entry app
-            $this->flashMessages->warning('flash.warning.cancelPatrolParticipantNotSupported');
-        } elseif ($participant instanceof TechnicalTeamLeader) {
-            $this->flashMessages->warning('flash.warning.cancelTechnicalTeamLeaderNotSupported');
-        } elseif ($participant instanceof TechnicalTeamParticipant) {
-            $this->flashMessages->warning('flash.warning.cancelTechnicalTeamParticipantNotSupported');
-        } else {
-            $this->participantService->cancelParticipant($participant);
-            $this->flashMessages->success('flash.success.participantCancelled');
-        }
+        $this->participantService->cancelParticipant($participant);
+        $this->flashMessages->success('flash.success.participantCancelled');
 
         return $this->redirect(
             $request,
@@ -298,17 +283,8 @@ class AdminParticipantController extends AbstractController
         int $participantId,
     ): Response {
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
-
-        if ($participant->getUserButNotNull()->status !== UserStatus::Cancelled) {
-            $this->flashMessages->warning('flash.warning.participantNotInCancelledStatus');
-        } elseif ($participant instanceof PatrolLeader) {
-            $this->flashMessages->warning('flash.warning.cancelPatrolLeaderNotSupported');
-        } elseif ($participant instanceof TechnicalTeamLeader) {
-            $this->flashMessages->warning('flash.warning.cancelTechnicalTeamLeaderNotSupported');
-        } else {
-            $this->participantService->uncancelParticipant($participant);
-            $this->flashMessages->success('flash.success.participantUncancelled');
-        }
+        $this->participantService->uncancelParticipant($participant);
+        $this->flashMessages->success('flash.success.participantUncancelled');
 
         return $this->redirect(
             $request,
@@ -337,6 +313,8 @@ class AdminParticipantController extends AbstractController
                 'participant' => $participant,
                 'ca' => $event->eventType->getContentArbiterForRole($participant->getRoleOrFail()),
                 'deals' => $this->dealService->getDealsForAdmin($participant, $this->getPublicBaseUrl($request)),
+                'isCancelOffered' => $this->cancellationPolicy->findCancelRefusal($participant) === null,
+                'isUncancelOffered' => $this->cancellationPolicy->findUncancelRefusal($participant) === null,
             ],
         );
     }

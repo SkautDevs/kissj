@@ -4,7 +4,7 @@
     <div class="text-center">
         <p>{{ (textPrefix ~ '.received') | trans }} {{ event.readableName }}{{ (textPrefix ~ '.thanks') | trans }}</p>
 
-        {% if event.getEventType.showParticipantInfoInMail %}
+        {% if isEntryCodeShown %}
             <p>{{ (textPrefix ~ '.qrInfo') | trans }}</p>
             <img src="cid:qr_info" alt="QR participant info"/>
         {% endif %}

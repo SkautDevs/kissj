@@ -9,6 +9,7 @@ use kissj\BankPayment\Banks;
 use kissj\BankPayment\BankServiceProvider;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\QrCodeService;
@@ -35,6 +36,7 @@ class PaymentServiceTest extends TestCase
             Mockery::mock(TranslatorInterface::class),
             Mockery::mock(Logger::class),
             $metrics,
+            new EntryCodeVisibility(),
         );
         $paymentService = new PaymentServiceExposed(
             new BankServiceProvider(

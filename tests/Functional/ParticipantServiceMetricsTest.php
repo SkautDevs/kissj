@@ -7,6 +7,7 @@ namespace Tests\Functional;
 use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Participant\CancellationPolicy;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Troop\TroopParticipantRepository;
@@ -199,6 +200,7 @@ class ParticipantServiceMetricsTest extends AppTestCase
             $this->getService($app, UserRepository::class),
             $this->getService($app, ProgrammeEnrolmentService::class),
             $this->getService($app, PaymentRepository::class),
+            new CancellationPolicy(),
         );
     }
 }

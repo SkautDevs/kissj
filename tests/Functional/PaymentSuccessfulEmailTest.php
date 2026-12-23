@@ -10,6 +10,7 @@ use kissj\Mailer\Mailer;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Translation\CurrentTranslator;
+use kissj\User\UserStatus;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -104,7 +105,7 @@ class PaymentSuccessfulEmailTest extends AppTestCase
             $this->getService($app, CurrentTranslator::class)->setLocale($locale);
         }
 
-        $created = $this->createParticipantWithRole($container, $role, $event);
+        $created = $this->createParticipantWithStatus($app, $role, $event, UserStatus::Paid);
         $created->gender = 'man';
         $participantRepository = $this->getService($app, ParticipantRepository::class);
         $participantRepository->persist($created);
