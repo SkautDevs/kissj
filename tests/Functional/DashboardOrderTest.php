@@ -23,6 +23,9 @@ use Tests\AppTestCase;
 
 class DashboardOrderTest extends AppTestCase
 {
+    private const string APP_BUTTON = '#<a class="btn" href="https://app\.example\.org/navigamus37/" target="_blank"'
+        . ' rel="noopener">\s*Zobrazit programy v aplikaci akce\s*</a>#';
+
     /**
      * @param list<string> $expectedOrder
      */
@@ -205,7 +208,67 @@ class DashboardOrderTest extends AppTestCase
         self::assertStringContainsString($line, $this->cardBody($this->renderDashboardBody($ist), 'devicePairing'));
     }
 
-    public function testMyProgrammesIsAListOnly(): void
+    public function testThePairingCardLinksTheAppBeforeAnyDeviceIsPaired(): void
+    {
+        $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-first-key');
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+
+        $card = $this->cardBody($this->renderDashboardBody($ist), 'devicePairing');
+
+        self::assertStringNotContainsString('<details', $card);
+        self::assertSame(1, preg_match_all(self::APP_BUTTON, $card));
+    }
+
+    public function testMyProgrammesLinksTheApp(): void
+    {
+        $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-list-link-key');
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->enrol($app, $event, $ist);
+
+        $card = $this->cardBody($this->renderDashboardBody($ist), 'dashboardProgrammes');
+
+        self::assertStringContainsString('dashboard order workshop', $card);
+        self::assertSame(1, preg_match_all(self::APP_BUTTON, $card));
+    }
+
+    public function testNoAppLinkWithoutAnAppAddress(): void
+    {
+        $this->setEnv('EVENT_APP_URL', '');
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, 'dashboard-no-address-key');
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->enrol($app, $event, $ist);
+
+        $body = $this->renderDashboardBody($ist);
+
+        foreach (['devicePairing', 'dashboardProgrammes'] as $id) {
+            self::assertStringNotContainsString('<a ', $this->cardBody($body, $id));
+        }
+    }
+
+    public function testNoAppLinkWithoutAnEventAppClient(): void
+    {
+        $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->enrol($app, $event, $ist);
+
+        $body = $this->renderDashboardBody($ist);
+
+        self::assertStringContainsString('id="dashboardProgrammes"', $body);
+        self::assertStringNotContainsString('id="devicePairing"', $body);
+        self::assertStringNotContainsString('app.example.org', $body);
+    }
+
+    public function testMyProgrammesHasNothingButTheListAndTheAppLink(): void
     {
         $this->setEnv('EVENT_APP_URL', 'https://app.example.org/');
         $app = $this->getTestApp();
@@ -220,7 +283,8 @@ class DashboardOrderTest extends AppTestCase
 
         $card = $this->cardBody($this->renderDashboardBody($ist), 'dashboardProgrammes');
         self::assertStringContainsString('dashboard order workshop', $card);
-        self::assertStringNotContainsString('<a ', $card);
+        self::assertSame(1, substr_count($card, '<a '));
+        self::assertStringNotContainsString('<form', $card);
     }
 
     public function testPaymentCardHoldsPaymentReceiptAndTransfer(): void

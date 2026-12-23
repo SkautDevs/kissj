@@ -41,6 +41,22 @@ class ContentSecurityPolicyTest extends TestCase
         );
     }
 
+    public function testPolicyWithDataImagesDiffersOnlyInTheImageSources(): void
+    {
+        $request = $this->createRequest('http://kissj.net/v2/event/x/participant/appLogin');
+        $policy = $this->createPolicyWithDsn();
+
+        self::assertSame(
+            str_replace(
+                "img-src 'self' https://is.skaut.cz/;",
+                "img-src 'self' https://is.skaut.cz/ data:;",
+                $policy->getHeaderValue($request),
+            ),
+            $policy->getHeaderValueWithDataImages($request),
+        );
+        self::assertStringContainsString(' data:;', $policy->getHeaderValueWithDataImages($request));
+    }
+
     public function testPolicyHasNoReportDirectiveForALoginTokenInTheUrl(): void
     {
         $request = $this->createRequest('http://kissj.net/v2/event/x/login?ot_token=fishy-yale-expensive-jake');

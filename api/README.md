@@ -22,10 +22,10 @@ accepts, any other key gives 401. The route `entry` (`POST /v3/entry/code/{entry
 the event of the entry key. Only `medicalKey` fills the health fields of the vendor lookup.
 
 Operations that act for one participant also need `deviceSession`: a device session token in the header
-`X-Kissj-Device-Session`, sent together with the `eventKey`. eventApp gets the token by pairing a device, see the
-flow below. The token belongs to one participant. It stays valid for six months after its last use, until it is
-revoked, the participant is cancelled or the event has no current eventApp client. The image routes of programmes are
-tagged `event` but need no credential: the random filename is the capability.
+`X-Kissj-Device-Session`, sent together with the `eventKey`. eventApp gets the token by pairing a device or by trading
+a login token, see the two flows below. The token belongs to one participant. It stays valid for six months after its
+last use, until it is revoked, the participant is cancelled or the event has no current eventApp client. The image
+routes of programmes are tagged `event` but need no credential: the random filename is the capability.
 
 ## Conventions
 
@@ -56,6 +56,20 @@ Device pairing in eventApp:
 4. If the answer is `expired`, start a new pairing.
 5. When the participant logs out, call `device-api-session-revoke`. A 401 on a session call with a valid
    `eventKey` means the session has ended.
+
+Login by a KISSJ address in eventApp:
+
+1. The participant logs in to KISSJ and asks on the dashboard for a one-time address of eventApp. KISSJ shows it as
+   a QR code and a button. The address is `prihlaseni?kod=<login token>` under the address of the event in eventApp.
+2. The phone opens the address. Show a page with one button and use the token only once the participant taps it: a link
+   preview or a prefetch must not use the token up.
+3. Call `device-api-login-exchange` with the token from the address. If the answer is `approved`, keep its session
+   token on the server and send it as `deviceSession` from then on, the same as after a pairing.
+4. If the answer is `expired`, the token is unknown, used, older than five minutes or of another event, or the
+   participant may no longer use eventApp. The participant opens a new address in KISSJ or pairs the device. A lost
+   `approved` answer is not repeated.
+5. The login token is a secret: keep it out of logs and error reports. A malformed one answers 400 with the plain text
+   `Invalid loginToken`.
 
 Programme enrolment in eventApp:
 

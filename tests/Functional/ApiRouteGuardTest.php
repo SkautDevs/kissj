@@ -76,6 +76,7 @@ class ApiRouteGuardTest extends AppTestCase
         'device-api-pairing-start' => 'event',
         'device-api-pairing-poll' => 'event',
         'device-api-session-revoke' => 'event',
+        'device-api-login-exchange' => 'event',
         'admin-change-note' => 'adminSession',
         'admin-approve-json' => 'adminSession',
         'admin-confirm-payment-json' => 'adminSession',

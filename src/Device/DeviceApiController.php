@@ -22,6 +22,7 @@ class DeviceApiController extends AbstractController
 {
     public function __construct(
         private readonly DevicePairingService $devicePairingService,
+        private readonly DeviceLoginService $deviceLoginService,
     ) {
     }
 
@@ -140,8 +141,72 @@ class DeviceApiController extends AbstractController
     public function pairingPoll(Request $request, Response $response, Event $authorizedEvent): Response
     {
         $deviceCode = $this->getParsedJsonFromBody($request)['deviceCode'] ?? null;
-        $result = $this->devicePairingService->poll(is_string($deviceCode) ? $deviceCode : '', $authorizedEvent);
 
+        return $this->getPollResponse(
+            $response,
+            $this->devicePairingService->poll(is_string($deviceCode) ? $deviceCode : '', $authorizedEvent),
+        );
+    }
+
+    #[OA\Operation\Post(
+        path: '/v3/device/login/exchange',
+        operationId: 'device-api-login-exchange',
+        summary: 'Trades the one-time login token of a participant for a device session.',
+        description: 'The login token comes from the address that the participant opened from the KISSJ dashboard. It'
+            . ' works once and for 5 minutes, and a lost approved answer is not repeated.',
+        tags: ['event'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\Schema(
+                properties: [
+                    new OA\Property(property: 'loginToken', schema: new OA\Schema(
+                        description: 'Login token from the address of the app. It is a secret until it is used or'
+                            . ' expires.',
+                        type: 'string',
+                        pattern: '^[0-9a-f]{64}$',
+                    )),
+                ],
+                required: ['loginToken'],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Approved with the device session token, or expired when the token is unknown, used, older'
+                    . ' than 5 minutes, of another event, or its participant may no longer use the app.',
+                content: new OA\Schema(type: 'object', oneOf: [
+                    new OA\Schema(ref: DeviceApiPairingStatusDTO::class),
+                    new OA\Schema(ref: DeviceApiPairingApprovedDTO::class),
+                ]),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'The loginToken is missing or is not 64 lowercase hexadecimal characters.',
+                content: new OA\MediaType(
+                    mediaType: 'text/plain',
+                    schema: new OA\Schema(type: 'string'),
+                    example: 'Invalid loginToken',
+                ),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
+    #[AcceptsApiClients(ApiClientType::Event)]
+    public function loginExchange(Request $request, Response $response, Event $authorizedEvent): Response
+    {
+        $loginToken = $this->getParsedJsonFromBody($request)['loginToken'] ?? null;
+        if (is_string($loginToken) === false || preg_match('/^[0-9a-f]{64}$/D', $loginToken) !== 1) {
+            $response->getBody()->write('Invalid loginToken');
+
+            return $response->withStatus(400)->withHeader('Content-Type', 'text/plain');
+        }
+
+        return $this->getPollResponse($response, $this->deviceLoginService->exchange($loginToken, $authorizedEvent));
+    }
+
+    private function getPollResponse(Response $response, DevicePairingPollResult $result): Response
+    {
         if ($result->status !== DevicePairingPollStatus::Approved) {
             return $this->getResponseWithJson($response, new DeviceApiPairingStatusDTO($result->status->value));
         }

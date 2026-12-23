@@ -59,11 +59,12 @@ class ProgrammeParticipantFlowTest extends AppTestCase
         $body = (string)$app->handle($this->createRequest(self::DASHBOARD_PATH))->getBody();
 
         self::assertStringContainsString('widget link workshop', $body);
-        self::assertStringNotContainsString('<a ', $this->cardBody($body, 'dashboardProgrammes'));
-        self::assertStringContainsString(
-            'href="https://app.example.org/test-event-slug/"',
-            $this->cardBody($body, 'devicePairing'),
-        );
+        foreach (['dashboardProgrammes', 'devicePairing'] as $id) {
+            self::assertStringContainsString(
+                'href="https://app.example.org/test-event-slug/"',
+                $this->cardBody($body, $id),
+            );
+        }
     }
 
     public function testDashboardWidgetHasNoButtonWithoutEventAppUrl(): void

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 3.1.0
+  version: 3.2.0
 paths:
   /v3/kissj/health:
     get:
@@ -157,6 +157,52 @@ paths:
                 oneOf:
                   - { $ref: '#/components/schemas/DeviceApiPairingStatusDTO' }
                   - { $ref: '#/components/schemas/DeviceApiPairingApprovedDTO' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/device/login/exchange:
+    post:
+      tags:
+        - event
+      summary: 'Trades the one-time login token of a participant for a device session.'
+      description: >-
+        The login token comes from the address that the participant opened from the KISSJ dashboard. It works once and
+        for 5 minutes, and a lost approved answer is not repeated.
+      operationId: device-api-login-exchange
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                loginToken:
+                  type: string
+                  description: 'Login token from the address of the app. It is a secret until it is used or expires.'
+                  pattern: '^[0-9a-f]{64}$'
+              required:
+                - loginToken
+        required: true
+      responses:
+        '200':
+          description: >-
+            Approved with the device session token, or expired when the token is unknown, used, older than 5 minutes, of
+            another event, or its participant may no longer use the app.
+          content:
+            application/json:
+              schema:
+                type: object
+                oneOf:
+                  - { $ref: '#/components/schemas/DeviceApiPairingStatusDTO' }
+                  - { $ref: '#/components/schemas/DeviceApiPairingApprovedDTO' }
+        '400':
+          description: 'The loginToken is missing or is not 64 lowercase hexadecimal characters.'
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: 'Invalid loginToken'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -1896,9 +1942,10 @@ components:
       type: apiKey
       description: >-
         Device session token of one participant, sent together with eventKey. eventApp gets it by pairing a device:
-        device-api-pairing-poll returns it once the participant approves the pairing. It stays valid for six months
-        after its last use, until it is revoked, the participant is cancelled or the event has no current eventApp
-        client.
+        device-api-pairing-poll returns it once the participant approves the pairing, or by trading a one-time login
+        token: device-api-login-exchange returns it for the token from the address KISSJ shows the participant. It stays
+        valid for six months after its last use, until it is revoked, the participant is cancelled or the event has no
+        current eventApp client.
       name: X-Kissj-Device-Session
       in: header
 tags:

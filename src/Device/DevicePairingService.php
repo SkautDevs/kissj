@@ -194,6 +194,21 @@ readonly class DevicePairingService
         );
     }
 
+    /** Gives the session a new token, a token it had before stops working */
+    public function issueSession(
+        DeviceSession $session,
+        Participant $participant,
+        DateTimeInterface $now,
+    ): DevicePairingPollResult {
+        $sessionToken = DevicePairingCodes::generateSessionToken();
+        $session->participant = $participant;
+        $session->tokenHash = DeviceSession::hashToken($sessionToken);
+        $session->extend($now);
+        $this->deviceSessionRepository->persist($session);
+
+        return DevicePairingPollResult::approved($sessionToken, $session->expiresAt);
+    }
+
     private function findPendingByEnteredCode(
         string $entered,
         Event $event,
@@ -272,20 +287,17 @@ readonly class DevicePairingService
 
         return match ($pairing->status) {
             DevicePairingStatus::Pending => DevicePairingPollResult::withoutSession(DevicePairingPollStatus::Pending),
-            DevicePairingStatus::Approved, DevicePairingStatus::Consumed => $this->issueSession($pairing, $now),
+            DevicePairingStatus::Approved, DevicePairingStatus::Consumed => $this->consumePairing($pairing, $now),
             DevicePairingStatus::Replaced => DevicePairingPollResult::withoutSession(DevicePairingPollStatus::Expired),
         };
     }
 
-    private function issueSession(DevicePairing $pairing, DateTimeInterface $now): DevicePairingPollResult
+    private function consumePairing(DevicePairing $pairing, DateTimeInterface $now): DevicePairingPollResult
     {
-        $sessionToken = DevicePairingCodes::generateSessionToken();
         $session = $pairing->deviceSession ?? new DeviceSession();
-        $session->participant = $pairing->participant
+        $participant = $pairing->participant
             ?? throw new LogicException('Approved device pairing has no participant');
-        $session->tokenHash = DeviceSession::hashToken($sessionToken);
-        $session->extend($now);
-        $this->deviceSessionRepository->persist($session);
+        $result = $this->issueSession($session, $participant, $now);
 
         if ($pairing->status === DevicePairingStatus::Approved) {
             $pairing->status = DevicePairingStatus::Consumed;
@@ -294,7 +306,7 @@ readonly class DevicePairingService
         $pairing->deviceSession = $session;
         $this->devicePairingRepository->persist($pairing);
 
-        return DevicePairingPollResult::approved($sessionToken, $session->expiresAt);
+        return $result;
     }
 
     private function drawFreeUserCode(Event $event, DateTimeInterface $now): string

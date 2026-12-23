@@ -1,0 +1,15 @@
+{% extends "_layout.twig" %}
+
+{% block content %}
+    <div class="card">
+        <h2>{{ 'device.login.pageTitle'|trans }}</h2>
+        <p>{{ 'device.login.scan'|trans }}</p>
+        <p><img src="{{ loginQrCode }}" alt="{{ 'device.login.qrAlt'|trans }}"></p>
+        <p>
+            <a class="btn" href="{{ loginUrl }}" target="_blank" rel="noopener">{{ 'device.login.open'|trans }}</a>
+        </p>
+        <p>{{ 'device.login.validity'|trans }}</p>
+        <a href="{{ url_for('dashboard', {eventSlug: event.slug}) }}"
+           class="btn btn-grey btn-small">{{ 'device.login.back'|trans }}</a>
+    </div>
+{% endblock %}

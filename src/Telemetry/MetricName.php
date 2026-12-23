@@ -8,6 +8,9 @@ enum MetricName: string
 {
     case EmailsSent = 'emails.sent';
 
+    case LoginTokensCreated = 'login_tokens.created';
+    case LoginTokensExchanged = 'login_tokens.exchanged';
+
     case PairingsApproved = 'pairings.approved';
     case PairingsPurged = 'pairings.purged';
     case PairingsRefused = 'pairings.refused';

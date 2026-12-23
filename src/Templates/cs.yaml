@@ -919,6 +919,15 @@ device:
         cardText: "Programy a přihlašování na ně najdeš v %app%. Otevři ji a zadej sem kód, který ti ukáže:"
         codeFormat: "šest číslic"
         submit: "Propojit"
+    login:
+        cardText: "Nebo telefon přihlas rovnou: vytvoř si jednorázový QR kód a naskenuj ho telefonem."
+        submit: "Přihlásit telefon QR kódem"
+        pageTitle: "Přihlášení do aplikace akce"
+        scan: "Naskenuj kód telefonem. Když tohle čteš na telefonu, klepni na tlačítko."
+        qrAlt: "QR kód pro přihlášení telefonu"
+        open: "Otevřít v appce"
+        validity: "Kód platí 5 minut a jde použít jen jednou."
+        back: "Zpět na přehled"
 flash:
     info:
         participantDeleted: "Účastník byl smazán"

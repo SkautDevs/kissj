@@ -7,7 +7,7 @@ namespace kissj\Api;
 use kissj\Middleware\DeviceSessionMiddleware;
 use OpenApi\Spec as OA;
 
-#[OA\Info(title: 'KISSJ API', version: '3.1.0')]
+#[OA\Info(title: 'KISSJ API', version: '3.2.0')]
 #[OA\Tag(name: 'event', description: 'Used by eventApp, the self-service app of event participants.')]
 #[OA\Tag(name: 'entry', description: 'Used by the entry app at the event gate.')]
 #[OA\Tag(name: 'vendor', description: 'Used by the security and medical scanners.')]
@@ -31,7 +31,9 @@ use OpenApi\Spec as OA;
 )]
 #[OA\Security\Scheme\ApiKey(
     description: 'Device session token of one participant, sent together with eventKey. eventApp gets it by'
-        . ' pairing a device: device-api-pairing-poll returns it once the participant approves the pairing.'
+        . ' pairing a device: device-api-pairing-poll returns it once the participant approves the pairing,'
+        . ' or by trading a one-time login token: device-api-login-exchange returns it for the token from the'
+        . ' address KISSJ shows the participant.'
         . ' It stays valid for six months after its last use, until it is revoked, the participant is cancelled'
         . ' or the event has no current eventApp client.',
     name: DeviceSessionMiddleware::HEADER,

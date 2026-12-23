@@ -7,6 +7,7 @@ namespace kissj\Orm;
 use kissj\ApiClient\ApiClient;
 use kissj\BankPayment\BankPayment;
 use kissj\Deal\Deal;
+use kissj\Device\DeviceLoginToken;
 use kissj\Device\DevicePairing;
 use kissj\Device\DevicePairingAttempt;
 use kissj\Device\DeviceSession;
@@ -130,6 +131,9 @@ class Mapper implements IMapper
 
             case 'device_session':
                 return DeviceSession::class;
+
+            case 'device_login_token':
+                return DeviceLoginToken::class;
 
             case 'device_pairing_attempt':
                 return DevicePairingAttempt::class;

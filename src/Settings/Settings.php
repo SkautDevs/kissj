@@ -20,6 +20,8 @@ use kissj\BankPayment\FioBankReaderFactory;
 use kissj\BankPayment\TatraBankPaymentService;
 use kissj\Deal\DealService;
 use kissj\Device\DeviceApiController;
+use kissj\Device\DeviceLoginService;
+use kissj\Device\DeviceLoginTokenRepository;
 use kissj\Device\DevicePairingAttemptRepository;
 use kissj\Device\DevicePairingController;
 use kissj\Device\DevicePairingRepository;
@@ -279,6 +281,8 @@ class Settings
             CrossSiteRequestMiddleware::class => autowire(),
             DealService::class => autowire(),
             DeviceApiController::class => autowire(),
+            DeviceLoginService::class => autowire(),
+            DeviceLoginTokenRepository::class => autowire(),
             DevicePairingAllowedOnlyMiddleware::class => autowire(),
             DevicePairingAttemptRepository::class => autowire(),
             DevicePairingController::class => autowire(),

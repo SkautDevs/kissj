@@ -21,6 +21,7 @@ use Sentry\Tracing\TransactionContext;
 class UrlRedactorTest extends TestCase
 {
     private const string FIO_TOKEN = 'Ab3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9h';
+    private const string LOGIN_TOKEN = '5f1e0d9c8b7a69785f1e0d9c8b7a69785f1e0d9c8b7a69785f1e0d9c8b7a6978';
     private const string ENTRY_CODE = '0b1c7a52-6f0e-4c58-9d3e-2a4b8c1d9e77';
     private const string FIO_URL = 'https://fioapi.fio.cz/v1/rest/last/' . self::FIO_TOKEN . '/transactions.json';
 
@@ -437,6 +438,168 @@ class UrlRedactorTest extends TestCase
         );
     }
 
+    #[DataProvider('secretBodyKeys')]
+    public function testScrubsTheDeviceSecretsFromADecodedRequestBody(string $key): void
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => [$key => self::LOGIN_TOKEN, 'tshirtSize' => 'XL']]);
+
+        self::assertSame(
+            [$key => '<redacted>', 'tshirtSize' => 'XL'],
+            UrlRedactor::scrub($event)->getRequest()['data'],
+        );
+    }
+
+    #[DataProvider('secretBodyKeys')]
+    public function testScrubsTheDeviceSecretsFromARawJsonBodyAndKeepsTheRest(string $key): void
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => '{"' . $key . '":"' . self::LOGIN_TOKEN . '","tshirtSize":"XL"}']);
+
+        self::assertSame(
+            [$key => '<redacted>', 'tshirtSize' => 'XL'],
+            UrlRedactor::scrub($event)->getRequest()['data'],
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function secretBodyKeys(): array
+    {
+        return ['login token' => ['loginToken'], 'device code' => ['deviceCode']];
+    }
+
+    #[DataProvider('unreadableBodies')]
+    public function testScrubsAnUnreadableBodyWhole(string $body): void
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => $body, 'method' => 'POST']);
+
+        self::assertSame(
+            ['data' => '<redacted>', 'method' => 'POST'],
+            UrlRedactor::scrub($event)->getRequest(),
+        );
+    }
+
+    /** @return array<string, array{string}> */
+    public static function unreadableBodies(): array
+    {
+        return [
+            'broken JSON' => ['{"loginToken":"' . self::LOGIN_TOKEN . '"'],
+            'cut in the token' => ['{"deviceCode":"' . substr(self::LOGIN_TOKEN, 0, 40)],
+            'single quotes' => ["{'loginToken': '" . self::LOGIN_TOKEN . "'}"],
+            'form encoded' => ['loginToken=' . self::LOGIN_TOKEN],
+            'JSON string' => ['"' . self::LOGIN_TOKEN . '"'],
+            'bare token' => [self::LOGIN_TOKEN],
+        ];
+    }
+
+    #[DataProvider('loginAddresses')]
+    public function testRedactsTheLoginTokenOfTheAppAddress(string $value, string $expected): void
+    {
+        self::assertSame($expected, UrlRedactor::redact($value));
+        self::assertSame($expected, UrlRedactor::redact($expected), 'not idempotent');
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function loginAddresses(): array
+    {
+        $address = 'https://app.example/obrok27/prihlaseni?kod=';
+        $escaped = 'https:\/\/app.example\/obrok27\/prihlaseni?kod=';
+        $token = self::LOGIN_TOKEN;
+        $redacted = UrlRedactor::REDACTED;
+
+        return [
+            'address' => [$address . $token, $address . $redacted],
+            'query alone' => ['kod=' . $token, 'kod=' . $redacted],
+            'later parameter' => ['lang=cs&kod=' . $token . '&a=b', 'lang=cs&kod=' . $redacted . '&a=b'],
+            'fragment' => [$address . $token . '#top', $address . $redacted . '#top'],
+            'free text' => ["cannot encode \"$address$token\" as QR", "cannot encode \"$address$redacted\" as QR"],
+            'json escaped' => ["{\"a\":\"$escaped$token\",\"b\":1}", "{\"a\":\"$escaped$redacted\",\"b\":1}"],
+            'not a token' => ['?kod=abc123&a=b', '?kod=' . $redacted . '&a=b'],
+            'other parameter' => ['?barkod=8594001', '?barkod=8594001'],
+            'encoded whole' => ["next=prihlaseni%3Fkod%3D$token%26a", "next=prihlaseni%3Fkod%3D$redacted%26a"],
+            'encoded in lower case' => ["prihlaseni%3fkod%3d$token", "prihlaseni%3fkod%3d$redacted"],
+            'encoded equals sign' => ["prihlaseni?kod%3D$token", "prihlaseni?kod%3D$redacted"],
+            'longer hex value' => ["prihlaseni%3Fkod%3D{$token}ab%26a", "prihlaseni%3Fkod%3D$redacted%26a"],
+            'upper case name' => ["prihlaseni?KOD=$token", "prihlaseni?KOD=$redacted"],
+            'upper case token' => ['?KOD=' . strtoupper($token), "?KOD=$redacted"],
+            'json hex ampersand' => ["?a=b\\u0026kod=$token", "?a=b\\u0026kod=$redacted"],
+            'html ampersand' => ["?a=b&amp;kod=$token", "?a=b&amp;kod=$redacted"],
+            'after a space' => ["the query kod=$token failed", "the query kod=$redacted failed"],
+            'after a quote' => ["query \"kod=$token\"", "query \"kod=$redacted\""],
+        ];
+    }
+
+    /**
+     * @param array<mixed> $body
+     * @param array<mixed> $expected
+     */
+    #[DataProvider('oddlyShapedBodies')]
+    public function testScrubsTheSecretsFromABodyOfAnyShape(array $body, array $expected): void
+    {
+        foreach ([$body, json_encode($body, JSON_THROW_ON_ERROR)] as $data) {
+            $event = Event::createEvent();
+            $event->setRequest(['data' => $data]);
+
+            self::assertSame($expected, UrlRedactor::scrub($event)->getRequest()['data']);
+        }
+    }
+
+    /** @return array<string, array{array<mixed>, array<mixed>}> */
+    public static function oddlyShapedBodies(): array
+    {
+        $token = self::LOGIN_TOKEN;
+        $address = 'https://app.example/obrok27/prihlaseni?kod=';
+
+        return [
+            'nested key' => [['a' => ['loginToken' => $token, 'b' => 1]], ['a' => '<redacted>']],
+            'list' => [[['loginToken' => $token], 'text'], ['<redacted>', '<redacted>']],
+            'another letter case' => [
+                ['LoginToken' => $token, 'DEVICECODE' => $token],
+                ['LoginToken' => '<redacted>', 'DEVICECODE' => '<redacted>'],
+            ],
+            'array under the key' => [['loginToken' => [$token]], ['loginToken' => '<redacted>']],
+            'address in a safe field' => [
+                ['action' => $address . $token, 'roles' => [$address . $token]],
+                ['action' => $address . UrlRedactor::REDACTED, 'roles' => [$address . UrlRedactor::REDACTED]],
+            ],
+        ];
+    }
+
+    public function testABodyValueThatARuleFailsOnIsRedactedWhole(): void
+    {
+        $limit = ini_get('pcre.backtrack_limit');
+        $jit = ini_get('pcre.jit');
+        self::assertIsString($limit);
+        self::assertIsString($jit);
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1');
+
+        try {
+            $event = Event::createEvent();
+            $event->setRequest(['data' => ['action' => 'https://app.example/prihlaseni?kod=' . self::LOGIN_TOKEN]]);
+            $data = UrlRedactor::scrub($event)->getRequest()['data'];
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+            ini_set('pcre.jit', $jit);
+        }
+
+        self::assertSame(['action' => UrlRedactor::REDACTED], $data);
+    }
+
+    public function testScrubsTheLoginAddressFromAnExceptionMessage(): void
+    {
+        $event = Event::createEvent();
+        $event->setExceptions([new ExceptionDataBag(
+            new RuntimeException('No QR of https://app.example/obrok27/prihlaseni?kod=' . self::LOGIN_TOKEN),
+        )]);
+
+        self::assertSame(
+            'No QR of https://app.example/obrok27/prihlaseni?kod=' . UrlRedactor::REDACTED,
+            UrlRedactor::scrub($event)->getExceptions()[0]->getValue(),
+        );
+    }
+
     /** @return array<string, array{string}> */
     public static function fioUrlProvider(): array
     {
@@ -599,11 +762,6 @@ class UrlRedactorTest extends TestCase
             ],
             $this->scrubBody($data),
         );
-    }
-
-    public function testMasksARawTextBodyAsAWhole(): void
-    {
-        self::assertSame('<redacted>', $this->scrubBody('{"healthProblems":"asthma"'));
     }
 
     #[DataProvider('provideDatabaseErrors')]

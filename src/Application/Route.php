@@ -314,9 +314,16 @@ class Route
                         })->add(PaidStatusOnlyMiddleware::class)
                             ->add(OwnerTicketTransferAllowedOnlyMiddleware::class);
 
-                        $app->group('/pairing', function (RouteCollectorProxy $app) {
-                            $app->post('', DevicePairingController::class . '::pair')
+                        $app->group('', function (RouteCollectorProxy $app) {
+                            $app->post('/pairing', DevicePairingController::class . '::pair')
                                 ->setName('pairDevice');
+
+                            // the page is the answer to the POST, its language links and a reopened address come here
+                            $app->get('/appLogin', DevicePairingController::class . '::showLogin')
+                                ->setName('showAppLogin');
+
+                            $app->post('/appLogin', DevicePairingController::class . '::createLogin')
+                                ->setName('createAppLogin');
                         })->add(DevicePairingAllowedOnlyMiddleware::class);
                     });
                 })->add(LoggedOnlyMiddleware::class)->add(ChoosedRoleOnlyMiddleware::class);
@@ -779,6 +786,9 @@ class Route
 
                 $app->post('/pairing/poll', DeviceApiController::class . '::pairingPoll')
                     ->setName('device-api-pairing-poll');
+
+                $app->post('/login/exchange', DeviceApiController::class . '::loginExchange')
+                    ->setName('device-api-login-exchange');
 
                 $app->post('/session/revoke', DeviceApiController::class . '::revokeSession')
                     ->setName('device-api-session-revoke')

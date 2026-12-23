@@ -40,6 +40,8 @@ class SessionStartPolicyTest extends TestCase
             'deal behind a base path' => ['/kissj/v3/deal/' . $token, true],
             'deal without a token' => ['/v3/deal/', false],
             'below deal completion' => ['/v3/deal/' . $token . '/completion/x', false],
+            'pairing poll' => ['/v3/device/pairing/poll', false],
+            'login exchange' => ['/v3/device/login/exchange', false],
             'admin deal mark' => ['/v2/event/x/admin/5/setDealAsDone/sfh', false],
         ];
     }

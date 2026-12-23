@@ -9,10 +9,11 @@ use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelMedium;
 use Endroid\QrCode\RoundBlockSizeMode\RoundBlockSizeModeMargin;
 use Endroid\QrCode\Writer\PngWriter;
+use SensitiveParameter;
 
 class QrCodeService
 {
-    public function generateQrBase64FromString(string $getQrCodeString): string
+    public function generateQrBase64FromString(#[SensitiveParameter] string $getQrCodeString): string
     {
         $qrCode = Builder::create()
             ->writer(new PngWriter())

@@ -14,5 +14,9 @@
                 </li>
             {% endfor %}
         </ul>
+        {% if eventAppUrl %}
+            <a class="btn" href="{{ eventAppUrl }}" target="_blank" rel="noopener">
+                {{ 'device.pairing.openApp'|trans }}</a>
+        {% endif %}
     </div>
 {% endif %}

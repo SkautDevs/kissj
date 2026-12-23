@@ -33,7 +33,7 @@
                     {{ appName }}
                 {%- endif -%}
             {%- endset %}
-            {% set pairingForm %}
+            {% set connectForms %}
                 <form
                         method="POST"
                         action="{{ url_for('pairDevice', {eventSlug: event.slug}) }}"
@@ -54,21 +54,27 @@
                     ><br>
                     <input type="submit" value="{{ 'device.pairing.submit'|trans }}" class="btn btn-small">
                 </form>
+                {% if eventAppUrl %}
+                    <form method="POST" action="{{ url_for('createAppLogin', {eventSlug: event.slug}) }}">
+                        <p class="text-center">{{ 'device.login.cardText'|trans }}</p>
+                        <input type="submit" value="{{ 'device.login.submit'|trans }}" class="btn btn-small">
+                    </form>
+                {% endif %}
             {% endset %}
             <div class="card card-double" id="devicePairing">
                 <h2>{{ 'device.pairing.cardTitle'|trans }}</h2>
+                {% if eventAppUrl %}
+                    <a class="btn" href="{{ eventAppUrl }}" target="_blank" rel="noopener">
+                        {{ 'device.pairing.openApp'|trans }}</a>
+                {% endif %}
                 {% if connectedDevices > 0 %}
-                    {% if eventAppUrl %}
-                        <a class="btn" href="{{ eventAppUrl }}" target="_blank" rel="noopener">
-                            {{ 'device.pairing.openApp'|trans }}</a>
-                    {% endif %}
                     <p class="text-center">{{ 'device.pairing.connectedCount'|trans({'%count%': connectedDevices}) }}</p>
                     <details>
                         <summary>{{ 'device.pairing.connectAnother'|trans }}</summary>
-                        {{ pairingForm }}
+                        {{ connectForms }}
                     </details>
                 {% else %}
-                    {{ pairingForm }}
+                    {{ connectForms }}
                 {% endif %}
                 {% if programmeSelfEnrolmentOpen %}
                     <p class="text-center">{{ 'device.pairing.enrolmentOpen'|trans }}</p>

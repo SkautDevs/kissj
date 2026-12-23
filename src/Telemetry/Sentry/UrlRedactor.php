@@ -122,6 +122,17 @@ readonly class UrlRedactor
             return self::REDACTED;
         }
 
+        $value = preg_replace('~(^|[?&])kod=[^&#\s"\'`\\\\]*~', '${1}kod=' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        // the login token in any other spelling: encoded, escaped, in capitals or in the middle of a text
+        $value = preg_replace('~(kod(?:=|%3D))[0-9a-f]{64,}~i', '${1}' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
         $value = preg_replace('~fioapi\.fio\.cz(\\\\?/)[^\s"\'`]*~i', 'fioapi.fio.cz${1}' . self::REDACTED, $value);
         if ($value === null) {
             return self::REDACTED;
@@ -246,15 +257,23 @@ readonly class UrlRedactor
         return $breadcrumb;
     }
 
+    /**
+     * The SDK hands over the raw text of a body whose Content-Type is not exactly application/json or whose JSON is
+     * broken. Text that does not decode could hold a secret in any form, so none of it is sent.
+     */
     private static function maskBody(mixed $body): mixed
     {
+        if (is_string($body)) {
+            $body = json_decode($body, true);
+        }
+
         if (is_array($body) === false) {
             return self::MASKED_VALUE;
         }
 
         return array_replace(
             array_fill_keys(array_keys($body), self::MASKED_VALUE),
-            array_intersect_key($body, array_flip(self::SAFE_BODY_FIELDS)),
+            self::redactValues(array_intersect_key($body, array_flip(self::SAFE_BODY_FIELDS))),
         );
     }
 

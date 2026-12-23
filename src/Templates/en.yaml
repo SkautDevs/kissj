@@ -911,6 +911,15 @@ device:
         cardText: "The programmes and the enrolment are in %app%. Open it and enter the code it shows you:"
         codeFormat: "six digits"
         submit: "Connect"
+    login:
+        cardText: "Or log your phone in directly: create a one-time QR code and scan it with the phone."
+        submit: "Log a phone in with a QR code"
+        pageTitle: "Log in to the event app"
+        scan: "Scan the code with your phone. If you are reading this on the phone, tap the button."
+        qrAlt: "QR code for logging a phone in"
+        open: "Open in the app"
+        validity: "The code is valid for 5 minutes and works only once."
+        back: "Back to dashboard"
 flash:
     info:
         participantDeleted: "Participant was deleted"
