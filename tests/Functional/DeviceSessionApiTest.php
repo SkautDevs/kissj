@@ -16,6 +16,8 @@ use kissj\Participant\Participant;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
+use kissj\Participant\Patrol\PatrolLeader;
+use kissj\Participant\Troop\TroopLeader;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentStatus;
@@ -61,7 +63,17 @@ class DeviceSessionApiTest extends AppTestCase
         $body = $this->decodeJson($response);
         self::assertSame(['participant', 'programmes'], array_keys($body));
         self::assertSame(
-            ['id' => $participant->id, 'nickname' => 'Session Jana', 'role' => 'ist', 'subcamp' => null],
+            [
+                'id' => $participant->id,
+                'nickname' => 'Session Jana',
+                'role' => 'ist',
+                'subcamp' => null,
+                'status' => 'paid',
+                'personalCode' => null,
+                'entryCode' => $participant->entryCode,
+                'group' => null,
+                'deals' => [],
+            ],
             $body['participant'],
         );
         self::assertIsArray($body['programmes']);
@@ -151,7 +163,17 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
             [
-                'participant' => ['id' => $participant->id, 'nickname' => null, 'role' => 'ist', 'subcamp' => null],
+                'participant' => [
+                    'id' => $participant->id,
+                    'nickname' => null,
+                    'role' => 'ist',
+                    'subcamp' => null,
+                    'status' => 'paid',
+                    'personalCode' => null,
+                    'entryCode' => $participant->entryCode,
+                    'group' => null,
+                    'deals' => [],
+                ],
                 'programmes' => [],
             ],
             $this->decodeJson($response),
@@ -194,6 +216,252 @@ class DeviceSessionApiTest extends AppTestCase
         $body = $this->decodeJson($response);
         self::assertIsArray($body['participant']);
         self::assertSame('orange', $body['participant']['subcamp']);
+    }
+
+    public function testSessionParticipantCarriesItsRegistration(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, 'tl', $event, 'Stopaři');
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        $participant = $this->readSessionParticipant($app, $member);
+
+        self::assertSame(
+            ['id', 'nickname', 'role', 'subcamp', 'status', 'personalCode', 'entryCode', 'group', 'deals'],
+            array_keys($participant),
+        );
+        self::assertSame('paid', $participant['status']);
+        self::assertSame($member->entryCode, $participant['entryCode']);
+        self::assertSame(
+            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => $leader->getFullName()],
+            $participant['group'],
+        );
+        self::assertSame('Petr Novák - Bobr', $leader->getFullName());
+        $deal = $this->getOnlyDeal($participant);
+        self::assertSame(['slug', 'name', 'isDone', 'url'], array_keys($deal));
+        self::assertSame('sfh', $deal['slug']);
+        self::assertSame('Bezpečný skauting', $deal['name']);
+        self::assertFalse($deal['isDone']);
+        self::assertIsString($deal['url']);
+        self::assertMatchesRegularExpression(
+            '~^https://skautdevs\.github\.io/sfh-velke-akce/obrok/#token=[a-f0-9]{64}&api=.+$~',
+            $deal['url'],
+        );
+    }
+
+    public function testSecretsOfTheSessionReadAreNotLogged(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Paid);
+
+        $participant = $this->readSessionParticipant($app, $leader);
+
+        self::assertSame($leader->tieCode, $participant['personalCode']);
+        $url = $this->getOnlyDeal($participant)['url'];
+        self::assertIsString($url);
+        self::assertSame(1, preg_match('~#token=([a-f0-9]{64})~', $url, $matches));
+        $logged = json_encode($this->getTestLogHandler()->getRecords(), JSON_THROW_ON_ERROR);
+        foreach ([$leader->tieCode, $leader->entryCode, $matches[1]] as $secret) {
+            self::assertStringNotContainsString($secret, $logged);
+        }
+    }
+
+    #[DataProvider('unpaidStatuses')]
+    public function testEntryCodeIsSentOnlyToAPaidParticipant(UserStatus $status): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, $status);
+
+        $participant = $this->readSessionParticipant($app, $ist);
+
+        self::assertSame($status->value, $participant['status']);
+        self::assertNull($participant['entryCode']);
+    }
+
+    /**
+     * @return array<string, array{UserStatus}>
+     */
+    public static function unpaidStatuses(): array
+    {
+        return [
+            'open' => [UserStatus::Open],
+            'closed' => [UserStatus::Closed],
+            'approved' => [UserStatus::Approved],
+        ];
+    }
+
+    public function testEntryCodeIsNotSentWhereTheEventTypeDoesNotMailIt(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'korbo', 'device-session-korbo');
+        self::assertFalse($event->getEventType()->showParticipantInfoInMail());
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::API_KEY);
+        $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+
+        $participant = $this->readSessionParticipant($app, $ist);
+
+        self::assertSame('paid', $participant['status']);
+        self::assertNull($participant['entryCode']);
+    }
+
+    public function testPersonalCodeIsSentWhenTheDashboardShowsIt(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Open);
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        self::assertSame($leader->tieCode, $this->readSessionParticipant($app, $leader)['personalCode']);
+        self::assertNull($this->readSessionParticipant($app, $member)['personalCode']);
+    }
+
+    public function testPersonalCodeIsNotSentToAMemberWithoutADashboard(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Vlk');
+        $this->setUserStatus($app, $member, UserStatus::Approved);
+
+        $participant = $this->readSessionParticipant($app, $member);
+
+        self::assertSame('approved', $participant['status']);
+        self::assertNull($participant['personalCode']);
+    }
+
+    #[DataProvider('groupLeaders')]
+    public function testALeaderHasItsOwnGroupWithoutALeaderName(string $role, string $kind): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, $role, $event, 'Stopaři');
+
+        self::assertSame(
+            ['kind' => $kind, 'name' => 'Stopaři', 'leaderName' => null],
+            $this->readSessionParticipant($app, $leader)['group'],
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function groupLeaders(): array
+    {
+        return [
+            'troop leader' => ['tl', 'troop'],
+            'patrol leader' => ['pl', 'patrol'],
+        ];
+    }
+
+    public function testAnIstHasNoGroup(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'Alone');
+
+        self::assertNull($this->readSessionParticipant($app, $ist)['group']);
+    }
+
+    public function testAnUntiedTroopMemberHasNoGroup(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $member = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Open);
+
+        self::assertNull($this->readSessionParticipant($app, $member)['group']);
+    }
+
+    #[DataProvider('missingGroupNames')]
+    public function testAGroupWithoutANameIsNoGroup(?string $groupName): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, 'tl', $event, $groupName);
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        self::assertNull($this->readSessionParticipant($app, $leader)['group']);
+        self::assertNull($this->readSessionParticipant($app, $member)['group']);
+    }
+
+    /**
+     * @return array<string, array{?string}>
+     */
+    public static function missingGroupNames(): array
+    {
+        return [
+            'null' => [null],
+            'empty' => [''],
+            'blank' => [' '],
+        ];
+    }
+
+    public function testAFinishedDealIsDone(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'Trained');
+        $this->finishTraining($app, $ist);
+
+        self::assertTrue($this->getOnlyDeal($this->readSessionParticipant($app, $ist))['isDone']);
+    }
+
+    public function testARoleWithoutDealsHasNone(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $guest = $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Paid);
+
+        self::assertSame([], $this->readSessionParticipant($app, $guest)['deals']);
+    }
+
+    public function testDealNamesAreCzechWhateverTheRequestLanguage(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'English');
+
+        $participant = $this->readSessionParticipant($app, $ist, 'en');
+
+        self::assertSame('Bezpečný skauting', $this->getOnlyDeal($participant)['name']);
+    }
+
+    public function testPatrolMemberReadsItsLeadersStatus(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Vlk');
+        $leader = $this->createGroupLeader($app, 'pl', $event, 'Lišky');
+        $this->tieToPatrol($app, $member, $leader);
+        $leaderUser = $leader->getUserButNotNull();
+        $leaderUser->status = UserStatus::Closed;
+        $this->getService($app, UserRepository::class)->persist($leaderUser);
+
+        $participant = $this->readSessionParticipant($app, $member);
+
+        self::assertSame('closed', $participant['status']);
+        self::assertSame(
+            ['kind' => 'patrol', 'name' => 'Lišky', 'leaderName' => 'Petr Novák - Bobr'],
+            $participant['group'],
+        );
+    }
+
+    public function testALeaderWithoutANameHasNoLeaderName(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, 'tl', $event, 'Stopaři');
+        $leader->firstName = null;
+        $leader->lastName = null;
+        $leader->nickname = null;
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        self::assertSame(
+            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => null],
+            $this->readSessionParticipant($app, $member)['group'],
+        );
     }
 
     public function testSessionReadQueryCountDoesNotGrowWithEnrolments(): void
@@ -875,7 +1143,17 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
         self::assertSame(
-            ['id' => $member->id, 'nickname' => 'Vlk', 'role' => 'pp', 'subcamp' => null],
+            [
+                'id' => $member->id,
+                'nickname' => 'Vlk',
+                'role' => 'pp',
+                'subcamp' => null,
+                'status' => 'paid',
+                'personalCode' => null,
+                'entryCode' => $member->entryCode,
+                'group' => null,
+                'deals' => [],
+            ],
             $body['participant'],
         );
         self::assertIsArray($body['programmes']);
@@ -936,7 +1214,17 @@ class DeviceSessionApiTest extends AppTestCase
         $read = $this->handle($app, '/v3/programme/participant/session', $token);
         self::assertSame(200, $read->getStatusCode());
         self::assertSame(
-            ['id' => $participant->id, 'nickname' => 'Flow', 'role' => 'ist', 'subcamp' => null],
+            [
+                'id' => $participant->id,
+                'nickname' => 'Flow',
+                'role' => 'ist',
+                'subcamp' => null,
+                'status' => 'paid',
+                'personalCode' => null,
+                'entryCode' => $participant->entryCode,
+                'group' => null,
+                'deals' => [],
+            ],
             $this->decodeJson($read)['participant'],
         );
 
@@ -1028,6 +1316,69 @@ class DeviceSessionApiTest extends AppTestCase
         $request->getBody()->write(json_encode(['deviceCode' => $deviceCode], JSON_THROW_ON_ERROR));
 
         return $app->handle($request);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function authorizeObrokEvent(App $app): Event
+    {
+        $event = $this->getObrokTestEvent($app);
+        $this->mutateEventForTest($app->getContainer(), $event, ['endDay' => DateTimeUtils::getDateTime('+10 days')]);
+        $this->createApiClientForTest($app->getContainer(), $event, ApiClientType::Event, self::API_KEY);
+
+        return $event;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createGroupLeader(App $app, string $role, Event $event, ?string $groupName): Participant
+    {
+        $leader = $this->getFreshParticipant(
+            $app,
+            $this->createParticipantWithStatus($app, $role, $event, UserStatus::Paid),
+        );
+        self::assertTrue($leader instanceof TroopLeader || $leader instanceof PatrolLeader);
+        $leader->firstName = 'Petr';
+        $leader->lastName = 'Novák';
+        $leader->nickname = 'Bobr';
+        $leader->patrolName = $groupName;
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+
+        return $leader;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return array<mixed>
+     */
+    private function readSessionParticipant(App $app, Participant $participant, string $language = 'cs'): array
+    {
+        $response = $app->handle(
+            $this->createApiRequest('/v3/programme/participant/session', self::API_KEY)
+                ->withHeader(self::SESSION_HEADER, $this->createSession($app, $participant))
+                ->withHeader('Accept-Language', $language),
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        $sessionParticipant = $this->decodeJson($response)['participant'];
+        self::assertIsArray($sessionParticipant);
+
+        return $sessionParticipant;
+    }
+
+    /**
+     * @param array<mixed> $participant
+     * @return array<mixed>
+     */
+    private function getOnlyDeal(array $participant): array
+    {
+        self::assertIsArray($participant['deals']);
+        self::assertCount(1, $participant['deals']);
+        self::assertIsArray($participant['deals'][0]);
+
+        return $participant['deals'][0];
     }
 
     /**

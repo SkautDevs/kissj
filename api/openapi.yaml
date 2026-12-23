@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'KISSJ API'
-  version: 3.0.0
+  version: 3.1.0
 paths:
   /v3/kissj/health:
     get:
@@ -442,6 +442,28 @@ paths:
       security:
         -
           eventKey: []
+  /v3/participant/deals:
+    get:
+      tags:
+        - event
+      summary: 'Lists the identifiers of the participants who have not finished a deal, by deal.'
+      description: >-
+        Only participants with their own login whose user is open, closed, approved or paid and whose role is offered
+        the deal are listed. A participant who never opened the deal has not finished it. A deal that everybody has
+        finished is listed without participants. After the last day of the event there are no deals.
+      operationId: participant-api-deals
+      responses:
+        '200':
+          description: 'Deals of the event, each with the identifiers of the participants who have not finished it.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantApiDealsDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
   /v3/vendor/bearercheck:
     post:
       tags:
@@ -607,6 +629,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProgrammeApiOccupancyDTO'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          eventKey: []
+  /v3/programme/enrolments:
+    get:
+      tags:
+        - event
+      summary: 'Lists the paid participants of the event, each with the programmes they are enrolled in.'
+      description: >-
+        Only participants with their own login whose user is paid are listed. A participant without an enrolment is
+        listed without programmes.
+      operationId: programme-api-enrolments
+      responses:
+        '200':
+          description: 'Paid participants, each with the identifiers of its programmes.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgrammeApiEnrolmentsDTO'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -1219,6 +1262,36 @@ components:
           description: 'Human readable name of the event.'
       required:
         - name
+    ParticipantApiDealDTO:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: 'Deal slug.'
+        name:
+          type: string
+          description: 'Czech name of the deal, whatever the language of the request.'
+        participantIds:
+          type: array
+          description: 'Identifiers of the participants who are offered the deal and have not finished it, ascending.'
+          items:
+            type: integer
+      required:
+        - slug
+        - name
+        - participantIds
+    ParticipantApiDealsDTO:
+      type: object
+      properties:
+        deals:
+          type: array
+          description: >-
+            Deals the event offers to any role, also those that everybody has finished. Empty after the last day of the
+            event.
+          items:
+            $ref: '#/components/schemas/ParticipantApiDealDTO'
+      required:
+        - deals
     ParticipantApiRoleDTO:
       type: object
       properties:
@@ -1356,6 +1429,30 @@ components:
         - psychicalHealth
         - physicalHealth
         - medicaments
+    ProgrammeApiDealDTO:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: 'Slug of the deal.'
+        name:
+          type: string
+          description: 'Czech name of the deal, whatever the language of the request.'
+        isDone:
+          type: boolean
+          description: 'True when the participant has finished the deal.'
+        url:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Link of the participant that opens the deal, null when there is none. It carries the token of the deal, so
+            it is a secret: never log it.
+      required:
+        - slug
+        - name
+        - isDone
+        - url
     ProgrammeApiEnrolmentWindowDTO:
       type: object
       properties:
@@ -1374,6 +1471,39 @@ components:
       required:
         - start
         - end
+    ProgrammeApiEnrolmentsDTO:
+      type: object
+      properties:
+        participants:
+          type: array
+          description: >-
+            Paid participants of the event with their own login, also those without an enrolment, ascending by
+            identifier.
+          items:
+            $ref: '#/components/schemas/ProgrammeApiParticipantEnrolmentsDTO'
+      required:
+        - participants
+    ProgrammeApiGroupDTO:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: 'Kind of the group.'
+          enum:
+            - troop
+            - patrol
+        name:
+          type: string
+          description: 'Name of the group, never empty.'
+        leaderName:
+          type:
+            - string
+            - 'null'
+          description: 'Full name of the leader of the group, null when the participant is the leader.'
+      required:
+        - kind
+        - name
+        - leaderName
     ProgrammeApiImageDTO:
       type: object
       properties:
@@ -1475,11 +1605,90 @@ components:
             - string
             - 'null'
           description: 'Subcamp code of the participant, of the leader for a troop participant, null when none.'
+        status:
+          type: string
+          description: 'Status of the registration, of the leader for a patrol or technical team member.'
+          enum:
+            - open
+            - closed
+            - approved
+            - paid
+        personalCode:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Personal code of the participant, null when their dashboard does not show it. For display to the participant
+            only.
+        entryCode:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Content of the entry QR code, null until the participant is paid and at an event that does not hand the QR
+            code out. A secret: whoever holds it enters as the participant.
+        group:
+          oneOf:
+            -
+              $ref: '#/components/schemas/ProgrammeApiGroupDTO'
+              description: 'Troop or patrol of the participant, null when it has none or the group has no name.'
+            -
+              type: 'null'
+          description: 'Troop or patrol of the participant, null when it has none or the group has no name.'
+        deals:
+          type: array
+          description: 'Deals the dashboard offers to the participant, in its order.'
+          items:
+            $ref: '#/components/schemas/ProgrammeApiDealDTO'
       required:
         - id
         - nickname
         - role
         - subcamp
+        - status
+        - personalCode
+        - entryCode
+        - group
+        - deals
+    ProgrammeApiParticipantEnrolmentsDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: 'Participant identifier.'
+        role:
+          type:
+            - string
+            - 'null'
+          description: 'Role of the participant, null when it has none.'
+          enum:
+            - ist
+            - pl
+            - pp
+            - guest
+            - tl
+            - tp
+            - ot
+            - ttl
+            - ttp
+            - null
+        subcamp:
+          type:
+            - string
+            - 'null'
+          description: 'Subcamp code of the participant, of the leader for a troop participant, null when none.'
+        programmeIds:
+          type: array
+          description: >-
+            Identifiers of the programmes the participant is enrolled in, assigned by an admin or not, ascending.
+            Autoenrolled programmes are not among them.
+          items:
+            type: integer
+      required:
+        - id
+        - role
+        - subcamp
+        - programmeIds
     ProgrammeApiParticipantIdsDTO:
       type: object
       properties:

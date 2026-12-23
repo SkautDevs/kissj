@@ -39,6 +39,15 @@ class TranslatorFactory
     }
 
     /**
+     * Built for the event type, because API routes carry no event scope and the current translator knows only
+     * the base translations.
+     */
+    public function createCzechNames(EventType $eventType): CzechNames
+    {
+        return new CzechNames($this->createForEventType($eventType)->getCatalogue(CzechNames::LOCALE));
+    }
+
+    /**
      * @param array<string, string> $extraResources
      */
     private function build(array $extraResources, string $cacheVaryKey): Translator

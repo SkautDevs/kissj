@@ -101,6 +101,7 @@ class AdminListingPagesTest extends AppTestCase
             UserStatus::Closed,
         );
         $this->addPatrolParticipantChild($container, $patrolLeader, 'Child' . $suffix, 'Member' . $suffix);
+        $this->addPatrolParticipantChild($container, $patrolLeader, '', '');
 
         $body = $this->fetchBody(self::BASE_URL . '/admin/approving');
 
@@ -108,6 +109,7 @@ class AdminListingPagesTest extends AppTestCase
         self::assertStringContainsString('Leader' . $suffix, $body);
         // ... and so is the child, proving the childContentArbiter include did not blow up
         self::assertStringContainsString('Child' . $suffix, $body);
+        self::assertStringContainsString($this->translate($app, 'dashboard.withoutFullName'), $body);
     }
 
     public function testPaidPageShowsTieCodeOfLeaderAndNestedParticipant(): void

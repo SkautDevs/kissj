@@ -160,14 +160,25 @@ class ParticipantRepository extends Repository
             $qb->where('%sql IN %in', $this->groupSubcampSql(), $programme->subcamps);
         }
 
-        return array_map(static function (Row $row): int {
-            $id = $row['id'];
-            if (is_numeric($id) === false) {
-                throw new LogicException('participant id row carries an unexpected id type');
-            }
+        return $this->fetchParticipantIds($qb);
+    }
 
-            return (int)$id;
-        }, $qb->fetchAll());
+    /**
+     * A participant without a deal row never opened the deal, so it has not finished it.
+     *
+     * @param list<ParticipantRole> $roles
+     * @return list<int> ascending participant ids
+     */
+    public function findParticipantIdsWithoutDoneDeal(Event $event, string $slug, array $roles): array
+    {
+        $qb = $this->createParticipantIdsQuery($event, 'participant.id');
+        $qb->where('participant.role IN %in', $roles);
+        $qb->leftJoin('deal')->as('d')->on('d.participant_id = participant.id')
+            ->and('d.slug = %s', $slug)
+            ->and('d.is_done = %b', true);
+        $qb->where('d.id IS NULL');
+
+        return $this->fetchParticipantIds($qb);
     }
 
     /**
@@ -200,6 +211,35 @@ class ParticipantRepository extends Repository
         return $idsBySubcamp;
     }
 
+    /**
+     * @return list<array{id: int, role: ?string, subcamp: ?string}> ascending by id
+     */
+    public function findPaidParticipantsForEnrolments(Event $event): array
+    {
+        $qb = $this->createParticipantIdsQuery(
+            $event,
+            'participant.id, participant.role, %sql AS group_subcamp',
+            $this->groupSubcampSql(),
+        );
+        $this->joinLeader($qb);
+        $qb->where('u.status = %s', UserStatus::Paid);
+
+        return array_map(static function (Row $row): array {
+            $id = $row['id'];
+            $role = $row['role'];
+            $subcamp = $row['group_subcamp'];
+            if (
+                is_numeric($id) === false
+                || ($role !== null && is_string($role) === false)
+                || ($subcamp !== null && is_string($subcamp) === false)
+            ) {
+                throw new LogicException('paid participant row carries an unexpected id, role or subcamp type');
+            }
+
+            return ['id' => (int)$id, 'role' => $role, 'subcamp' => $subcamp];
+        }, $qb->fetchAll());
+    }
+
     private function groupSubcampSql(): string
     {
         return $this->connection->translate(
@@ -213,6 +253,21 @@ class ParticipantRepository extends Repository
     private function joinLeader(DibiFluent $qb): void
     {
         $qb->leftJoin($this->getTable())->as('leader')->on('leader.id = participant.patrol_leader_id');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function fetchParticipantIds(DibiFluent $qb): array
+    {
+        return array_map(static function (Row $row): int {
+            $id = $row['id'];
+            if (is_numeric($id) === false) {
+                throw new LogicException('participant id row carries an unexpected id type');
+            }
+
+            return (int)$id;
+        }, $qb->fetchAll());
     }
 
     private function createParticipantIdsQuery(Event $event, string $select, mixed ...$selectArguments): DibiFluent

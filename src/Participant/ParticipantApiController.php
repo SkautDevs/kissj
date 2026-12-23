@@ -7,11 +7,15 @@ namespace kissj\Participant;
 use kissj\AbstractController;
 use kissj\ApiClient\AcceptsApiClients;
 use kissj\ApiClient\ApiClientType;
+use kissj\Deal\DealService;
 use kissj\Event\Event;
+use kissj\Participant\DTO\ParticipantApiDealDTO;
+use kissj\Participant\DTO\ParticipantApiDealsDTO;
 use kissj\Participant\DTO\ParticipantApiRoleDTO;
 use kissj\Participant\DTO\ParticipantApiRolesDTO;
 use kissj\Participant\DTO\ParticipantApiSubcampDTO;
 use kissj\Participant\DTO\ParticipantApiSubcampsDTO;
+use kissj\Translation\TranslatorFactory;
 use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 
@@ -19,6 +23,8 @@ class ParticipantApiController extends AbstractController
 {
     public function __construct(
         private readonly ParticipantRepository $participantRepository,
+        private readonly DealService $dealService,
+        private readonly TranslatorFactory $translatorFactory,
     ) {
     }
 
@@ -91,5 +97,42 @@ class ParticipantApiController extends AbstractController
         );
 
         return $this->getResponseWithJson($response, new ParticipantApiSubcampsDTO($subcamps));
+    }
+
+    #[OA\Operation\Get(
+        path: '/v3/participant/deals',
+        operationId: 'participant-api-deals',
+        summary: 'Lists the identifiers of the participants who have not finished a deal, by deal.',
+        description: 'Only participants with their own login whose user is open, closed, approved or paid and whose'
+            . ' role is offered the deal are listed. A participant who never opened the deal has not finished it.'
+            . ' A deal that everybody has finished is listed without participants. After the last day of the event'
+            . ' there are no deals.',
+        tags: ['event'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Deals of the event, each with the identifiers of the participants who have not'
+                    . ' finished it.',
+                content: new OA\Schema(ref: ParticipantApiDealsDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
+    #[AcceptsApiClients(ApiClientType::Event)]
+    public function deals(Response $response, Event $authorizedEvent): Response
+    {
+        $czechNames = $this->translatorFactory->createCzechNames($authorizedEvent->getEventType());
+
+        $deals = [];
+        foreach ($this->dealService->getRolesByOfferedDeal($authorizedEvent) as $slug => $roles) {
+            $deals[] = new ParticipantApiDealDTO(
+                $slug,
+                $czechNames->getDealName($slug),
+                $this->participantRepository->findParticipantIdsWithoutDoneDeal($authorizedEvent, $slug, $roles),
+            );
+        }
+
+        return $this->getResponseWithJson($response, new ParticipantApiDealsDTO($deals));
     }
 }

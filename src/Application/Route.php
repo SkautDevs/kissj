@@ -736,6 +736,9 @@ class Route
                 $app->get('/occupancy', ProgrammeApiController::class . '::occupancy')
                     ->setName('programme-api-occupancy');
 
+                $app->get('/enrolments', ProgrammeApiController::class . '::enrolments')
+                    ->setName('programme-api-enrolments');
+
                 $app->get(
                     '/{programmeId:[0-9]+}/participants',
                     ProgrammeApiController::class . '::programmeParticipants',
@@ -765,6 +768,9 @@ class Route
 
                 $app->get('/subcamps', ParticipantApiController::class . '::subcamps')
                     ->setName('participant-api-subcamps');
+
+                $app->get('/deals', ParticipantApiController::class . '::deals')
+                    ->setName('participant-api-deals');
             })->add(ApiClientMiddleware::class);
 
             $app->group('/device', function (RouteCollectorProxy $app) {

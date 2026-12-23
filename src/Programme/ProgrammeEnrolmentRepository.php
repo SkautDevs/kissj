@@ -12,6 +12,7 @@ use kissj\Orm\Order;
 use kissj\Orm\Repository;
 use kissj\Participant\Participant;
 use kissj\User\UserStatus;
+use LogicException;
 
 /**
  * @table programme_enrolment
@@ -121,6 +122,34 @@ class ProgrammeEnrolmentRepository extends Repository
         $occupancy = $qb->fetchPairs('programme_id', 'taken');
 
         return $occupancy;
+    }
+
+    /**
+     * @return array<int, list<int>> participant id => ascending programme ids
+     */
+    public function findActiveProgrammeIdsByParticipant(Event $event): array
+    {
+        $qb = $this->connection->select('pr.participant_id, pr.programme_id')
+            ->from($this->getTable())->as('pr')
+            ->join('programme')->as('p')->on('p.id = pr.programme_id')
+            ->where('p.event_id = %i', $event->id)
+            ->where('pr.deleted_at IS NULL')
+            ->where('p.deleted_at IS NULL')
+            ->where('p.is_autoenrolled = %b', false)
+            ->orderBy('pr.programme_id')->asc();
+
+        $idsByParticipant = [];
+        foreach ($qb->fetchAll() as $row) {
+            $participantId = $row['participant_id'];
+            $programmeId = $row['programme_id'];
+            if (is_numeric($participantId) === false || is_numeric($programmeId) === false) {
+                throw new LogicException('programme enrolment row carries an unexpected id type');
+            }
+
+            $idsByParticipant[(int)$participantId][] = (int)$programmeId;
+        }
+
+        return $idsByParticipant;
     }
 
     public function countParticipantsWithOverlapsOfExclusiveSection(ProgrammeSection $section): int

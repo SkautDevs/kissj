@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Telemetry\Sentry;
 
+use kissj\Middleware\DeviceSessionMiddleware;
 use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\Logs\Log;
@@ -102,6 +103,20 @@ readonly class UrlRedactor
             return self::REDACTED;
         }
 
+        $value = preg_replace('~/entry/code/[^/?#\s"\'`]+~', '/entry/code/' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        $value = preg_replace(
+            '~\\\\/entry\\\\/code\\\\/[^\\\\"?#\s]+~',
+            '\\\\/entry\\\\/code\\\\/' . self::REDACTED,
+            $value,
+        );
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
         $value = preg_replace('~(^|[?&])(ot_token|ttl_token)=[^&#]*~', '${1}${2}=' . self::REDACTED, $value);
         if ($value === null) {
             return self::REDACTED;
@@ -170,7 +185,9 @@ readonly class UrlRedactor
             );
         }
 
+        // the Monolog handler copies the URL of the request here
         $event->setExtra(self::redactValues($event->getExtra()));
+
         self::scrubSpans($event);
         self::scrubBreadcrumbs($event);
         self::scrubExceptions($event);
@@ -255,6 +272,11 @@ readonly class UrlRedactor
     private static function redactHeaders(array $headers): array
     {
         foreach ($headers as $name => $value) {
+            if (strcasecmp((string)$name, DeviceSessionMiddleware::HEADER) === 0) {
+                $headers[$name] = self::REDACTED;
+                continue;
+            }
+
             if (is_string($value)) {
                 $headers[$name] = self::redact($value);
                 continue;

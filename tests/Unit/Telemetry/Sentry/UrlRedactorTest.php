@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Telemetry\Sentry;
 
+use kissj\Middleware\DeviceSessionMiddleware;
 use kissj\Telemetry\Sentry\UrlRedactor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +21,7 @@ use Sentry\Tracing\TransactionContext;
 class UrlRedactorTest extends TestCase
 {
     private const string FIO_TOKEN = 'Ab3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9hAb3dEf9h';
+    private const string ENTRY_CODE = '0b1c7a52-6f0e-4c58-9d3e-2a4b8c1d9e77';
     private const string FIO_URL = 'https://fioapi.fio.cz/v1/rest/last/' . self::FIO_TOKEN . '/transactions.json';
 
     public function testRedactsLoginTokenFromTryLoginPath(): void
@@ -351,6 +353,87 @@ class UrlRedactorTest extends TestCase
         self::assertSame(
             '["\\/v3\\/deal\\/' . UrlRedactor::REDACTED . '\\/completion"]',
             UrlRedactor::redact($encoded),
+        );
+    }
+
+    #[DataProvider('deviceSessionHeaderNames')]
+    public function testScrubsTheDeviceSessionHeaderInBothStringAndArrayShapes(string $headerName): void
+    {
+        $token = str_repeat('0123456789abcdef', 4);
+
+        foreach ([[$token, UrlRedactor::REDACTED], [[$token, $token], UrlRedactor::REDACTED]] as [$value, $expected]) {
+            $event = Event::createEvent();
+            $event->setRequest(['headers' => [
+                'Accept' => 'application/json',
+                $headerName => $value,
+                'X-Other' => [$token],
+            ]]);
+
+            self::assertSame(
+                ['Accept' => 'application/json', $headerName => $expected, 'X-Other' => [$token]],
+                UrlRedactor::scrub($event)->getRequest()['headers'],
+            );
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function deviceSessionHeaderNames(): array
+    {
+        return [
+            'as declared' => [DeviceSessionMiddleware::HEADER],
+            'lower case' => [strtolower(DeviceSessionMiddleware::HEADER)],
+            'upper case' => [strtoupper(DeviceSessionMiddleware::HEADER)],
+        ];
+    }
+
+    public function testRedactsEntryCode(): void
+    {
+        self::assertSame(
+            'https://kissj.net/v3/entry/code/' . UrlRedactor::REDACTED . '?a=b',
+            UrlRedactor::redact('https://kissj.net/v3/entry/code/' . self::ENTRY_CODE . '?a=b'),
+        );
+    }
+
+    public function testRedactsOnlyTheEntryCodeInFreeText(): void
+    {
+        self::assertSame(
+            'POST /v3/entry/code/' . UrlRedactor::REDACTED . ' HTTP/1.1',
+            UrlRedactor::redact('POST /v3/entry/code/' . self::ENTRY_CODE . ' HTTP/1.1'),
+        );
+    }
+
+    public function testRedactsJsonEscapedEntryCode(): void
+    {
+        $encoded = json_encode(['/v3/entry/code/' . self::ENTRY_CODE, 'kept']);
+        self::assertIsString($encoded);
+
+        self::assertSame(
+            '["\\/v3\\/entry\\/code\\/' . UrlRedactor::REDACTED . '","kept"]',
+            UrlRedactor::redact($encoded),
+        );
+    }
+
+    public function testRedactingAnEntryCodeIsIdempotent(): void
+    {
+        $once = UrlRedactor::redact('/v3/entry/code/' . self::ENTRY_CODE);
+
+        self::assertSame($once, UrlRedactor::redact($once));
+    }
+
+    public function testScrubsNestedExtra(): void
+    {
+        $event = Event::createEvent();
+        $event->setExtra([
+            'monolog.message' => 'Uncaught throwable',
+            'monolog.extra' => ['url' => '/v3/entry/code/' . self::ENTRY_CODE, 'line' => 3],
+        ]);
+
+        self::assertSame(
+            [
+                'monolog.message' => 'Uncaught throwable',
+                'monolog.extra' => ['url' => '/v3/entry/code/' . UrlRedactor::REDACTED, 'line' => 3],
+            ],
+            UrlRedactor::scrub($event)->getExtra(),
         );
     }
 

@@ -272,9 +272,9 @@ class Participant extends EntityDatetime
 
     public function getFullName(): string
     {
-        return ($this->firstName ?? '')
-            . ' ' . ($this->lastName ?? '')
-            . ($this->nickname !== null ? ' - ' . $this->nickname : '');
+        $names = [$this->getFirstAndLastName(), $this->nickname ?? ''];
+
+        return implode(' - ', array_filter($names, static fn (string $name): bool => $name !== ''));
     }
 
     public function getFirstAndLastName(): string
@@ -297,7 +297,7 @@ class Participant extends EntityDatetime
 
     public function isFullNameNotEmpty(): bool
     {
-        return $this->getFullName() !== ' ';
+        return $this->getFullName() !== '';
     }
 
     public function getAgeAtStartOfEvent(): ?int

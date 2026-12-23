@@ -7,8 +7,10 @@ namespace kissj\Deal;
 use Dibi\UniqueConstraintViolationException;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
+use kissj\Event\Event;
 use kissj\Event\EventType\EventType;
 use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRole;
 use kissj\User\UserStatus;
 use LogicException;
 
@@ -44,6 +46,25 @@ readonly class DealService
         }
 
         return $this->buildDealsWithLinks($participant, $apiBaseUrl);
+    }
+
+    /**
+     * @return array<string, non-empty-list<ParticipantRole>> slug of an offered deal => roles it is offered to
+     */
+    public function getRolesByOfferedDeal(Event $event): array
+    {
+        if ($this->isBeforeEndOf($event) === false) {
+            return [];
+        }
+
+        $rolesBySlug = [];
+        foreach (ParticipantRole::all() as $role) {
+            foreach ($event->getEventType()->getEventDeals($role) as $eventDeal) {
+                $rolesBySlug[$eventDeal->slug][] = $role;
+            }
+        }
+
+        return $rolesBySlug;
     }
 
     /**
@@ -197,7 +218,11 @@ readonly class DealService
     {
         $user = $participant->getUserButNotNull();
 
-        return $user->status !== UserStatus::Cancelled
-            && DateTimeUtils::getDay(DateTimeUtils::getDateTime()) <= $user->event->endDay;
+        return $user->status !== UserStatus::Cancelled && $this->isBeforeEndOf($user->event);
+    }
+
+    private function isBeforeEndOf(Event $event): bool
+    {
+        return DateTimeUtils::getDay(DateTimeUtils::getDateTime()) <= $event->endDay;
     }
 }

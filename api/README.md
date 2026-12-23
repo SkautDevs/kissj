@@ -66,10 +66,15 @@ Programme enrolment in eventApp:
 4. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. To change a pick in one step, call
    `programme-api-swap` for the new programme with the programmes to leave in `withdrawFrom`: either everything
    changes or nothing does. A refusal answers 400 with `error`, a code listed in the operation, and `message`, a
-   text for a person. Two programmes that overlap in time are in `conflict` when the sections of both have
-   `isExclusive`, be it one section or two. From the start of a programme on, all three calls answer `started`.
+   text for a person. A malformed `withdrawFrom` answers 400 too, but with the plain text `Invalid withdrawFrom`
+   instead of the `error` and `message` pair. Two programmes that overlap in time are in `conflict` when the
+   sections of both have `isExclusive`, be it one section or two. From the start of a programme on, all three calls
+   answer `started`.
 5. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
-   `participant-api-roles` or `participant-api-subcamps`.
+   `participant-api-roles` or `participant-api-subcamps`. To remind those who have not finished a deal, call
+   `participant-api-deals`. To remind those who have not picked their programmes yet, call
+   `programme-api-enrolments`: it lists every paid participant with the programmes they are enrolled in, and which
+   picks are missing is for the app to work out from the list.
 6. Load the images of programmes directly from the URLs in the list.
 
 ## Versioning

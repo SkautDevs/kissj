@@ -22,9 +22,15 @@ readonly class TransactionMiddleware implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $path = $request->getUri()->getPath();
+        // secrets have to go here already: the SDK copies the name to the trace header, which UrlRedactor cannot reach
         $normalized = preg_replace(
-            ['@(?<=/)\d+(?=/|$)@', '@(?<=/)[a-f0-9]{32}(?=/|$)@', '@(?<=/)[a-f0-9]{64}(?=/|$)@'],
-            ['{id}', '{file}', '{token}'],
+            [
+                '@(?<=/entry/code/)[^/]+@',
+                '@(?<=/)\d+(?=/|$)@',
+                '@(?<=/)[a-f0-9]{32}(?=/|$)@',
+                '@(?<=/)[a-f0-9]{64}(?=/|$)@',
+            ],
+            ['{entryCode}', '{id}', '{file}', '{token}'],
             $path,
         ) ?? $path;
 

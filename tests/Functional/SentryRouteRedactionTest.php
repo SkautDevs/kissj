@@ -56,4 +56,24 @@ class SentryRouteRedactionTest extends AppTestCase
             );
         }
     }
+
+    public function testRedactorCoversEveryRouteWithAnEntryCode(): void
+    {
+        $entryCode = '0b1c7a52-6f0e-4c58-9d3e-2a4b8c1d9e77';
+        $patterns = [];
+        foreach ($this->getTestApp()->getRouteCollector()->getRoutes() as $route) {
+            if (str_contains($route->getPattern(), '{entryCode}')) {
+                $patterns[] = $route->getPattern();
+            }
+        }
+
+        self::assertNotSame([], $patterns);
+        foreach ($patterns as $pattern) {
+            self::assertStringNotContainsString(
+                $entryCode,
+                UrlRedactor::redact(str_replace('{entryCode}', $entryCode, $pattern)),
+                'an entry code route is not covered - update the pattern in UrlRedactor::redact()',
+            );
+        }
+    }
 }

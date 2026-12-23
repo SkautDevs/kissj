@@ -9,16 +9,28 @@ use kissj\ApiClient\AcceptsApiClients;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\DTO\ApiErrorDTO;
+use kissj\Deal\DealService;
+use kissj\Deal\ParticipantDeal;
 use kissj\Event\Event;
+use kissj\Event\EventType\EventType;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
+use kissj\Participant\Patrol\PatrolLeader;
+use kissj\Participant\Patrol\PatrolParticipant;
+use kissj\Participant\TieCodeVisibility;
+use kissj\Participant\Troop\TroopLeader;
+use kissj\Participant\Troop\TroopParticipant;
+use kissj\Programme\DTO\ProgrammeApiDealDTO;
+use kissj\Programme\DTO\ProgrammeApiEnrolmentsDTO;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentWindowDTO;
+use kissj\Programme\DTO\ProgrammeApiGroupDTO;
 use kissj\Programme\DTO\ProgrammeApiImageDTO;
 use kissj\Programme\DTO\ProgrammeApiListDTO;
 use kissj\Programme\DTO\ProgrammeApiOccupancyDTO;
 use kissj\Programme\DTO\ProgrammeApiOkDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantDTO;
+use kissj\Programme\DTO\ProgrammeApiParticipantEnrolmentsDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantIdsDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantProgrammesDTO;
 use kissj\Programme\DTO\ProgrammeApiPlaceDTO;
@@ -31,6 +43,9 @@ use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
 use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Translation\TranslatorFactory;
+use kissj\User\User;
+use kissj\User\UserStatus;
+use LogicException;
 use OpenApi\Spec as OA;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -38,7 +53,6 @@ use stdClass;
 
 class ProgrammeApiController extends AbstractController
 {
-    private const string SUBCAMP_LOCALE = 'cs';
     private const int SWAP_WITHDRAW_LIMIT = 10;
 
     public function __construct(
@@ -50,6 +64,8 @@ class ProgrammeApiController extends AbstractController
         private readonly ProgrammeImageRepository $programmeImageRepository,
         private readonly TranslatorFactory $translatorFactory,
         private readonly ParticipantRepository $participantRepository,
+        private readonly DealService $dealService,
+        private readonly TieCodeVisibility $tieCodeVisibility,
     ) {
     }
 
@@ -118,6 +134,40 @@ class ProgrammeApiController extends AbstractController
                     $enrolmentCounts[$programme->id] ?? 0,
                 ),
             array_values($programmes),
+        )));
+    }
+
+    #[OA\Operation\Get(
+        path: '/v3/programme/enrolments',
+        operationId: 'programme-api-enrolments',
+        summary: 'Lists the paid participants of the event, each with the programmes they are enrolled in.',
+        description: 'Only participants with their own login whose user is paid are listed. A participant without'
+            . ' an enrolment is listed without programmes.',
+        tags: ['event'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Paid participants, each with the identifiers of its programmes.',
+                content: new OA\Schema(ref: ProgrammeApiEnrolmentsDTO::class),
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
+        ],
+        security: [new OA\Security\Requirement('eventKey')],
+    )]
+    #[AcceptsApiClients(ApiClientType::Event)]
+    public function enrolments(Response $response, Event $authorizedEvent): Response
+    {
+        $programmeIds = $this->programmeEnrolmentRepository->findActiveProgrammeIdsByParticipant($authorizedEvent);
+
+        return $this->getResponseWithJson($response, new ProgrammeApiEnrolmentsDTO(array_map(
+            static fn (array $participant): ProgrammeApiParticipantEnrolmentsDTO
+                => new ProgrammeApiParticipantEnrolmentsDTO(
+                    $participant['id'],
+                    $participant['role'],
+                    $participant['subcamp'],
+                    $programmeIds[$participant['id']] ?? [],
+                ),
+            $this->participantRepository->findPaidParticipantsForEnrolments($authorizedEvent),
         )));
     }
 
@@ -404,20 +454,99 @@ class ProgrammeApiController extends AbstractController
         Participant $participant,
     ): ProgrammeApiParticipantProgrammesDTO {
         return new ProgrammeApiParticipantProgrammesDTO(
-            new ProgrammeApiParticipantDTO(
-                $participant->id,
-                $participant->nickname,
-                $participant->role?->value,
-                $participant->getGroupSubcamp(),
-            ),
+            $this->presentParticipant($request, $participant),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForParticipant($participant)),
         );
     }
 
+    private function presentParticipant(Request $request, Participant $participant): ProgrammeApiParticipantDTO
+    {
+        $user = $participant->getUserButNotNull();
+
+        return new ProgrammeApiParticipantDTO(
+            $participant->id,
+            $participant->nickname,
+            $participant->role?->value,
+            $participant->getGroupSubcamp(),
+            $this->presentStatus($user->status),
+            $this->findPersonalCode($participant),
+            $this->findEntryCode($participant, $user),
+            $this->presentGroup($participant),
+            $this->presentDeals($request, $participant, $user->event->getEventType()),
+        );
+    }
+
+    private function presentStatus(UserStatus $status): string
+    {
+        return match ($status) {
+            UserStatus::Open, UserStatus::Closed, UserStatus::Approved, UserStatus::Paid => $status->value,
+            UserStatus::WithoutRole, UserStatus::Cancelled => throw new LogicException(
+                'Participant of a device session has user status ' . $status->value,
+            ),
+        };
+    }
+
+    private function findPersonalCode(Participant $participant): ?string
+    {
+        // a member registered by its leader has no dashboard that could show the code
+        return $participant->hasOwnUser() && $this->tieCodeVisibility->isShownTo($participant)
+            ? $participant->tieCode
+            : null;
+    }
+
+    private function findEntryCode(Participant $participant, User $user): ?string
+    {
+        return $user->status === UserStatus::Paid && $user->event->getEventType()->showParticipantInfoInMail()
+            ? $participant->getQrParticipantInfoString()
+            : null;
+    }
+
+    private function presentGroup(Participant $participant): ?ProgrammeApiGroupDTO
+    {
+        $leader = match (true) {
+            $participant instanceof TroopLeader, $participant instanceof PatrolLeader => $participant,
+            $participant instanceof TroopParticipant => $participant->troopLeader,
+            $participant instanceof PatrolParticipant => $participant->patrolLeader,
+            default => null,
+        };
+        $name = trim($leader->patrolName ?? '');
+        if ($leader === null || $name === '') {
+            return null;
+        }
+
+        $leaderName = $leader->getFullName();
+
+        return new ProgrammeApiGroupDTO(
+            $leader instanceof TroopLeader ? ProgrammeApiGroupDTO::KIND_TROOP : ProgrammeApiGroupDTO::KIND_PATROL,
+            $name,
+            $leader === $participant || $leaderName === '' ? null : $leaderName,
+        );
+    }
+
     /**
-     * Names are Czech whatever the request's language, and come from a translator built for the event type,
-     * because API routes carry no event scope and the current translator knows only the base translations.
-     *
+     * @return list<ProgrammeApiDealDTO>
+     */
+    private function presentDeals(Request $request, Participant $participant, EventType $eventType): array
+    {
+        $deals = $this->dealService->getOfferedDeals($participant, $this->getPublicBaseUrl($request));
+        if ($deals === []) {
+            return [];
+        }
+
+        $czechNames = $this->translatorFactory->createCzechNames($eventType);
+
+        return array_map(
+            static fn (ParticipantDeal $deal): ProgrammeApiDealDTO => new ProgrammeApiDealDTO(
+                $deal->slug,
+                $czechNames->getDealName($deal->slug),
+                $deal->isDone,
+                $deal->link,
+            ),
+            $deals,
+        );
+    }
+
+    /**
      * @return list<ProgrammeApiSubcampDTO>
      */
     private function presentSubcamps(Event $event): array
@@ -428,12 +557,12 @@ class ProgrammeApiController extends AbstractController
             return [];
         }
 
-        $catalogue = $this->translatorFactory->createForEventType($eventType)->getCatalogue(self::SUBCAMP_LOCALE);
+        $czechNames = $this->translatorFactory->createCzechNames($eventType);
         $subcamps = [];
         foreach ($options as $code => $labelKey) {
             $subcamps[] = new ProgrammeApiSubcampDTO(
                 $code,
-                $catalogue->defines($labelKey) ? $catalogue->get($labelKey) : $code,
+                $czechNames->getName($labelKey, $code),
             );
         }
 

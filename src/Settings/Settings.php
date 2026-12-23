@@ -107,6 +107,7 @@ use kissj\Participant\TechnicalTeam\TechnicalTeamController;
 use kissj\Participant\TechnicalTeam\TechnicalTeamService;
 use kissj\Participant\TechnicalTeam\TechnicalTeamLeaderRepository;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipantRepository;
+use kissj\Participant\TieCodeVisibility;
 use kissj\Participant\Troop\TroopController;
 use kissj\Participant\Troop\TroopLeaderRepository;
 use kissj\Participant\Troop\TroopParticipantRepository;
@@ -358,6 +359,7 @@ class Settings
             TechnicalTeamLeadersOnlyMiddleware::class => autowire(),
             TechnicalTeamParticipantRepository::class => autowire(),
             TechnicalTeamService::class => autowire(),
+            TieCodeVisibility::class => autowire(),
             TransactionMiddleware::class => autowire(),
             TroopController::class => autowire(),
             TroopLeaderRepository::class => autowire(),
@@ -538,6 +540,7 @@ class Settings
             CurrentTranslator $translator,
             FlashMessagesBySession $flashMessages,
             EnvSettings $env,
+            TieCodeVisibility $tieCodeVisibility,
             ContainerInterface $container,
         ) {
             $view = Twig::create(
@@ -580,7 +583,7 @@ class Settings
 
             $view->addExtension(new DebugExtension()); // not needed to disable in production
             $view->addExtension(new TranslationExtension($translator));
-            $view->addExtension(new TwigExtension());
+            $view->addExtension(new TwigExtension($tieCodeVisibility));
 
             $view->getEnvironment()->addFilter(new TwigFilter('transGendered', $translator->transGendered(...)));
 

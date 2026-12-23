@@ -16,6 +16,7 @@ use Sentry\Event;
 use Sentry\SentrySdk;
 use Sentry\State\Hub;
 use Sentry\State\HubInterface;
+use Sentry\Tracing\DynamicSamplingContext;
 use Sentry\Tracing\TransactionContext;
 use Sentry\Tracing\TransactionMetadata;
 use Slim\Exception\HttpMethodNotAllowedException;
@@ -96,6 +97,17 @@ class TransactionMiddlewareTest extends TestCase
             'POST /v3/deal/{token}/completion',
             $this->nameTransaction('POST', '/v3/deal/' . $token . '/completion'),
         );
+    }
+
+    public function testEntryCodeIsInNeitherTheTransactionNameNorTheTraceHeader(): void
+    {
+        $sentEvent = $this->processReturning('POST', '/v3/entry/code/0b1c7a52-6f0e-4c58-9d3e-2a4b8c1d9e77');
+
+        $expectedName = 'POST /v3/entry/code/{entryCode}';
+        self::assertSame($expectedName, $sentEvent->getTransaction());
+        $samplingContext = $sentEvent->getSdkMetadata('dynamic_sampling_context');
+        self::assertInstanceOf(DynamicSamplingContext::class, $samplingContext);
+        self::assertSame($expectedName, $samplingContext->get('transaction'));
     }
 
     public function testUnmatchedNotFoundIsSentAsUnmatchedRoute(): void
@@ -233,6 +245,11 @@ class TransactionMiddlewareTest extends TestCase
 
     private function nameTransaction(string $method, string $path): ?string
     {
+        return $this->processReturning($method, $path)->getTransaction();
+    }
+
+    private function processReturning(string $method, string $path): Event
+    {
         $transport = $this->useRecordingHub();
 
         (new TransactionMiddleware())->process(
@@ -248,6 +265,6 @@ class TransactionMiddlewareTest extends TestCase
         $sentEvent = $transport->sentEvent;
         self::assertInstanceOf(Event::class, $sentEvent);
 
-        return $sentEvent->getTransaction();
+        return $sentEvent;
     }
 }
