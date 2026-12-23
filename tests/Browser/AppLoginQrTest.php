@@ -6,6 +6,8 @@ namespace Tests\Browser;
 
 use Facebook\WebDriver\Remote\RemoteWebElement;
 use Facebook\WebDriver\WebDriverBy;
+use kissj\ApiClient\ApiClientType;
+use kissj\Application\DateTimeUtils;
 use kissj\Device\DeviceLoginToken;
 use kissj\Device\DeviceLoginTokenRepository;
 use kissj\Event\Event;
@@ -206,6 +208,98 @@ class AppLoginQrTest extends BrowserTestCase
         self::assertCount(0, $this->browser()->findElements(WebDriverBy::cssSelector('[class*="js-app-login-qr"]')));
         self::assertCount(0, $this->browser()->findElements(WebDriverBy::cssSelector('script[src*="app-login-qr"]')));
         self::assertCount(0, $this->browser()->findElements(WebDriverBy::cssSelector('form[action$="/appLogin"]')));
+    }
+
+    #[DataProvider('provideUserAgents')]
+    public function testTheAppOpensInANewWindow(string $userAgent, bool $folded): void
+    {
+        $this->openDashboard($userAgent);
+        $dashboard = $this->browser()->getWindowHandle();
+        if ($folded) {
+            $this->openFold();
+        }
+
+        $this->browser()
+            ->findElement(WebDriverBy::cssSelector('#devicePairing form[action$="/appOpen"] input[type="submit"]'))
+            ->click();
+
+        $this->waitUntil(
+            fn (): bool => count($this->browser()->getWindowHandles()) === 2,
+            'No new window opened',
+        );
+        self::assertSame($this->dashboardPath(), $this->currentPath());
+        /** @var list<string> $windows */
+        $windows = $this->browser()->getWindowHandles();
+        [$appWindow] = array_values(array_diff($windows, [$dashboard]));
+        $this->browser()->switchTo()->window($appWindow);
+        // the app itself is not served here, the address is enough
+        $this->waitForPath('/test-event-slug/prihlaseni');
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideUserAgents(): iterable
+    {
+        yield 'phone' => [self::PHONE_USER_AGENT, false];
+        yield 'computer' => [self::COMPUTER_USER_AGENT, true];
+    }
+
+    public function testTheTrainingCardKeepsItsHeightWhenTheLoginCardGrows(): void
+    {
+        $this->event = $this->getNavigamusTestEvent($this->app);
+        $this->mutateEventForTest(
+            $this->app->getContainer(),
+            $this->event,
+            ['endDay' => DateTimeUtils::getDateTime('+10 days')],
+        );
+        $this->createApiClientForTest(
+            $this->app->getContainer(),
+            $this->event,
+            ApiClientType::Event,
+            'app-login-height-key',
+        );
+        $this->openDashboard();
+        $before = $this->readCardBoxes();
+        self::assertSame($before['trainingTop'], $before['loginTop'], 'the cards are side by side');
+
+        $this->openFold();
+        $unfolded = $this->readCardBoxes();
+        $this->button()->click();
+        $this->waitForQrCode();
+        $withQrCode = $this->readCardBoxes();
+
+        self::assertGreaterThan($before['loginHeight'], $unfolded['loginHeight']);
+        self::assertGreaterThan($unfolded['loginHeight'], $withQrCode['loginHeight']);
+        self::assertSame($before['trainingHeight'], $unfolded['trainingHeight']);
+        self::assertSame($before['trainingHeight'], $withQrCode['trainingHeight']);
+        self::assertLessThan($before['loginHeight'], $before['trainingHeight']);
+    }
+
+    private function openFold(): void
+    {
+        $this->browser()->findElement(WebDriverBy::cssSelector('#devicePairing .card-fold > summary'))->click();
+    }
+
+    /**
+     * @return array{trainingTop: int, trainingHeight: int, loginTop: int, loginHeight: int}
+     */
+    private function readCardBoxes(): array
+    {
+        /** @var array{trainingTop: int, trainingHeight: int, loginTop: int, loginHeight: int} $boxes */
+        $boxes = $this->browser()->executeScript(<<<'JS'
+            const training = document.querySelector('#dashboardDeals').getBoundingClientRect();
+            const login = document.querySelector('#devicePairing').getBoundingClientRect();
+
+            return {
+                trainingTop: Math.round(training.top),
+                trainingHeight: Math.round(training.height),
+                loginTop: Math.round(login.top),
+                loginHeight: Math.round(login.height),
+            };
+            JS);
+
+        return $boxes;
     }
 
     private function openDashboard(string $userAgent = self::COMPUTER_USER_AGENT, bool $javascript = true): void

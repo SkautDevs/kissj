@@ -67,6 +67,7 @@ class DeviceLoginWebTest extends AppTestCase
             'value="Otevřít aplikaci na tomhle zařízení"',
             $this->formTo($card, self::OPEN_PATH),
         );
+        $this->assertOpensInANewWindow($this->formTo($card, self::OPEN_PATH));
         self::assertStringContainsString(
             'Máš kód z aplikace? Zadej ho sem:',
             $this->formTo($card, self::PAIRING_PATH),
@@ -97,6 +98,7 @@ class DeviceLoginWebTest extends AppTestCase
             'value="Otevřít programy v aplikaci"',
             $this->formTo($card, self::OPEN_PATH),
         );
+        $this->assertOpensInANewWindow($this->formTo($card, self::OPEN_PATH));
         self::assertStringContainsString('<summary>Mám kód z aplikace</summary>', $card);
         self::assertStringContainsString(
             'Zadej kód, který ti aplikace ukázala:',
@@ -141,7 +143,7 @@ class DeviceLoginWebTest extends AppTestCase
 
         self::assertStringNotContainsString('<a ', $card);
         self::assertStringNotContainsString('app.example', $card);
-        self::assertStringNotContainsString('target=', $card);
+        self::assertSame(1, substr_count($card, 'target='), 'only the button to the app opens a new window');
     }
 
     /**
@@ -582,6 +584,11 @@ class DeviceLoginWebTest extends AppTestCase
         self::assertStringContainsString('placeholder="123 456"', $form);
         self::assertStringContainsString('value="Propojit"', $form);
         self::assertStringNotContainsString('483291', $form);
+    }
+
+    private function assertOpensInANewWindow(string $form): void
+    {
+        self::assertMatchesRegularExpression('#^<form[^>]* target="_blank"[^>]* rel="noopener"[^>]*>#', $form);
     }
 
     private function formTo(string $card, string $path): string

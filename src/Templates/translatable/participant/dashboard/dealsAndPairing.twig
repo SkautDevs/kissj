@@ -75,7 +75,12 @@
                 {% if eventAppUrl %}
                     <p class="text-center">{{ 'device.app.intro'|trans }}</p>
                     {% if isPhone %}
-                        <form method="POST" action="{{ url_for('openApp', {eventSlug: event.slug}) }}">
+                        <form
+                                method="POST"
+                                action="{{ url_for('openApp', {eventSlug: event.slug}) }}"
+                                target="_blank"
+                                rel="noopener"
+                        >
                             <input type="submit" value="{{ 'device.app.open'|trans }}" class="btn">
                         </form>
                     {% else %}
@@ -104,7 +109,12 @@
                     <details class="card-fold"{% if pairingCode %} open{% endif %}>
                         <summary>{{ (isPhone ? 'device.app.haveCode' : 'device.app.otherWays')|trans }}</summary>
                         {% if not isPhone %}
-                            <form method="POST" action="{{ url_for('openApp', {eventSlug: event.slug}) }}">
+                            <form
+                                    method="POST"
+                                    action="{{ url_for('openApp', {eventSlug: event.slug}) }}"
+                                    target="_blank"
+                                    rel="noopener"
+                            >
                                 <input type="submit" value="{{ 'device.app.openHere'|trans }}" class="btn-link">
                             </form>
                         {% endif %}

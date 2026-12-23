@@ -174,7 +174,9 @@ main {
 	flex-wrap: wrap;
 }
 
+/* the cards keep their own heights, so one that unfolds does not stretch its neighbour */
 .card-double-layout-center {
+	align-items: flex-start;
 	justify-content: center;
 }
 
