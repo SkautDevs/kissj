@@ -23,8 +23,8 @@ class EventTypeNavigamus extends EventType
     private const array SUBCAMPS = [
         self::DETAIL_SUBCAMP_WITHOUT,
         'detail.subcamp.orange',
-        'detail.subcamp.red',
         'detail.subcamp.green',
+        'detail.subcamp.red',
         'detail.subcamp.blue',
     ];
 
@@ -196,20 +196,6 @@ class EventTypeNavigamus extends EventType
         return [
             'cs' => '🇨🇿 Česky',
             'sk' => '🇸🇰 Slovensky',
-        ];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function getSubcamps(): array
-    {
-        return [
-            self::DETAIL_SUBCAMP_WITHOUT,
-            'detail.subcamp.orange',
-            'detail.subcamp.green',
-            'detail.subcamp.red',
-            'detail.subcamp.blue',
         ];
     }
 

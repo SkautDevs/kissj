@@ -64,8 +64,8 @@ class EventTypeNavigamusTest extends TestCase
             [
                 'detail.subcamp.without',
                 'detail.subcamp.orange',
-                'detail.subcamp.red',
                 'detail.subcamp.green',
+                'detail.subcamp.red',
                 'detail.subcamp.blue',
             ],
             array_keys($subcamp->options),
