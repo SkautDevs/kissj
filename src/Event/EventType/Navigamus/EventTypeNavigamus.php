@@ -176,8 +176,8 @@ class EventTypeNavigamus extends EventType
         return [
             self::DETAIL_SUBCAMP_WITHOUT,
             'detail.subcamp.orange',
-            'detail.subcamp.red',
             'detail.subcamp.green',
+            'detail.subcamp.red',
             'detail.subcamp.blue',
         ];
     }
