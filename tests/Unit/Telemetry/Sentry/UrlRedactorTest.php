@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Telemetry\Sentry;
 
 use kissj\Telemetry\Sentry\UrlRedactor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Sentry\Event;
+use Sentry\ExceptionDataBag;
 use Sentry\Logs\Log;
 use Sentry\Logs\LogLevel;
 
@@ -68,7 +71,7 @@ class UrlRedactorTest extends TestCase
         ]);
 
         self::assertSame(
-            ['ttl_token' => UrlRedactor::REDACTED, 'email' => 'scout@example.com'],
+            ['ttl_token' => '<redacted>', 'email' => '<redacted>'],
             UrlRedactor::scrub($event)->getRequest()['data'],
         );
     }
@@ -141,17 +144,9 @@ class UrlRedactorTest extends TestCase
         $request = UrlRedactor::scrub($event)->getRequest();
 
         self::assertSame(
-            ['ot_token' => UrlRedactor::REDACTED, 'email' => 'scout@example.com'],
+            ['ot_token' => '<redacted>', 'email' => '<redacted>'],
             $request['data'],
         );
-    }
-
-    public function testLeavesRequestDataWithoutOtTokenUntouched(): void
-    {
-        $event = Event::createEvent();
-        $event->setRequest(['data' => ['email' => 'scout@example.com']]);
-
-        self::assertSame(['email' => 'scout@example.com'], UrlRedactor::scrub($event)->getRequest()['data']);
     }
 
     public function testScrubsTokenBearingHeaderValuesInBothStringAndArrayShapes(): void
@@ -262,5 +257,158 @@ class UrlRedactorTest extends TestCase
             '["\\/v2\\/e\\/tryLogin\\/' . UrlRedactor::REDACTED . '"]',
             UrlRedactor::redact($encoded),
         );
+    }
+
+    public function testKeepsPostedValuesOnTheSafeList(): void
+    {
+        $data = [
+            'tshirtSize' => 'XL',
+            'arrivalDate' => '2027-05-28',
+            'preferredPosition' => ['kitchen', 'medic'],
+            'roles' => ['ist'],
+            'newPrice' => '1800',
+            'maximalClosedPatrolsCount' => '40',
+        ];
+
+        self::assertSame($data, $this->scrubBody($data));
+    }
+
+    public function testMasksPostedValuesOutsideTheSafeList(): void
+    {
+        $data = [
+            'healthProblems' => 'asthma',
+            'psychicalHealthProblems' => '',
+            'foodPreferences' => 'detail.foodGlutenFree',
+            'birthDate' => '2012-03-04',
+            'tshirtSize' => 'XL',
+            'skautIS_Token' => 'secret-token',
+            'selectedMembers' => ['12', '15'],
+            'parentalConsent' => ['client_filename' => 'souhlas_Jan_Novak.pdf', 'size' => 1200],
+            'TshirtSize' => 'XL',
+            'fieldNobodyListed' => 'value',
+            0 => 'numeric key',
+        ];
+
+        self::assertSame(
+            [
+                'healthProblems' => '<redacted>',
+                'psychicalHealthProblems' => '<redacted>',
+                'foodPreferences' => '<redacted>',
+                'birthDate' => '<redacted>',
+                'tshirtSize' => 'XL',
+                'skautIS_Token' => '<redacted>',
+                'selectedMembers' => '<redacted>',
+                'parentalConsent' => '<redacted>',
+                'TshirtSize' => '<redacted>',
+                'fieldNobodyListed' => '<redacted>',
+                0 => '<redacted>',
+            ],
+            $this->scrubBody($data),
+        );
+    }
+
+    public function testMasksARawTextBodyAsAWhole(): void
+    {
+        self::assertSame('<redacted>', $this->scrubBody('{"healthProblems":"asthma"'));
+    }
+
+    #[DataProvider('provideDatabaseErrors')]
+    public function testCutsQuotedRowsAndSqlFromDatabaseErrors(string $message, string $expected): void
+    {
+        self::assertSame($expected, UrlRedactor::redact($message));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideDatabaseErrors(): iterable
+    {
+        $notNull = 'null value in column "id" of relation "participant" violates not-null constraint';
+        $badDate = 'invalid input syntax for type date: "31.2.2027"';
+
+        yield 'failing row' => [$notNull . "\nDETAIL:  Failing row contains (null, asthma).", $notNull];
+        yield 'line break in a value' => [
+            $notNull . "\nDETAIL:  Failing row contains (null, asthma\npollen).",
+            $notNull,
+        ];
+        yield 'quoted sql' => [
+            $badDate . "\nLINE 1: UPDATE participant SET health='asthma'\n               ^",
+            $badDate,
+        ];
+        yield 'json encoded' => [$notNull . '\nDETAIL:  Failing row contains (null, asthma)."}', $notNull];
+    }
+
+    public function testKeepsOrdinaryMessagesWithSeveralLines(): void
+    {
+        $message = "Saving failed\n#0 /var/www/html/src/A.php(12): kissj\\A->save()\nmore detail: none on line 5";
+
+        self::assertSame($message, UrlRedactor::redact($message));
+    }
+
+    public function testScrubsEveryExceptionOfAChain(): void
+    {
+        $event = Event::createEvent();
+        $event->setExceptions([
+            new ExceptionDataBag(new RuntimeException("not saved\nDETAIL:  Failing row contains (asthma).")),
+            new ExceptionDataBag(new RuntimeException('see /v2/event/cej26/tryLogin/abc123')),
+        ]);
+
+        self::assertSame(
+            ['not saved', 'see /v2/event/cej26/tryLogin/' . UrlRedactor::REDACTED],
+            array_map(
+                static fn (ExceptionDataBag $exception): string => $exception->getValue(),
+                UrlRedactor::scrub($event)->getExceptions(),
+            ),
+        );
+    }
+
+    public function testCutsQuotedRowsFromAnEventMessage(): void
+    {
+        $event = Event::createEvent();
+        $event->setMessage(
+            "not saved: %reason%\nDETAIL:  Failing row contains (asthma).",
+            [],
+            "not saved: duplicate\nDETAIL:  Failing row contains (asthma).",
+        );
+
+        $scrubbed = UrlRedactor::scrub($event);
+
+        self::assertSame('not saved: %reason%', $scrubbed->getMessage());
+        self::assertSame('not saved: duplicate', $scrubbed->getMessageFormatted());
+    }
+
+    public function testCutsQuotedRowsFromALogBodyAndAttributes(): void
+    {
+        $log = new Log(1.0, 'trace', LogLevel::info(), "not saved\nDETAIL:  Failing row contains (asthma).");
+        $log->setAttribute('error', "duplicate\nDETAIL:  Failing row contains (asthma).");
+
+        $scrubbed = UrlRedactor::scrubLog($log);
+
+        self::assertSame('not saved', $scrubbed->getBody());
+        self::assertSame('duplicate', $scrubbed->attributes()->get('error')?->getValue());
+    }
+
+    public function testCutsQuotedRowsFromNestedExtra(): void
+    {
+        $event = Event::createEvent();
+        $event->setExtra([
+            'monolog.context' => [
+                'message' => "not saved\nDETAIL:  Failing row contains (asthma).",
+                'code' => 23502,
+            ],
+        ]);
+
+        self::assertSame(
+            ['monolog.context' => ['message' => 'not saved', 'code' => 23502]],
+            UrlRedactor::scrub($event)->getExtra(),
+        );
+    }
+
+    private function scrubBody(mixed $body): mixed
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => $body]);
+
+        return UrlRedactor::scrub($event)->getRequest()['data'];
     }
 }

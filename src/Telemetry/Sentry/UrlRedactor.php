@@ -11,6 +11,60 @@ readonly class UrlRedactor
 {
     public const string REDACTED = '<url-redacted>';
 
+    private const string MASKED_VALUE = '<redacted>';
+
+    private const array SAFE_BODY_FIELDS = [
+        'contingent',
+        'subcamp',
+        'gender',
+        'country',
+        'tshirtShape',
+        'tshirtSize',
+        'scarf',
+        'swimming',
+        'arrivalDate',
+        'departureDate',
+        'driversLicense',
+        'preferredPosition',
+        'printedHandbook',
+
+        'role',
+        'roles',
+        'action',
+        'price',
+        'newPrice',
+        'count',
+        'participantId',
+
+        'sectionId',
+        'capacity',
+        'start',
+        'end',
+        'isPreregistered',
+        'isExclusive',
+        'programmeRegistrationStart',
+        'programmeRegistrationEnd',
+
+        'allowPatrols',
+        'allowTroops',
+        'allowIsts',
+        'allowGuests',
+        'allowOrganizingTeam',
+        'allowTechnicalTeams',
+
+        'minimalPatrolParticipantsCount',
+        'maximalPatrolParticipantsCount',
+        'minimalTroopParticipantsCount',
+        'maximalTroopParticipantsCount',
+        'maximalClosedParticipantsCount',
+        'maximalClosedPatrolsCount',
+        'maximalClosedTroopLeadersCount',
+        'maximalClosedTroopParticipantsCount',
+        'maximalClosedIstsCount',
+        'maximalClosedGuestsCount',
+        'maximalClosedOrganizingTeamCount',
+    ];
+
     public static function redact(string $value): string
     {
         $value = preg_replace('~/tryLogin/[^/?#]+~', '/tryLogin/' . self::REDACTED, $value);
@@ -24,6 +78,11 @@ readonly class UrlRedactor
         }
 
         $value = preg_replace('~(^|[?&])(ot_token|ttl_token)=[^&#]*~', '${1}${2}=' . self::REDACTED, $value);
+        if ($value === null) {
+            return self::REDACTED;
+        }
+
+        $value = preg_replace('~(?:\R|\\\\n)(?:DETAIL|LINE \d+):.*~s', '', $value);
         if ($value === null) {
             return self::REDACTED;
         }
@@ -46,14 +105,8 @@ readonly class UrlRedactor
             }
         }
 
-        $data = $request['data'] ?? null;
-        if (is_array($data)) {
-            foreach (['ot_token', 'ttl_token'] as $tokenKey) {
-                if (array_key_exists($tokenKey, $data)) {
-                    $data[$tokenKey] = self::REDACTED;
-                    $request['data'] = $data;
-                }
-            }
+        if (array_key_exists('data', $request)) {
+            $request['data'] = self::maskBody($request['data']);
         }
 
         $headers = $request['headers'] ?? null;
@@ -82,6 +135,9 @@ readonly class UrlRedactor
             );
         }
 
+        $event->setExtra(self::redactValues($event->getExtra()));
+        self::scrubExceptions($event);
+
         return $event;
     }
 
@@ -97,6 +153,25 @@ readonly class UrlRedactor
         }
 
         return $log;
+    }
+
+    private static function maskBody(mixed $body): mixed
+    {
+        if (is_array($body) === false) {
+            return self::MASKED_VALUE;
+        }
+
+        return array_replace(
+            array_fill_keys(array_keys($body), self::MASKED_VALUE),
+            array_intersect_key($body, array_flip(self::SAFE_BODY_FIELDS)),
+        );
+    }
+
+    private static function scrubExceptions(Event $event): void
+    {
+        foreach ($event->getExceptions() as $exception) {
+            $exception->setValue(self::redact($exception->getValue()));
+        }
     }
 
     /**
@@ -120,5 +195,22 @@ readonly class UrlRedactor
         }
 
         return $headers;
+    }
+
+    /**
+     * @template TKey of array-key
+     * @param array<TKey, mixed> $values
+     * @return array<TKey, mixed>
+     */
+    private static function redactValues(array $values): array
+    {
+        return array_map(
+            static fn (mixed $value): mixed => match (true) {
+                is_string($value) => self::redact($value),
+                is_array($value) => self::redactValues($value),
+                default => $value,
+            },
+            $values,
+        );
     }
 }

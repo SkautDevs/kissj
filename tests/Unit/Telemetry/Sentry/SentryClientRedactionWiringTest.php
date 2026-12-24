@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Telemetry\Sentry;
 
+use Closure;
 use kissj\Settings\Settings;
+use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Sentry\Breadcrumb;
 use Sentry\Client as SentryClient;
 use Sentry\ClientBuilder;
+use Sentry\ClientInterface;
 use Sentry\Event;
 use Sentry\ExceptionDataBag;
+use Sentry\Monolog\ExceptionToSentryIssueHandler;
 use Sentry\Options;
+use Sentry\SentrySdk;
+use Sentry\State\Hub;
 use Sentry\Transport\Result;
 use Sentry\Transport\ResultStatus;
 use Sentry\Transport\TransportInterface;
@@ -38,6 +45,43 @@ class SentryClientRedactionWiringTest extends TestCase
         self::assertStringsAbsent($this->capturePayload($this->fillWithTokens($transaction)));
     }
 
+    public function testErrorEventsLeaveTheClientWithoutHealthData(): void
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => ['healthProblems' => 'asthma', 'tshirtSize' => 'man-XL']]);
+        $event->setExceptions([
+            new ExceptionDataBag(new RuntimeException("not saved\nDETAIL:  Failing row contains (asthma).")),
+        ]);
+
+        $payload = $this->capturePayload($event);
+
+        self::assertStringNotContainsString('asthma', $payload);
+        self::assertStringContainsString('healthProblems', $payload);
+        self::assertStringContainsString('man-XL', $payload);
+        self::assertStringContainsString('not saved', $payload);
+    }
+
+    public function testLoggedExceptionsLeaveTheClientWithoutHealthData(): void
+    {
+        $exception = new RuntimeException("not saved\nDETAIL:  Failing row contains (asthma).");
+        $previousHub = SentrySdk::getCurrentHub();
+
+        try {
+            $payload = $this->captureSentPayload(static function (ClientInterface $client) use ($exception): void {
+                $logger = new Logger('test', [new ExceptionToSentryIssueHandler(new Hub($client))]);
+                $logger->error('Uncaught throwable', [
+                    'exception' => $exception,
+                    'message' => $exception->getMessage(),
+                ]);
+            });
+        } finally {
+            SentrySdk::setCurrentHub($previousHub);
+        }
+
+        self::assertStringNotContainsString('asthma', $payload);
+        self::assertStringContainsString('not saved', $payload);
+    }
+
     private function fillWithTokens(Event $event): Event
     {
         $event->setRequest([
@@ -57,6 +101,16 @@ class SentryClientRedactionWiringTest extends TestCase
 
     private function capturePayload(Event $event): string
     {
+        return $this->captureSentPayload(static function (ClientInterface $client) use ($event): void {
+            $client->captureEvent($event);
+        });
+    }
+
+    /**
+     * @param Closure(ClientInterface): void $send
+     */
+    private function captureSentPayload(Closure $send): string
+    {
         $options = $this->getProductionSentryOptions();
         $transport = new class () implements TransportInterface {
             public ?Event $sentEvent = null;
@@ -75,7 +129,7 @@ class SentryClientRedactionWiringTest extends TestCase
         };
 
         $client = (new ClientBuilder($options))->setTransport($transport)->getClient();
-        $client->captureEvent($event);
+        $send($client);
 
         $sentEvent = $transport->sentEvent;
         self::assertInstanceOf(Event::class, $sentEvent, 'the event never reached the transport');
