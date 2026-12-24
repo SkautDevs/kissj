@@ -20,9 +20,11 @@ readonly class ProgrammeApiSectionDTO
         )]
         public ?string $description,
         #[OA\Property(schema: new OA\Schema(
-            description: 'True when a programme of the section cannot be held together with an overlapping programme'
-                . ' of this or any other exclusive section.',
+            description: 'True when the participant has to pick a programme in each block that holds a programme of'
+                . ' the section.',
         ))]
+        public bool $isRequired,
+        #[OA\Property(schema: new OA\Schema(description: 'Deprecated, the same value as isRequired.'))]
         public bool $isExclusive,
     ) {
     }

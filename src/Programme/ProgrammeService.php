@@ -82,7 +82,7 @@ readonly class ProgrammeService
         $this->eventRepository->persist($event);
     }
 
-    public function createSection(Event $event, string $name, ?string $description, bool $isExclusive): bool
+    public function createSection(Event $event, string $name, ?string $description, bool $isRequired): bool
     {
         if ($this->programmeSectionRepository->findForEventByName($event, $name) !== null) {
             return false;
@@ -91,7 +91,7 @@ readonly class ProgrammeService
         $section = new ProgrammeSection();
         $section->event = $event;
         $section->sortOrder = $this->programmeSectionRepository->getNextSortOrder($event);
-        $this->fillSection($section, $name, $description, $isExclusive);
+        $this->fillSection($section, $name, $description, $isRequired);
         try {
             $this->programmeSectionRepository->persist($section);
         } catch (UniqueConstraintViolationException) {
@@ -105,7 +105,7 @@ readonly class ProgrammeService
         ProgrammeSection $section,
         string $name,
         ?string $description,
-        bool $isExclusive,
+        bool $isRequired,
     ): bool {
         $namesake = $this->programmeSectionRepository->findForEventByName($section->event, $name);
         if ($namesake !== null && $namesake->id !== $section->id) {
@@ -114,12 +114,12 @@ readonly class ProgrammeService
 
         $previousName = $section->name;
         $previousDescription = $section->description;
-        $previousIsExclusive = $section->isExclusive;
-        $this->fillSection($section, $name, $description, $isExclusive);
+        $previousIsRequired = $section->isRequired;
+        $this->fillSection($section, $name, $description, $isRequired);
         try {
             $this->programmeSectionRepository->persist($section);
         } catch (UniqueConstraintViolationException) {
-            $this->fillSection($section, $previousName, $previousDescription, $previousIsExclusive);
+            $this->fillSection($section, $previousName, $previousDescription, $previousIsRequired);
 
             return false;
         }
@@ -164,11 +164,11 @@ readonly class ProgrammeService
         $programme->programmePlace = $data->place;
     }
 
-    private function fillSection(ProgrammeSection $section, string $name, ?string $description, bool $isExclusive): void
+    private function fillSection(ProgrammeSection $section, string $name, ?string $description, bool $isRequired): void
     {
         $section->name = $name;
         $section->description = $description;
-        $section->isExclusive = $isExclusive;
+        $section->isRequired = $isRequired;
     }
 
     /**

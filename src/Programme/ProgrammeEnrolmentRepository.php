@@ -167,7 +167,7 @@ class ProgrammeEnrolmentRepository extends Repository
             ->join('user')->as('u')->on('u.id = COALESCE(pa.user_id, pl.user_id)')
             ->where('p1.section_id = %i', $section->id)
             ->where('p2.event_id = %i', $section->event->id)
-            ->where('(s2.id = %i OR s2.is_exclusive = %b)', $section->id, true)
+            ->where('(s2.id = %i OR s2.is_required = %b)', $section->id, true)
             ->where('pr1.deleted_at IS NULL')
             ->where('pr2.deleted_at IS NULL')
             ->where('p1.deleted_at IS NULL')

@@ -11,7 +11,7 @@ use kissj\Orm\EntityDatetime;
  * @property int         $id
  * @property string      $name
  * @property string|null $description
- * @property bool        $isExclusive
+ * @property bool        $isRequired
  * @property int         $sortOrder
  * @property Event       $event m:hasOne
  */

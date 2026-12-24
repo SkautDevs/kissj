@@ -15,9 +15,12 @@
             <textarea class="form-control" name="description"
                       placeholder="{{ 'programme.admin.sections.colDescription'|trans }}"></textarea>
             <label>
-                <input type="checkbox" name="isExclusive" value="1">
-                {{ 'programme.admin.sections.exclusive'|trans }}
+                <input type="checkbox" name="isRequired" value="1">
+                {{ 'programme.admin.sections.required'|trans }}
             </label>
+            <br/>
+            <small>{{ 'programme.admin.sections.requiredHelp'|trans }}</small>
+            <br/>
             <input type="submit" class="btn btn-small" value="{{ 'programme.admin.sections.add'|trans }}">
         </form>
     </div>
@@ -32,9 +35,11 @@
                           placeholder="{{ 'programme.admin.sections.colDescription'|trans }}"
                           >{{ section.getDescription() }}</textarea>
                 <label>
-                    <input type="checkbox" name="isExclusive" value="1" {{ section.isExclusive ? 'checked' : '' }}>
-                    {{ 'programme.admin.sections.exclusive'|trans }}
+                    <input type="checkbox" name="isRequired" value="1" {{ section.isRequired ? 'checked' : '' }}>
+                    {{ 'programme.admin.sections.required'|trans }}
                 </label>
+                <br/>
+                <small>{{ 'programme.admin.sections.requiredHelp'|trans }}</small>
                 <br/>
                 {{ 'programme.admin.sections.colCount'|trans }}: <b>{{ counts[section.id].active }}</b>
                 {% if counts[section.id].deleted > 0 %}

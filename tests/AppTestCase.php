@@ -1119,7 +1119,7 @@ class AppTestCase extends TestCase
         ContainerInterface $container,
         Event $event,
         ?string $name = null,
-        bool $isExclusive = false,
+        bool $isRequired = false,
     ): ProgrammeSection {
         $sectionRepository = $container->get(ProgrammeSectionRepository::class);
         if ($sectionRepository instanceof ProgrammeSectionRepository === false) {
@@ -1130,7 +1130,7 @@ class AppTestCase extends TestCase
         $section->event = $event;
         $section->name = $name ?? 'section ' . ++self::$programmeSectionCounter;
         $section->description = null;
-        $section->isExclusive = $isExclusive;
+        $section->isRequired = $isRequired;
         $section->sortOrder = count($sectionRepository->findForEvent($event));
         $sectionRepository->persist($section);
 

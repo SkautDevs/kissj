@@ -47,7 +47,7 @@ class ProgrammeSectionAdminController extends AbstractController
             $event,
             $name,
             $this->descriptionFromRequest($request),
-            $this->isCheckboxCheckedInBody($request, 'isExclusive'),
+            $this->isCheckboxCheckedInBody($request, 'isRequired'),
         );
         if ($created === false) {
             return $this->redirectNameTaken($request, $response);
@@ -61,7 +61,7 @@ class ProgrammeSectionAdminController extends AbstractController
     {
         $section = $this->programmeSectionRepository->getForEventById($sectionId, $event);
 
-        $wasExclusive = $section->isExclusive;
+        $wasRequired = $section->isRequired;
         $name = $this->nameFromRequest($request);
         if ($name === '') {
             return $this->redirectNameRequired($request, $response);
@@ -70,13 +70,13 @@ class ProgrammeSectionAdminController extends AbstractController
             $section,
             $name,
             $this->descriptionFromRequest($request),
-            $this->isCheckboxCheckedInBody($request, 'isExclusive'),
+            $this->isCheckboxCheckedInBody($request, 'isRequired'),
         );
         if ($updated === false) {
             return $this->redirectNameTaken($request, $response);
         }
 
-        if ($wasExclusive === false && $section->isExclusive) {
+        if ($wasRequired === false && $section->isRequired) {
             $conflictCount = $this->programmeEnrolmentRepository
                 ->countParticipantsWithOverlapsOfExclusiveSection($section);
             if ($conflictCount > 0) {

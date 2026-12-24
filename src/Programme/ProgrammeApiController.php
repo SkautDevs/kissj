@@ -622,7 +622,8 @@ class ProgrammeApiController extends AbstractController
             $section->id,
             $section->name,
             $section->description,
-            $section->isExclusive,
+            $section->isRequired,
+            $section->isRequired,
         );
     }
 }

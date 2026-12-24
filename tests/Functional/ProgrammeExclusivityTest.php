@@ -16,18 +16,18 @@ class ProgrammeExclusivityTest extends AppTestCase
     #[DataProvider('exclusivityProvider')]
     public function testExclusivity(
         bool $isSameSection,
-        bool $isExclusiveA,
-        bool $isExclusiveB,
+        bool $isRequiredA,
+        bool $isRequiredB,
         string $startB,
         bool $expected,
     ): void {
         $app = $this->getTestApp();
         $container = $app->getContainer();
         $event = $this->getSmallTestEvent($this->getService($app, EventRepository::class));
-        $sectionA = $this->createProgrammeSection($container, $event, 'section A', $isExclusiveA);
+        $sectionA = $this->createProgrammeSection($container, $event, 'section A', $isRequiredA);
         $sectionB = $isSameSection
             ? $sectionA
-            : $this->createProgrammeSection($container, $event, 'section B', $isExclusiveB);
+            : $this->createProgrammeSection($container, $event, 'section B', $isRequiredB);
 
         $a = $this->createProgramme('2027-06-05 08:00', '2027-06-05 10:00', $sectionA);
         $b = $this->createProgramme($startB, '2027-06-05 12:00', $sectionB);

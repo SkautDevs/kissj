@@ -67,7 +67,7 @@ class ProgrammeSectionMigrationTest extends AppTestCase
             array_map(
                 static fn (ProgrammeSection $section): array => [
                     $section->name,
-                    $section->isExclusive,
+                    $section->isRequired,
                     $section->sortOrder,
                 ],
                 $sections,
@@ -87,6 +87,39 @@ class ProgrammeSectionMigrationTest extends AppTestCase
         self::assertSame('Hry', $sectionNameOf($inGames->id));
         self::assertSame('Program', $sectionNameOf($inOpen->id));
         self::assertSame('Alpha', $sectionNameOf($legacyId));
+    }
+
+    public function testRollbackAndMigrateKeepTheRequiredFlag(): void
+    {
+        $app = $this->getTestApp();
+        $connection = $this->getService($app, Connection::class);
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+
+        $this->runPhinx(['command' => 'migrate']);
+        $connection->query(
+            'INSERT INTO programme_section (event_id, name, is_required, sort_order, created_at, updated_at)'
+            . " VALUES (%i, 'kept flag', 1, 0, '2027-01-01 00:00', '2027-01-01 00:00')",
+            $event->id,
+        );
+        $sectionId = $connection->getInsertId();
+        self::assertEquals(1, $connection->fetchSingle(
+            'SELECT is_required FROM programme_section WHERE id = %i',
+            $sectionId,
+        ));
+
+        $this->runPhinx(['command' => 'rollback', '--target' => '20261223000000']);
+
+        self::assertEquals(1, $connection->fetchSingle(
+            'SELECT is_exclusive FROM programme_section WHERE id = %i',
+            $sectionId,
+        ));
+
+        $this->runPhinx(['command' => 'migrate']);
+
+        self::assertEquals(1, $connection->fetchSingle(
+            'SELECT is_required FROM programme_section WHERE id = %i',
+            $sectionId,
+        ));
     }
 
     private function persistProgramme(

@@ -442,8 +442,8 @@ class TestingEventsSeed extends AbstractSeed
             if (array_key_exists($section['name'], $sectionIds)) {
                 $this->execute(
                     sprintf(
-                        'UPDATE programme_section SET description = ?, is_exclusive = %s, sort_order = ? WHERE id = ?',
-                        $section['isExclusive'] ? 'TRUE' : 'FALSE',
+                        'UPDATE programme_section SET description = ?, is_required = %s, sort_order = ? WHERE id = ?',
+                        $section['isRequired'] ? 'TRUE' : 'FALSE',
                     ),
                     [$section['description'], $sortOrder, $sectionIds[$section['name']]],
                 );
@@ -452,7 +452,7 @@ class TestingEventsSeed extends AbstractSeed
                     'event_id' => $eventId,
                     'name' => $section['name'],
                     'description' => $section['description'],
-                    'is_exclusive' => $section['isExclusive'],
+                    'is_required' => $section['isRequired'],
                     'sort_order' => $sortOrder,
                     'created_at' => self::CREATED_AT,
                     'updated_at' => self::CREATED_AT,

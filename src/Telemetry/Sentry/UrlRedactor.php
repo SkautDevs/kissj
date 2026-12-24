@@ -43,7 +43,7 @@ readonly class UrlRedactor
         'start',
         'end',
         'isAutoenrolled',
-        'isExclusive',
+        'isRequired',
         'programmeEnrolmentStart',
         'programmeEnrolmentEnd',
 

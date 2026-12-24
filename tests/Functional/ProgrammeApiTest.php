@@ -147,6 +147,7 @@ class ProgrammeApiTest extends AppTestCase
             'id' => $secondCreated->id,
             'name' => 'api list second created',
             'description' => '1. blok',
+            'isRequired' => false,
             'isExclusive' => false,
         ], $body['sections'][$sectionKey]);
         self::assertArrayNotHasKey('subtitle', $body['sections'][$sectionKey]);
@@ -179,11 +180,11 @@ class ProgrammeApiTest extends AppTestCase
         ], $body['programmes'][$autoenrolledKey]);
     }
 
-    public function testListSectionsCarryTheirExclusiveFlag(): void
+    public function testListSectionsCarryTheirRequiredFlag(): void
     {
         $app = $this->getTestApp();
         $event = $this->getAuthorizedEvent($app);
-        $exclusive = $this->createProgrammeSection($app->getContainer(), $event, 'api exclusive', true);
+        $required = $this->createProgrammeSection($app->getContainer(), $event, 'api required', true);
         $plain = $this->createProgrammeSection($app->getContainer(), $event, 'api plain');
 
         $body = $this->decodeJson($app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY)));
@@ -192,12 +193,12 @@ class ProgrammeApiTest extends AppTestCase
         $flags = [];
         foreach ($body['sections'] as $section) {
             self::assertIsArray($section);
-            self::assertSame(['id', 'name', 'description', 'isExclusive'], array_keys($section));
+            self::assertSame(['id', 'name', 'description', 'isRequired', 'isExclusive'], array_keys($section));
             self::assertIsInt($section['id']);
-            $flags[$section['id']] = $section['isExclusive'];
+            $flags[$section['id']] = [$section['isRequired'], $section['isExclusive']];
         }
-        self::assertTrue($flags[$exclusive->id]);
-        self::assertFalse($flags[$plain->id]);
+        self::assertSame([true, true], $flags[$required->id]);
+        self::assertSame([false, false], $flags[$plain->id]);
     }
 
     public function testProgrammeCarriesItsTargetSubcamps(): void

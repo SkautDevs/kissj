@@ -1441,7 +1441,7 @@ class DeviceSessionApiTest extends AppTestCase
      */
     private function createSection(App $app, Event $event, bool $exclusive): ProgrammeSection
     {
-        return $this->createProgrammeSection($app->getContainer(), $event, isExclusive: $exclusive);
+        return $this->createProgrammeSection($app->getContainer(), $event, isRequired: $exclusive);
     }
 
     /**

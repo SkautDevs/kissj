@@ -7,38 +7,38 @@ namespace kissj\Application\migrations\seeds\programmes;
 class Korbo3026Programmes
 {
     /**
-     * @var list<array{name: string, description: string|null, isExclusive: bool}>
+     * @var list<array{name: string, description: string|null, isRequired: bool}>
      */
     public const array SECTIONS = [
         [
             'name' => 'Pohybová',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
         [
             'name' => 'Tvořivá',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
         [
             'name' => 'Kulturní',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
         [
             'name' => 'Přednáška',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
         [
             'name' => 'Debata',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
         [
             'name' => 'Jiné',
             'description' => null,
-            'isExclusive' => false,
+            'isRequired' => false,
         ],
     ];
 

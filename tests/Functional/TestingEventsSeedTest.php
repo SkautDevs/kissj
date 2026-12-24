@@ -754,7 +754,7 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertNotNull($navigamus);
         $section = $sectionRepository->findForEvent($navigamus)[0];
         self::assertSame('Doprovodný program', $section->name);
-        $section->isExclusive = false;
+        $section->isRequired = false;
         $section->sortOrder = 9;
         $section->description = 'manual description';
         $sectionRepository->persist($section);
@@ -763,7 +763,7 @@ class TestingEventsSeedTest extends AppTestCase
 
         $restored = $sectionRepository->get($section->id);
         self::assertInstanceOf(ProgrammeSection::class, $restored);
-        self::assertTrue($restored->isExclusive);
+        self::assertTrue($restored->isRequired);
         self::assertSame(0, $restored->sortOrder);
         self::assertNull($restored->description);
     }
@@ -823,7 +823,7 @@ class TestingEventsSeedTest extends AppTestCase
     {
         $exclusivityByName = [];
         foreach ($sections as $section) {
-            $exclusivityByName[$section->name] = $section->isExclusive;
+            $exclusivityByName[$section->name] = $section->isRequired;
         }
 
         return $exclusivityByName;

@@ -1893,15 +1893,18 @@ components:
             - string
             - 'null'
           description: 'Longer text about the section, null when none is set.'
-        isExclusive:
+        isRequired:
           type: boolean
           description: >-
-            True when a programme of the section cannot be held together with an overlapping programme of this or any
-            other exclusive section.
+            True when the participant has to pick a programme in each block that holds a programme of the section.
+        isExclusive:
+          type: boolean
+          description: 'Deprecated, the same value as isRequired.'
       required:
         - id
         - name
         - description
+        - isRequired
         - isExclusive
     ProgrammeApiSubcampDTO:
       type: object

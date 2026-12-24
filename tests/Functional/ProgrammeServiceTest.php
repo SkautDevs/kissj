@@ -170,7 +170,7 @@ class ProgrammeServiceTest extends AppTestCase
         self::assertSame([$reloaded->id], array_slice($this->sectionIds($app, $event), -1));
         self::assertSame('Last', $reloaded->name);
         self::assertSame('evening', $reloaded->description);
-        self::assertTrue($reloaded->isExclusive);
+        self::assertTrue($reloaded->isRequired);
     }
 
     public function testUpdateSectionChangesFields(): void
@@ -188,7 +188,7 @@ class ProgrammeServiceTest extends AppTestCase
         $reloaded = $this->getService($app, ProgrammeSectionRepository::class)->getForEventById($section->id, $event);
         self::assertSame('After', $reloaded->name);
         self::assertNull($reloaded->description);
-        self::assertFalse($reloaded->isExclusive);
+        self::assertFalse($reloaded->isRequired);
     }
 
     public function testMoveSectionSwapsWithNeighbour(): void

@@ -189,7 +189,7 @@ class ProgrammeAdminController extends AbstractController
 
     private function warnAboutExclusiveConflicts(Programme $programme): void
     {
-        if ($programme->section->isExclusive === false || $programme->isAutoenrolled) {
+        if ($programme->section->isRequired === false || $programme->isAutoenrolled) {
             return;
         }
 

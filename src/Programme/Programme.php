@@ -95,8 +95,8 @@ class Programme extends EntityDatetime implements SoftDeletable
 
     public function isExclusiveWith(self $other): bool
     {
-        return $this->section->isExclusive
-            && $other->section->isExclusive
+        return $this->section->isRequired
+            && $other->section->isRequired
             && $this->overlapsWith($other);
     }
 

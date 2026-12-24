@@ -124,15 +124,15 @@ class SeedProgrammesTest extends TestCase
     #[DataProvider('sectionProvider')]
     public function testSectionsAndAssignmentsMatchTheSpec(string $class, array $expectedSections): void
     {
-        /** @var list<array{name: string, description: string|null, isExclusive: bool}> $sections */
+        /** @var list<array{name: string, description: string|null, isRequired: bool}> $sections */
         $sections = $class::SECTIONS;
         /** @var list<array{name: string, section: string}> $programmes */
         $programmes = $class::PROGRAMMES;
 
         $expectedDefinitions = [];
         $expectedCounts = [];
-        foreach ($expectedSections as [$name, $isExclusive, $count]) {
-            $expectedDefinitions[] = ['name' => $name, 'description' => null, 'isExclusive' => $isExclusive];
+        foreach ($expectedSections as [$name, $isRequired, $count]) {
+            $expectedDefinitions[] = ['name' => $name, 'description' => null, 'isRequired' => $isRequired];
             $expectedCounts[$name] = $count;
         }
         self::assertSame($expectedDefinitions, $sections);
@@ -149,7 +149,7 @@ class SeedProgrammesTest extends TestCase
 
     public function testObrokAutoenrolsItsCommonProgramme(): void
     {
-        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isExclusive', 'name');
+        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
         self::assertSame('Společný program', array_key_first($exclusivityByName));
         self::assertFalse($exclusivityByName['Společný program']);
 
@@ -179,7 +179,7 @@ class SeedProgrammesTest extends TestCase
 
     public function testObrokKeepsItsExclusiveSections(): void
     {
-        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isExclusive', 'name');
+        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
 
         foreach (['VaPro', 'VýRo', 'Semináře', 'RoPro', 'Inspiromat'] as $name) {
             self::assertTrue($exclusivityByName[$name], $name);
