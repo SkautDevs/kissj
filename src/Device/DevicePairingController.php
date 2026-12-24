@@ -40,6 +40,17 @@ class DevicePairingController extends AbstractController
         return $this->redirect($request, $response, 'dashboard');
     }
 
+    public function disconnect(Request $request, Response $response, User $user): Response
+    {
+        $this->devicePairingService->disconnectAllDevices(
+            $this->participantRepository->getParticipantFromUser($user),
+        );
+
+        $this->flashMessages->success('flash.success.devicesDisconnected');
+
+        return $this->redirect($request, $response, 'dashboard');
+    }
+
     public function showLogin(Request $request, Response $response): Response
     {
         return $this->redirect($request, $response, 'dashboard');

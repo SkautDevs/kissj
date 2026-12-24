@@ -197,6 +197,20 @@ Backlog is in project GitHub issues, roadmap is in project GitHub milestones
  - Skautis after login is returning to local :80 port on `http://localhost/` and you need `http://localhost:8080/`
  - command: `sudo socat TCP-LISTEN:80,fork,reuseaddr TCP:127.0.0.1:8080`
 
+### Local Skautis login ends on the login page again
+
+ - the login works, but the session cookie is `Secure` and browsers drop it on plain `http://kissj.local`
+   (`http://localhost:8080` is an exception)
+ - turn the flag off with a local file that git ignores:
+
+```bash
+echo 'session.cookie_secure = 0' > public/.user.ini
+echo '/public/.user.ini' >> .git/info/exclude
+```
+
+ - PHP reads the file within 5 minutes, no restart is needed
+ - never commit the file, and move it away before you build a docker image: the image copies the whole `public/`
+
 # HOWTOs
 
 ### How to change docker image

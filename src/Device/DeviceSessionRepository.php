@@ -35,6 +35,15 @@ class DeviceSessionRepository extends Repository
         ]);
     }
 
+    public function deleteOfParticipant(Participant $participant): int
+    {
+        $this->connection->delete($this->getTable())
+            ->where('participant_id = %i', $participant->id)
+            ->execute();
+
+        return $this->connection->getAffectedRows();
+    }
+
     public function deleteExpiredBefore(Event $event, DateTimeInterface $before): void
     {
         $this->connection->delete($this->getTable())

@@ -65,13 +65,10 @@ class DevicePairingRepository extends Repository
 
     public function countApprovedForParticipant(Participant $participant, DateTimeInterface $now): int
     {
-        $graceBoundary = DateTimeImmutable::createFromInterface($now)
-            ->sub(new DateInterval(DevicePairing::APPROVED_GRACE));
-
         return $this->countBy([
             'participant' => $participant,
             'status' => DevicePairingStatus::Approved->value,
-            'expires_at' => new Relation(DateTimeUtils::formatAtom($graceBoundary), '>'),
+            'expires_at' => new Relation($this->formatGraceBoundary($now), '>'),
         ]);
     }
 
@@ -95,6 +92,16 @@ class DevicePairingRepository extends Repository
             ->execute();
     }
 
+    public function expireOfParticipant(Participant $participant, DateTimeInterface $now): void
+    {
+        $graceBoundary = $this->formatGraceBoundary($now);
+
+        $this->connection->update($this->getTable(), ['expires_at' => $graceBoundary, 'device_session_id' => null])
+            ->where('participant_id = %i', $participant->id)
+            ->where('expires_at > %s', $graceBoundary)
+            ->execute();
+    }
+
     public function deletePending(Event $event): int
     {
         $this->connection->delete($this->getTable())
@@ -111,5 +118,12 @@ class DevicePairingRepository extends Repository
             ->where('event_id = %i', $event->id)
             ->where('expires_at < %s', DateTimeUtils::formatAtom($before))
             ->execute();
+    }
+
+    private function formatGraceBoundary(DateTimeInterface $now): string
+    {
+        return DateTimeUtils::formatAtom(
+            DateTimeImmutable::createFromInterface($now)->sub(new DateInterval(DevicePairing::APPROVED_GRACE)),
+        );
     }
 }

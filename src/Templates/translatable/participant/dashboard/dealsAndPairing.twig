@@ -72,8 +72,18 @@
             {% endset %}
             <div class="card card-double" id="devicePairing">
                 <h2>{{ 'device.pairing.cardTitle'|trans }}</h2>
-                {% if eventAppUrl %}
+                {% set isConnected = connectedDevices > 0 %}
+                {% if isConnected %}
+                    <p class="text-center">
+                        {{ (eventAppUrl and not isPhone
+                            ? 'device.app.connectedComputer'
+                            : 'device.pairing.connected')|trans }}<br/>
+                        {{ 'device.pairing.connectedCount'|trans({'%count%': connectedDevices}) }}
+                    </p>
+                {% elseif eventAppUrl %}
                     <p class="text-center">{{ 'device.app.intro'|trans }}</p>
+                {% endif %}
+                {% if eventAppUrl %}
                     {% if isPhone %}
                         <form
                                 method="POST"
@@ -90,10 +100,16 @@
                                 action="{{ url_for('createAppLogin', {eventSlug: event.slug}) }}"
                                 class="js-app-login-qr"
                         >
-                            <input type="submit" value="{{ 'device.app.showOnPhone'|trans }}" class="btn">
+                            <input
+                                    type="submit"
+                                    value="{{ (isConnected ? 'device.app.showCode' : 'device.app.showOnPhone')|trans }}"
+                                    class="btn"
+                            >
                         </form>
                         <div class="js-app-login-qr-panel" role="status" hidden>
-                            <p class="text-center">{{ 'device.app.scan'|trans }}</p>
+                            <p class="text-center">
+                                {{- (isConnected ? 'device.app.scanConnected' : 'device.app.scan')|trans -}}
+                            </p>
                             <div
                                     class="app-login-qr js-app-login-qr-code"
                                     role="img"
@@ -123,11 +139,18 @@
                 {% else %}
                     {{ codeForm }}
                 {% endif %}
-                {% if connectedDevices > 0 %}
-                    <p class="text-center">{{ 'device.pairing.connectedCount'|trans({'%count%': connectedDevices}) }}</p>
-                {% endif %}
                 {% if programmeSelfEnrolmentOpen %}
                     <p class="text-center">{{ 'device.pairing.enrolmentOpen'|trans }}</p>
+                {% endif %}
+                {% if isConnected %}
+                    <form
+                            method="POST"
+                            action="{{ url_for('disconnectDevices', {eventSlug: event.slug}) }}"
+                            data-confirm="{{ 'device.pairing.disconnectConfirm'|trans }}"
+                    >
+                        <input type="submit" value="{{ 'device.pairing.disconnect'|trans }}" class="btn-link">
+                    </form>
+                    <script src="{{ base_path() }}/js/confirm-submit.js" defer></script>
                 {% endif %}
             </div>
         {% endif %}

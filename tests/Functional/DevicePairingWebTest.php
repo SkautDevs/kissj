@@ -9,6 +9,7 @@ use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
+use kissj\Device\DeviceLoginTokenRepository;
 use kissj\Device\DevicePairingAttemptRepository;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
@@ -91,17 +92,17 @@ class DevicePairingWebTest extends AppTestCase
         self::assertStringContainsString('action="/v2/event/test-event-slug/participant/pairing"', $body);
         self::assertStringContainsString('id="devicePairing"', $body);
         $card = $this->cardBody($body, 'devicePairing');
-        $showOnPhone = strpos($card, $this->translate($app, 'device.app.showOnPhone'));
+        $showCode = strpos($card, $this->translate($app, 'device.app.showCode'));
         $fold = strpos($card, '<details');
         $connectedCount = strpos(
             $card,
             str_replace('%count%', '1', $this->translate($app, 'device.pairing.connectedCount')),
         );
-        self::assertNotFalse($showOnPhone);
+        self::assertNotFalse($showCode);
         self::assertNotFalse($fold);
         self::assertNotFalse($connectedCount);
-        self::assertLessThan($fold, $showOnPhone);
-        self::assertLessThan($connectedCount, $fold);
+        self::assertLessThan($showCode, $connectedCount);
+        self::assertLessThan($fold, $showCode);
     }
 
     public function testDashboardWithoutEventAppUrlHasNoAppLink(): void
@@ -244,6 +245,7 @@ class DevicePairingWebTest extends AppTestCase
             $this->getService($app, DeviceSessionRepository::class),
             $participantRepository,
             $this->getService($app, ApiClientRepository::class),
+            $this->getService($app, DeviceLoginTokenRepository::class),
             $this->getService($app, LoggerInterface::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, EnvSettings::class),

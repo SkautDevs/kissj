@@ -36,6 +36,7 @@ readonly class DevicePairingService
         private DeviceSessionRepository $deviceSessionRepository,
         private ParticipantRepository $participantRepository,
         private ApiClientRepository $apiClientRepository,
+        private DeviceLoginTokenRepository $deviceLoginTokenRepository,
         private LoggerInterface $logger,
         private Metrics $metrics,
         private EnvSettings $envSettings,
@@ -194,6 +195,29 @@ readonly class DevicePairingService
         );
     }
 
+    public function disconnectAllDevices(Participant $participant): void
+    {
+        $sessionCount = $this->devicePairingRepository->transactional(function () use ($participant): int {
+            $this->participantRepository->lock($participant);
+            // sessions last: a login or a poll in flight holds its token or pairing row,
+            // so its new session is seen here
+            $this->deviceLoginTokenRepository->deleteUnusedOfParticipant($participant);
+            $this->devicePairingRepository->expireOfParticipant($participant, DateTimeUtils::getDateTime());
+
+            return $this->deviceSessionRepository->deleteOfParticipant($participant);
+        });
+
+        $this->logger->info('All devices disconnected by participant', [
+            'participantId' => $participant->id,
+            'sessions' => $sessionCount,
+        ]);
+        $this->metrics->count(
+            MetricName::SessionsRevoked,
+            $sessionCount,
+            ['event' => $participant->getUserButNotNull()->event->slug],
+        );
+    }
+
     /** Gives the session a new token, a token it had before stops working */
     public function issueSession(
         DeviceSession $session,
@@ -272,8 +296,8 @@ readonly class DevicePairingService
 
     private function pollUnderLock(int $pairingId): DevicePairingPollResult
     {
-        $now = DateTimeUtils::getDateTime();
         $pairing = $this->devicePairingRepository->findWithLock($pairingId);
+        $now = DateTimeUtils::getDateTime();
         if ($pairing === null || $pairing->isExpired($now)) {
             return DevicePairingPollResult::withoutSession(DevicePairingPollStatus::Expired);
         }

@@ -10,6 +10,7 @@ use kissj\ApiClient\ApiClientType;
 use kissj\Application\DateTimeUtils;
 use kissj\Device\DeviceLoginToken;
 use kissj\Device\DeviceLoginTokenRepository;
+use kissj\Device\DeviceSessionRepository;
 use kissj\Event\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
@@ -30,6 +31,9 @@ class AppLoginQrTest extends BrowserTestCase
     private const string PHONE_USER_AGENT = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36'
         . ' (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
     private const string BUTTON = 'form.js-app-login-qr input[type="submit"]';
+    private const string DISCONNECT_BUTTON = '#devicePairing form[action$="/appDisconnect"] input[type="submit"]';
+    private const string DISCONNECT_QUESTION = 'Opravdu odpojit všechna zařízení?'
+        . ' V aplikaci se pak musíš přihlásit znovu.';
 
     private const string READ_CARD = <<<'JS'
         const isShown = (selector) => document.querySelector(selector)?.checkVisibility() ?? false;
@@ -245,6 +249,52 @@ class AppLoginQrTest extends BrowserTestCase
         yield 'computer' => [self::COMPUTER_USER_AGENT, true];
     }
 
+    #[DataProvider('provideUserAgents')]
+    public function testDismissingTheQuestionKeepsTheDevices(string $userAgent, bool $folded): void
+    {
+        $this->openDashboard($userAgent, connected: true);
+
+        $this->browser()->findElement(WebDriverBy::cssSelector(self::DISCONNECT_BUTTON))->click();
+        $question = $this->browser()->switchTo()->alert();
+        self::assertSame(self::DISCONNECT_QUESTION, $question->getText());
+        $question->dismiss();
+
+        self::assertSame($this->dashboardPath(), $this->currentPath());
+        self::assertSame(1, $this->getService($this->app, DeviceSessionRepository::class)->countBy([]));
+    }
+
+    #[DataProvider('provideUserAgents')]
+    public function testAcceptingTheQuestionDisconnects(string $userAgent, bool $folded): void
+    {
+        $this->openDashboard($userAgent, connected: true);
+
+        $this->browser()->findElement(WebDriverBy::cssSelector(self::DISCONNECT_BUTTON))->click();
+        $this->browser()->switchTo()->alert()->accept();
+
+        $this->waitUntil(
+            fn (): bool => $this->browser()->executeScript(
+                "return document.body.innerText.includes('Všechna zařízení jsou odpojena.');",
+            ) === true,
+            'The devices were not disconnected',
+        );
+        self::assertSame($this->dashboardPath(), $this->currentPath());
+        self::assertCount(0, $this->browser()->findElements(WebDriverBy::cssSelector(self::DISCONNECT_BUTTON)));
+        self::assertSame(0, $this->getService($this->app, DeviceSessionRepository::class)->countBy([]));
+    }
+
+    public function testTheConnectedCardDrawsTheQrCode(): void
+    {
+        $this->openDashboard(connected: true);
+
+        $this->button()->click();
+
+        $this->assertQrCodeShown($this->waitForQrCode());
+        self::assertStringContainsString(
+            'Propojený telefon rovnou otevře aplikaci, jiný se propojí.',
+            $this->browser()->findElement(WebDriverBy::cssSelector('.js-app-login-qr-panel'))->getText(),
+        );
+    }
+
     public function testTheTrainingCardKeepsItsHeightWhenTheLoginCardGrows(): void
     {
         $this->event = $this->getNavigamusTestEvent($this->app);
@@ -302,9 +352,15 @@ class AppLoginQrTest extends BrowserTestCase
         return $boxes;
     }
 
-    private function openDashboard(string $userAgent = self::COMPUTER_USER_AGENT, bool $javascript = true): void
-    {
+    private function openDashboard(
+        string $userAgent = self::COMPUTER_USER_AGENT,
+        bool $javascript = true,
+        bool $connected = false,
+    ): void {
         $participant = $this->createPaidIstOnEvent($this->app, $this->event, 'Login');
+        if ($connected) {
+            $this->createDeviceSession($this->app, $participant);
+        }
         $this->startBrowser($userAgent, $javascript);
         $this->logIn($this->app, $participant);
         $this->waitForPath($this->dashboardPath());

@@ -9,6 +9,7 @@ use kissj\Application\DateTimeUtils;
 use kissj\Device\DeviceLoginTokenRepository;
 use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingStatus;
+use kissj\Device\DeviceSessionRepository;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
@@ -31,6 +32,7 @@ class DeviceLoginWebTest extends AppTestCase
     private const string LOGIN_PATH = '/v2/event/test-event-slug/participant/appLogin';
     private const string OPEN_PATH = '/v2/event/test-event-slug/participant/appOpen';
     private const string PAIRING_PATH = '/v2/event/test-event-slug/participant/pairing';
+    private const string DISCONNECT_PATH = '/v2/event/test-event-slug/participant/appDisconnect';
     private const array PHONE_HEADERS = [
         'User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15'
             . ' (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
@@ -111,11 +113,91 @@ class DeviceLoginWebTest extends AppTestCase
         self::assertStringNotContainsString('Otevřít aplikaci na tomhle zařízení', $card);
     }
 
+    public function testTheConnectedComputerCardLeadsWithTheCodeButton(): void
+    {
+        $card = $this->renderConnectedCard();
+
+        $lead = 'Aplikaci akce máš propojenou, otevři si ji v telefonu.';
+        self::assertSame(1, substr_count($card, $lead));
+        self::assertSame(1, substr_count($card, 'Propojeno zařízení: 1'));
+        self::assertStringNotContainsString('Programy a přihlašování na ně najdeš v aplikaci akce.', $card);
+        $qrForm = $this->formTo($card, self::LOGIN_PATH);
+        self::assertStringContainsString('class="js-app-login-qr"', $qrForm);
+        self::assertStringContainsString('value="Ukázat kód pro otevření v telefonu"', $qrForm);
+        self::assertStringNotContainsString('Ukázat programy v aplikaci v telefonu', $card);
+        self::assertStringContainsString(
+            'Naskenuj kód foťákem telefonu. Propojený telefon rovnou otevře aplikaci, jiný se propojí.',
+            $card,
+        );
+        self::assertStringContainsString('<summary>Jiné možnosti</summary>', $card);
+        self::assertStringContainsString(
+            'value="Otevřít aplikaci na tomhle zařízení"',
+            $this->formTo($card, self::OPEN_PATH),
+        );
+        self::assertSame(1, substr_count($card, '<details'));
+        self::assertDoesNotMatchRegularExpression('#<details[^>]* open#', $card);
+        $this->assertInThisOrder($card, [
+            $lead,
+            'Propojeno zařízení: 1',
+            $this->formTo($card, self::LOGIN_PATH),
+            '<details',
+            $this->formTo($card, self::DISCONNECT_PATH),
+        ]);
+        self::assertStringNotContainsString('<a ', $card);
+        self::assertStringNotContainsString('app.example', $card);
+    }
+
+    public function testTheConnectedPhoneCardLeadsWithTheAppButton(): void
+    {
+        $card = $this->renderConnectedCard(self::PHONE_HEADERS);
+
+        self::assertStringContainsString('Aplikaci akce máš propojenou.', $card);
+        self::assertStringContainsString('Propojeno zařízení: 1', $card);
+        self::assertStringNotContainsString('otevři si ji v telefonu', $card);
+        self::assertStringNotContainsString('Programy a přihlašování na ně najdeš v aplikaci akce.', $card);
+        self::assertStringContainsString(
+            'value="Otevřít programy v aplikaci"',
+            $this->formTo($card, self::OPEN_PATH),
+        );
+        $this->assertOpensInANewWindow($this->formTo($card, self::OPEN_PATH));
+        self::assertStringContainsString('<summary>Mám kód z aplikace</summary>', $card);
+        self::assertStringNotContainsString(self::LOGIN_PATH, $card);
+        self::assertStringNotContainsString('js-app-login-qr', $card);
+        $this->assertInThisOrder($card, [
+            'Aplikaci akce máš propojenou.',
+            $this->formTo($card, self::OPEN_PATH),
+            '<details',
+            $this->formTo($card, self::DISCONNECT_PATH),
+        ]);
+    }
+
     /**
      * @param array<string, string> $headers
      */
     #[DataProvider('provideLayouts')]
-    public function testTheCardIsTheSameWithAConnectedDevice(array $headers): void
+    public function testTheConnectedCardWithoutAnAppAddress(array $headers): void
+    {
+        $this->setEnv('EVENT_APP_URL', '');
+
+        $card = $this->renderConnectedCard($headers);
+
+        self::assertStringContainsString('Aplikaci akce máš propojenou.', $card);
+        self::assertStringContainsString('Propojeno zařízení: 1', $card);
+        self::assertStringContainsString(
+            'Programy a přihlašování na ně najdeš v aplikaci akce. Otevři ji a zadej sem kód, který ti ukáže:',
+            $this->formTo($card, self::PAIRING_PATH),
+        );
+        self::assertSame(2, substr_count($card, '<form'));
+        self::assertStringNotContainsString('<details', $card);
+        self::assertStringNotContainsString(self::LOGIN_PATH, $card);
+        self::assertStringNotContainsString(self::OPEN_PATH, $card);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('provideLayouts')]
+    public function testTheDisconnectAsksFirst(array $headers): void
     {
         $app = $this->getTestApp();
         $participant = $this->createLoginParticipant($app);
@@ -124,13 +206,62 @@ class DeviceLoginWebTest extends AppTestCase
 
         $card = $this->renderCard($participant, $headers);
 
-        $connectedLine = '<p class="text-center">Propojeno zařízení: 1</p>';
-        self::assertStringNotContainsString('Propojeno zařízení', $cardBefore);
-        self::assertSame(1, substr_count($card, $connectedLine));
-        self::assertSame(
-            $this->withoutWhitespace($cardBefore),
-            $this->withoutWhitespace(str_replace($connectedLine, '', $card)),
+        $form = $this->formTo($card, self::DISCONNECT_PATH);
+        self::assertMatchesRegularExpression('#^<form\s+method="POST"#', $form);
+        self::assertStringContainsString(
+            'data-confirm="Opravdu odpojit všechna zařízení? V aplikaci se pak musíš přihlásit znovu."',
+            $form,
         );
+        self::assertStringContainsString('value="Odpojit všechna zařízení"', $form);
+        self::assertStringContainsString('class="btn-link"', $form);
+        self::assertStringNotContainsString('target=', $form);
+        self::assertMatchesRegularExpression('#<script src="[^"]*/js/confirm-submit\.js" defer></script>#', $card);
+        self::assertStringNotContainsString(self::DISCONNECT_PATH, $cardBefore);
+        self::assertStringNotContainsString('confirm-submit.js', $cardBefore);
+        self::assertStringNotContainsString('Propojeno zařízení', $cardBefore);
+    }
+
+    public function testDisconnectingCutsTheDevicesAndReturnsToTheDashboard(): void
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $this->createDeviceSession($app, $participant);
+
+        $response = $this->postAs($participant, self::DISCONNECT_PATH);
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertStringEndsWith(
+            '/v2/event/test-event-slug/participant/dashboard',
+            $response->getHeaderLine('Location'),
+        );
+        self::assertContains('Všechna zařízení jsou odpojena.', $this->flashed($app));
+        self::assertSame(0, $this->getService($app, DeviceSessionRepository::class)->countBy([]));
+        $card = $this->renderCard($participant);
+        self::assertStringContainsString('Programy a přihlašování na ně najdeš v aplikaci akce.', $card);
+        self::assertStringNotContainsString('Propojeno zařízení', $card);
+    }
+
+    public function testDisconnectingIsGuardedLikeTheQr(): void
+    {
+        $this->expectLog(Level::Warning, 'Cross-site request refused');
+        $app = $this->getTestApp();
+        $participant = $this->createPaidIstOnEvent($app, $this->testEvent($app), 'Guarded');
+        $this->createDeviceSession($app, $participant);
+        $this->assertDisconnectingIsNotFound($app, $participant);
+
+        $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $crossSite = $this->postAs($participant, self::DISCONNECT_PATH, ['Sec-Fetch-Site' => 'cross-site']);
+        $this->assertRedirectedToLanding($app, $this->testEvent($app), $crossSite);
+        self::assertContains($this->translate($app, 'flash.error.crossSiteRequest'), $this->flashed($app));
+        self::assertSame(1, $this->getService($app, DeviceSessionRepository::class)->countBy([]));
+
+        $_SESSION = [];
+        $loggedOut = $this->getTestApp(false)->handle($this->createRequest(self::DISCONNECT_PATH, 'POST'));
+        $this->assertRedirectedToLanding($app, $this->testEvent($app), $loggedOut);
+        self::assertSame(1, $this->getService($app, DeviceSessionRepository::class)->countBy([]));
+
+        $this->cancel($app, $participant);
+        $this->assertDisconnectingIsNotFound($app, $participant);
     }
 
     /**
@@ -195,6 +326,52 @@ class DeviceLoginWebTest extends AppTestCase
         self::assertGreaterThan(strpos($card, '<details'), strpos($card, $confirmForm));
         $this->assertAsksForTheCode($confirmForm);
         $this->assertIsTheNumberForm($numberForm);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('provideLayouts')]
+    public function testACodeInTheAddressAsksOnceOnTheConnectedCard(array $headers): void
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $this->createDeviceSession($app, $participant);
+
+        $card = $this->renderCard($participant, $headers, ['code' => '483291']);
+
+        self::assertMatchesRegularExpression('#<details[^>]* open>#', $card);
+        self::assertSame(1, substr_count($card, 'Aplikace ti ukázala kód 483 291?'));
+        [$confirmForm, $numberForm] = $this->pairingForms($card);
+        $this->assertAsksForTheCode($confirmForm);
+        $this->assertIsTheNumberForm($numberForm);
+        $this->assertInThisOrder($card, [
+            '<details',
+            $confirmForm,
+            $numberForm,
+            '</details>',
+            $this->formTo($card, self::DISCONNECT_PATH),
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[DataProvider('provideLayouts')]
+    public function testTheEnrolmentLineComesBeforeTheDisconnect(array $headers): void
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $this->createDeviceSession($app, $participant);
+        $this->openProgrammeEnrolmentWindow($app);
+
+        $card = $this->renderCard($participant, $headers);
+
+        self::assertSame(1, substr_count($card, 'Propojeno zařízení: 1'));
+        $this->assertInThisOrder($card, [
+            'Přihlašování na programy je teď otevřené.',
+            $this->formTo($card, self::DISCONNECT_PATH),
+        ]);
     }
 
     /**
@@ -602,9 +779,28 @@ class DeviceLoginWebTest extends AppTestCase
         return $forms[0][0];
     }
 
-    private function withoutWhitespace(string $html): string
+    /**
+     * @param list<string> $parts
+     */
+    private function assertInThisOrder(string $card, array $parts): void
     {
-        return str_replace([' ', "\n"], '', $html);
+        $positions = array_map(static fn (string $part): int|false => strpos($card, $part), $parts);
+        self::assertNotContains(false, $positions);
+        $sorted = $positions;
+        sort($sorted);
+        self::assertSame($sorted, $positions);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function renderConnectedCard(array $headers = []): string
+    {
+        $app = $this->getTestApp();
+        $participant = $this->createLoginParticipant($app);
+        $this->createDeviceSession($app, $participant);
+
+        return $this->renderCard($participant, $headers);
     }
 
     private function assertNotLogged(string $loginToken): void
@@ -635,6 +831,21 @@ class DeviceLoginWebTest extends AppTestCase
         }
 
         self::assertSame(0, $this->countLoginTokens($app));
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assertDisconnectingIsNotFound(App $app, Participant $participant): void
+    {
+        try {
+            $this->postAs($participant, self::DISCONNECT_PATH);
+            self::fail('The devices were disconnected');
+        } catch (HttpNotFoundException $exception) {
+            self::assertSame(404, $exception->getCode());
+        }
+
+        self::assertSame(1, $this->getService($app, DeviceSessionRepository::class)->countBy([]));
     }
 
     /**

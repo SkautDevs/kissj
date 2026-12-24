@@ -327,6 +327,9 @@ class Route
 
                             $app->post('/appOpen', DevicePairingController::class . '::open')
                                 ->setName('openApp');
+
+                            $app->post('/appDisconnect', DevicePairingController::class . '::disconnect')
+                                ->setName('disconnectDevices');
                         })->add(DevicePairingAllowedOnlyMiddleware::class);
                     });
                 })->add(LoggedOnlyMiddleware::class)->add(ChoosedRoleOnlyMiddleware::class);
