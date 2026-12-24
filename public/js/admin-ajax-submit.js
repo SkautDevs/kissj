@@ -38,6 +38,20 @@ if (!window._adminAjaxSubmitInitialized) {
             }
         };
 
+        const showNotices = async (response, target) => {
+            try {
+                const payload = await response.json();
+                (payload.notices || []).forEach((notice) => {
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert alert-info';
+                    alertDiv.textContent = notice;
+                    target.parentNode.insertBefore(alertDiv, target);
+                });
+            } catch (parseError) {
+                console.error(parseError);
+            }
+        };
+
         try {
             const response = await fetch(url, {
                 method: 'POST',
@@ -50,6 +64,7 @@ if (!window._adminAjaxSubmitInitialized) {
                 if (removeTargetSelector) {
                     const target = form.closest(removeTargetSelector);
                     if (target) {
+                        await showNotices(response, target);
                         collapseAndRemove(target);
                     }
                 }

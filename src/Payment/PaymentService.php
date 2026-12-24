@@ -95,7 +95,15 @@ class PaymentService
             throw new RefusalException(PaymentRefusal::NotWaiting);
         }
 
-        $payment->status = PaymentStatus::Canceled;
+        $isClaimed = $this->paymentRepository->claimStatusChange(
+            $payment,
+            PaymentStatus::Waiting,
+            PaymentStatus::Canceled,
+        );
+        if ($isClaimed === false) {
+            throw new RefusalException(PaymentRefusal::NotWaiting);
+        }
+
         $this->paymentRepository->persist($payment);
         $this->metrics->count(MetricName::PaymentsCancelled, 1, ['source' => $source->value]);
     }
@@ -138,31 +146,45 @@ class PaymentService
         }
 
         $now = DateTimeUtils::getDateTime();
+        $this->paymentRepository->transactional(function () use ($payment, $now): void {
+            $isClaimed = $this->paymentRepository->claimStatusChange(
+                $payment,
+                PaymentStatus::Waiting,
+                PaymentStatus::Paid,
+            );
+            if ($isClaimed === false) {
+                throw new RefusalException(PaymentRefusal::NotWaiting);
+            }
 
-        $payment->status = PaymentStatus::Paid;
-        $payment->paidAt = $now;
-        $this->paymentRepository->persist($payment);
+            $payment->paidAt = $now;
+            $this->paymentRepository->persist($payment);
+        });
         $this->metrics->count(MetricName::PaymentsConfirmed, 1, ['source' => $source->value]);
 
         $participant = $payment->participant;
-        if ($participant->countWaitingPayments() > 1) {
-            // one payment was just marked as paid, but not propagated to the participant entity yet
+        if ($this->paymentRepository->countWaitingPayments($participant) > 0) {
             $this->mailer->sendPaidPartially($participant);
 
-            return new PaymentResult($payment);
+            return new PaymentResult($payment, [
+                new PaymentResultMessage(MessageSeverity::Info, 'flash.info.confirmPaymentPartial'),
+            ]);
         }
 
-        $this->setParticipantPaidWithTime($participant, $now);
-
-        if ($participant instanceof TroopLeader) {
-            foreach ($participant->troopParticipants as $tp) {
-                $this->setParticipantPaidWithTime($tp, $now);
-            }
-        }
-
+        $this->markParticipantPaid($participant, $now);
         $this->mailer->sendRegistrationPaid($participant);
 
         return PaymentResult::success($payment, 'flash.success.confirmPayment');
+    }
+
+    public function markParticipantPaid(Participant $participant, DateTimeImmutable $paidAt): void
+    {
+        $this->setParticipantPaidWithTime($participant, $paidAt);
+
+        if ($participant instanceof TroopLeader) {
+            foreach ($participant->troopParticipants as $tp) {
+                $this->setParticipantPaidWithTime($tp, $paidAt);
+            }
+        }
     }
 
     private function setParticipantPaidWithTime(Participant $participant, DateTimeImmutable $now): void

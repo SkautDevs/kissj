@@ -6,6 +6,7 @@ namespace Tests\Unit\Payment;
 
 use h4kuna\Fio\Exceptions\QueueLimit;
 use h4kuna\Fio\Exceptions\ServiceUnavailable;
+use kissj\Authorization\RefusalException;
 use kissj\BankPayment\BankPayment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\BankPayment\Banks;
@@ -18,6 +19,7 @@ use kissj\Mailer\MailerSettings;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\Payment;
+use kissj\Payment\PaymentRefusal;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentResult;
 use kissj\Payment\PaymentResultMessage;
@@ -179,6 +181,31 @@ class UpdatePaymentsTest extends TestCase
 
         self::assertSame(BankPayment::STATUS_PAIRED, $bankPayment->status);
         $this->assertHasMessage($result, MessageSeverity::Success, 'flash.success.adminPairedPayments', '1');
+    }
+
+    public function testRefusedConfirmationLeavesThePairingRunAndTheBankPaymentUnpaired(): void
+    {
+        $event = new Event();
+        $bankPayment = $this->bankPayment('1234567890', '7700');
+        $payment = $this->waitingPayment('1234567890', '7700');
+
+        $this->bankPaymentRepository->shouldReceive('getBankPaymentsOrderedWithStatus')->andReturn([$bankPayment]);
+        $this->bankPaymentRepository->shouldReceive('persist')->never();
+        $this->paymentRepository->shouldReceive('getWaitingPaymentsKeydByVariableSymbols')
+            ->andReturn(['1234567890' => $payment]);
+
+        $service = $this->service();
+        $service->shouldReceive('confirmPayment')->once()
+            ->andThrow(new RefusalException(PaymentRefusal::NotWaiting));
+
+        try {
+            $service->updatePayments($event);
+            self::fail('The refusal did not leave the pairing run');
+        } catch (RefusalException $e) {
+            self::assertSame(PaymentRefusal::NotWaiting, $e->refusal->reason);
+        }
+
+        self::assertSame(BankPayment::STATUS_FRESH, $bankPayment->status);
     }
 
     public function testSecondBankPaymentWithSameVariableSymbolIsMarkedUnknown(): void

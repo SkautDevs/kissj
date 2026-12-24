@@ -105,6 +105,11 @@ abstract class BrowserTestCase extends AppTestCase
         return $this->browser ?? throw new LogicException('The browser is not started');
     }
 
+    protected function server(): AppServer
+    {
+        return $this->server ?? throw new LogicException('The server is not started');
+    }
+
     /**
      * @param App<ContainerInterface> $app
      */
@@ -143,11 +148,6 @@ abstract class BrowserTestCase extends AppTestCase
     protected function currentPath(): string
     {
         return (string)parse_url($this->browser()->getCurrentURL(), PHP_URL_PATH);
-    }
-
-    private function server(): AppServer
-    {
-        return $this->server ?? throw new LogicException('The server is not started');
     }
 
     private function stopBrowserAndServer(): void

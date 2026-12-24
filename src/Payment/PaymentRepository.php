@@ -33,6 +33,22 @@ class PaymentRepository extends Repository
         return $payment;
     }
 
+    public function claimStatusChange(Payment $payment, PaymentStatus $expectedStatus, PaymentStatus $newStatus): bool
+    {
+        $this->connection->update($this->getTable(), ['status' => $newStatus->value])
+            ->where('id = %i', $payment->id)
+            ->and('status = %s', $expectedStatus->value)
+            ->execute();
+
+        if ($this->connection->getAffectedRows() !== 1) {
+            return false;
+        }
+
+        $payment->status = $newStatus;
+
+        return true;
+    }
+
     public function isVariableNumberExisting(string $variableNumber): bool
     {
         return $this->isExisting(['variable_symbol' => $variableNumber]);
@@ -85,6 +101,11 @@ class PaymentRepository extends Repository
     public function countWaitingPayments(Participant $participant): int
     {
         return $this->countBy(['participant' => $participant, 'status' => PaymentStatus::Waiting->value]);
+    }
+
+    public function countPaidPayments(Participant $participant): int
+    {
+        return $this->countBy(['participant' => $participant, 'status' => PaymentStatus::Paid->value]);
     }
 
     /**

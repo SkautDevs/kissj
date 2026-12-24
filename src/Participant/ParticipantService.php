@@ -465,21 +465,28 @@ readonly class ParticipantService
     ): Payment {
         $this->paymentService->cancelPayment($payment, $source);
         $participant = $payment->participant;
+        $isRegistrationFinished = false;
 
-        if ($participant->countWaitingPayments() === 0) {
-            if ($participant->countPaidPayments() > 0) {
+        if ($this->paymentRepository->countWaitingPayments($participant) === 0) {
+            if ($this->paymentRepository->countPaidPayments($participant) === 0) {
+                $this->userService->setUserClosed($participant->getUserButNotNull());
+            } elseif ($participant->registrationPayDate === null) {
+                $this->paymentService->markParticipantPaid($participant, DateTimeUtils::getDateTime());
+                $isRegistrationFinished = true;
+            } else {
                 $this->userService->setUserPaid($participant->getUserButNotNull());
                 if ($participant instanceof TroopLeader) {
                     foreach ($participant->troopParticipants as $tp) {
                         $this->userService->setUserPaid($tp->getUserButNotNull());
                     }
                 }
-            } else {
-                $this->userService->setUserClosed($participant->getUserButNotNull());
             }
         }
 
         $this->mailer->sendCancelledPayment($participant, $reason);
+        if ($isRegistrationFinished) {
+            $this->mailer->sendRegistrationPaid($participant);
+        }
 
         return $payment;
     }

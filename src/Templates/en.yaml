@@ -939,6 +939,7 @@ flash:
         participantDeleted: "Participant was deleted"
         participantUntied: "Participant was untied"
         paymentCanceled: "Participant payment cancelled, email with reason sent"
+        confirmPaymentPartial: "Payment is confirmed. The participant still has another payment waiting, an email asking for it is sent"
         chooseRoleNeeded: "At first you need to choose your role on event"
         noRoleAvailable: "Sorry, there is no role you can choose for this event right now"
         denied: "participant denied, email was successfully sent"

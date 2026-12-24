@@ -8,9 +8,12 @@ use kissj\AbstractController;
 use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
 use kissj\Event\Event;
+use kissj\FlashMessages\MessageSeverity;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
+use kissj\Payment\DTO\PaymentConfirmationDTO;
 use kissj\Payment\PaymentRepository;
+use kissj\Payment\PaymentResultMessage;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -48,10 +51,21 @@ class AdminJsonController extends AbstractController
     ): Response {
         $payment = $this->paymentRepository->getById($paymentId, $event);
 
-        $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
+        $result = $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
         $this->logger->info('Payment manually confirmed as paid', ['paymentId' => $paymentId]);
 
-        return $this->successfulJsonResponse($response);
+        $notices = array_filter(
+            $result->messages,
+            fn (PaymentResultMessage $message): bool => $message->severity !== MessageSeverity::Success,
+        );
+
+        return $this->getResponseWithJson($response, new PaymentConfirmationDTO(array_values(array_map(
+            fn (PaymentResultMessage $message): string => $this->translator->trans(
+                $message->translationKey,
+                $message->translationParams,
+            ),
+            $notices,
+        ))));
     }
 
     #[AllowIstAdmin]

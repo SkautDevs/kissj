@@ -947,6 +947,7 @@ flash:
         participantDeleted: "Účastník byl smazán"
         participantUntied: "Účastník byl odepnut"
         paymentCanceled: "Platba stornována, e-mail s důvodem odeslán"
+        confirmPaymentPartial: "Platba byla potvrzena. Účastník má ještě další čekající platbu, e-mail s výzvou k doplacení byl odeslán"
         chooseRoleNeeded: "Nejprve si musíš zvolit svoji roli pro tuto akci"
         noRoleAvailable: "Pardon, na této akci si teď nemůžeš vybrat žádnou roli"
         denied: "účastník odemknut, e-mail byl poslán"
