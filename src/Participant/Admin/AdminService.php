@@ -308,11 +308,13 @@ readonly class AdminService
      */
     private function getSubcampKeysByDisplayName(Event $event): array
     {
-        // subcamp names are matched in the admin's current locale
-        // - safe while CEJ, the only event with subcamps, is en-only
+        $eventType = $event->getEventType();
         $subcampKeysByName = [];
-        foreach ($event->getEventType()->getSubcamps() as $subcampKey) {
-            $subcampKeysByName[mb_strtolower(trim($this->translator->trans($subcampKey)))] = $subcampKey;
+        foreach (array_keys($eventType->getLanguages()) as $locale) {
+            foreach ($eventType->getSubcamps() as $subcampKey) {
+                $name = $this->translator->trans($subcampKey, locale: $locale);
+                $subcampKeysByName[mb_strtolower(trim($name))] = $subcampKey;
+            }
         }
 
         return $subcampKeysByName;

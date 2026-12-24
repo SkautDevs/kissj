@@ -86,6 +86,7 @@ class EventTypeNavigamus extends EventType
     {
         return [
             'cs' => __DIR__ . '/cs_navigamus.yaml',
+            'sk' => __DIR__ . '/sk_navigamus.yaml',
         ];
     }
 

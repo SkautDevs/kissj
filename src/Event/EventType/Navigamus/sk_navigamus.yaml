@@ -1,0 +1,34 @@
+closed:
+    welcome: "Ahoj!"
+chooseRole:
+    registerAsPl: "Registrovať oddiel!"
+    advicePlText: "je vedúci skupiny účastníkov. Účastníci sa neregistrujú samostatne, ale prostredníctvom svojho vedúceho patroly. Ten je zodpovedný za svoju patrolu počas celej akcie a tiež za ňu ako celok platí registračný poplatok."
+    adviceIstText: " je veľa dospelých dobrovoľníkov, bez ktorých by sa akcia neuskutočnila. Idú, aby organizátorom pomohli so všetkým možným."
+detail:
+    patrolNamePlaceholder: "rovnaký názov ako pre predprogram, ak sa ho zúčastníte"
+    contingentTitle: "Preferované loďstvo"
+    position:
+        other: "iné - prosím upresni v poznámke"
+    subcamp:
+        without: "nezdieľame materiál medzi viacerými oddielmi - nemáme preferenciu"
+        orange: "🟧 oranžová"
+        red: "🟥 červená"
+        green: "🟩 zelená"
+        blue: "🟦 modrá"
+adminValues:
+    subcamp: "Flotila"
+
+roster:
+    perex: "Podpisom potvrdzujem, že súhlasím s Pravidlami akcie + GDPR + Safe from Harm."
+receipt:
+    accepter: "
+        Junák – český skaut, Hlavní přístav vodních skautů, z. s.<br/>
+        Senovážné nám. 24<br/>
+        110 00 Praha 1<br/>
+        IČO: 65991753
+    "
+flash:
+    success:
+        skautisImported: "Úspešne pridaných %count% účastníkov zo Skautisu - nezabudni všetkým pridať jedlo!"
+    warning:
+        plWrongDataParticipant: "Nemôžeme uzamknúť registráciu - účastníkovi %participantFullName% pridaj jedlo"

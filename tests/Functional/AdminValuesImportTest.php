@@ -257,6 +257,44 @@ class AdminValuesImportTest extends AppTestCase
         }
     }
 
+    public function testSubcampNamesOfEveryOfferedLanguageAreMatched(): void
+    {
+        $app = $this->getTestApp();
+        $container = $app->getContainer();
+        $this->setEventType($container, 'navigamus', self::TEST_EVENT_SLUG);
+
+        try {
+            [$adminService, $participantRepository, $event] = $this->getImportServices($app);
+            $translator = $this->getService($app, CurrentTranslator::class);
+            $suffix = bin2hex(random_bytes(4));
+            $czechNamed = $this->createPaidIst($container, 'Cesky', 'Nazev' . $suffix);
+            $slovakNamed = $this->createPaidIst($container, 'Slovensky', 'Nazev' . $suffix);
+
+            $translator->setLocale('sk');
+            $czechCsv = self::CSV_HEADER . "\n"
+                . 'Cesky,Nazev' . $suffix . ',nesdílíme materiál přes více oddílů - nemáme preferenci,,';
+            $czechReport = $adminService->importAdminValues($event, $czechCsv, true);
+
+            $translator->setLocale('cs');
+            $slovakCsv = self::CSV_HEADER . "\n"
+                . 'Slovensky,Nazev' . $suffix . ',nezdieľame materiál medzi viacerými oddielmi - nemáme preferenciu,,';
+            $slovakReport = $adminService->importAdminValues($event, $slovakCsv, true);
+
+            self::assertSame([], $czechReport->problems);
+            self::assertSame([], $slovakReport->problems);
+            self::assertSame(
+                'detail.subcamp.without',
+                $participantRepository->getParticipantById($czechNamed->id, $event)->subcamp,
+            );
+            self::assertSame(
+                'detail.subcamp.without',
+                $participantRepository->getParticipantById($slovakNamed->id, $event)->subcamp,
+            );
+        } finally {
+            $this->resetEventToDefault($container, self::TEST_EVENT_SLUG);
+        }
+    }
+
     public function testEmptyCellsClearStoredValues(): void
     {
         $app = $this->getTestApp();

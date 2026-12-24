@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use Slim\App;
+use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Tests\AppTestCase;
 use Throwable;
 
@@ -205,6 +206,26 @@ class EventTypeConsistencyTest extends AppTestCase
     }
 
     /**
+     * @param class-string<EventType> $eventTypeClass
+     */
+    #[DataProvider('provideEventTypes')]
+    public function testEveryOfferedLanguageOverridesTheCzechTexts(string $eventTypeClass): void
+    {
+        $eventType = new $eventTypeClass();
+        $paths = $eventType->getTranslationFilePaths();
+        $czechKeys = $this->loadOverrideKeys($paths, 'cs');
+
+        $missingKeys = [];
+        foreach (array_keys($eventType->getLanguages()) as $locale) {
+            foreach (array_diff($czechKeys, $this->loadOverrideKeys($paths, $locale)) as $key) {
+                $missingKeys[] = $locale . ': ' . $key;
+            }
+        }
+
+        self::assertSame([], $missingKeys);
+    }
+
+    /**
      * @param App<ContainerInterface> $app
      */
     private function createPricedParticipant(App $app, Event $event, string $role, ?string $contingent): Participant
@@ -246,6 +267,24 @@ class EventTypeConsistencyTest extends AppTestCase
         self::assertInstanceOf(Participant::class, $reloadedParticipant);
 
         return $reloadedParticipant;
+    }
+
+    /**
+     * @param array<string, string> $paths
+     * @return list<string>
+     */
+    private function loadOverrideKeys(array $paths, string $locale): array
+    {
+        if (array_key_exists($locale, $paths) === false) {
+            return [];
+        }
+
+        $messages = (new YamlFileLoader())->load($paths[$locale], $locale)->all('messages');
+
+        return array_values(array_filter(
+            array_keys($messages),
+            static fn (string $key): bool => preg_match('~\.(man|woman)$~', $key) !== 1,
+        ));
     }
 
     private function createBlankPayment(): Payment
