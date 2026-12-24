@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace kissj\Event\EventType\Navigamus;
 
-use kissj\Application\DateTimeUtils;
 use kissj\Event\ContentArbiterIst;
 use kissj\Event\ContentArbiterOrganizingTeam;
 use kissj\Event\ContentArbiterPatrolLeader;
@@ -17,25 +16,13 @@ use kissj\Participant\Patrol\PatrolLeader;
 
 class EventTypeNavigamus extends EventType
 {
-    private const PRICE_TIER_1_END = '2025-03-05 23:59:59';
-    private const PRICE_TIER_2_END = '2025-03-31 23:59:59';
-    private const PRICE_TIER_3_END = '2025-04-30 23:59:59';
-
     public const string DETAIL_SUBCAMP_WITHOUT = 'detail.subcamp.without';
 
     public function getPrice(Participant $participant): int
     {
-        $now = DateTimeUtils::getDateTime();
-        $patrolPrice = match (true) {
-            $now < DateTimeUtils::getDateTime(self::PRICE_TIER_1_END) => 1300,
-            $now < DateTimeUtils::getDateTime(self::PRICE_TIER_2_END) => 1500,
-            $now < DateTimeUtils::getDateTime(self::PRICE_TIER_3_END) => 1800,
-            default => 2800,
-        };
-
         return match (true) {
             $participant instanceof Ist => 500,
-            $participant instanceof PatrolLeader => ($participant->getPatrolParticipantsCount() + 1) * $patrolPrice,
+            $participant instanceof PatrolLeader => ($participant->getPatrolParticipantsCount() + 1) * 1800,
             default => parent::getPrice($participant),
         };
     }

@@ -27,7 +27,7 @@ class EventTypePatrolPriceTest extends AppTestCase
         $app = $this->getTestApp();
         $patrolLeader = $this->makePatrolWithTwoParticipants($app);
 
-        self::assertSame((2 + 1) * 2800, (new EventTypeNavigamus())->getPrice($patrolLeader));
+        self::assertSame((2 + 1) * 1800, (new EventTypeNavigamus())->getPrice($patrolLeader));
     }
 
     public function testAquaPatrolLeaderPriceWithoutSelfEatingDiscount(): void
