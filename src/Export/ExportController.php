@@ -324,9 +324,13 @@ class ExportController extends AbstractController
             if ($onlyProgrammeId !== null && $programme->id !== $onlyProgrammeId) {
                 continue;
             }
+            $enrolments = $enrolmentsByProgramme[$programme->id] ?? [];
+            if ($onlyProgrammeId === null && $programme->isOpen() && $enrolments === []) {
+                continue;
+            }
             $sheets[] = [
                 'programme' => $programme,
-                'enrolments' => $enrolmentsByProgramme[$programme->id] ?? [],
+                'enrolments' => $enrolments,
             ];
         }
 

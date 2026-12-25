@@ -94,6 +94,8 @@
             {{ 'programme.admin.colOccupancy'|trans }}:
             {% if programme.isAutoenrolled %}
                 <b>{{ 'programme.admin.autoenrolled'|trans }}</b><br/>
+            {% elseif programme.isOpen() %}
+                <b>{{ 'programme.admin.open'|trans({'%count%': taken}) }}</b><br/>
             {% else %}
                 <b>{{ taken }}/{{ programme.capacity }}{% if taken > programme.capacity %} ⚠{% endif %}</b><br/>
             {% endif %}

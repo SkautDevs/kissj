@@ -95,7 +95,7 @@ class ProgrammeEnrolmentRaceTest extends RaceTestCase
         self::assertSame([$higherId], $this->enrolledProgrammeIds($app, $toHigherIstId));
     }
 
-    public function testOneParticipantEnrolsInTwoOverlappingExclusiveProgrammes(): void
+    public function testOneParticipantEnrolsInTwoOverlappingProgrammesWithCapacity(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);

@@ -322,6 +322,10 @@ class TestingEventsSeedTest extends AppTestCase
             fn (Programme $programme): bool => $programme->isForRole(ParticipantRole::TroopLeader),
         );
         self::assertNotSame([], $targetingTroopLeader);
+        self::assertCount(135, array_filter(
+            $obrokProgrammes,
+            static fn (Programme $programme): bool => $programme->capacity === null,
+        ));
 
         $miquik = $eventRepository->findBySlug('miquik3026');
         self::assertNotNull($miquik);
@@ -597,7 +601,7 @@ class TestingEventsSeedTest extends AppTestCase
             );
             self::assertSame(
                 $expectedSections[$slug] ?? [],
-                $this->sectionExclusivityByName($sectionRepository->findForEvent($event)),
+                $this->isRequiredBySectionName($sectionRepository->findForEvent($event)),
                 $slug,
             );
             foreach ($programmeRepository->findActiveForEvent($event) as $programme) {
@@ -663,7 +667,7 @@ class TestingEventsSeedTest extends AppTestCase
         $sections = $sectionRepository->findForEvent($navigamus);
         self::assertSame(
             ['Doprovodný program' => true, 'Ceremoniály' => false],
-            $this->sectionExclusivityByName($sections),
+            $this->isRequiredBySectionName($sections),
         );
         self::assertSame(8, $programmeRepository->countIncludingDeletedForSection($sections[0]));
         self::assertCount(8, $programmeRepository->findActiveForEvent($navigamus));
@@ -742,7 +746,7 @@ class TestingEventsSeedTest extends AppTestCase
         self::assertSame(14, $programmeRepository->countIncludingDeletedForSection($commonSection));
     }
 
-    public function testReseedRestoresSectionExclusivityOrderAndDescription(): void
+    public function testReseedRestoresSectionRequiredFlagOrderAndDescription(): void
     {
         $app = $this->getTestApp();
         $eventRepository = $this->getService($app, EventRepository::class);
@@ -819,14 +823,14 @@ class TestingEventsSeedTest extends AppTestCase
      * @param list<ProgrammeSection> $sections
      * @return array<string, bool>
      */
-    private function sectionExclusivityByName(array $sections): array
+    private function isRequiredBySectionName(array $sections): array
     {
-        $exclusivityByName = [];
+        $isRequiredByName = [];
         foreach ($sections as $section) {
-            $exclusivityByName[$section->name] = $section->isRequired;
+            $isRequiredByName[$section->name] = $section->isRequired;
         }
 
-        return $exclusivityByName;
+        return $isRequiredByName;
     }
 
     /**

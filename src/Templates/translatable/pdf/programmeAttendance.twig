@@ -10,7 +10,8 @@
             {{ sheet.programme.getPlaceName() }}
             ({{ sheet.programme.section.name }})
         </p>
-        <p>{{ sheet.enrolments|length }}/{{ sheet.programme.capacity }}</p>
+        {% set capacity = sheet.programme.getCapacity() %}
+        <p>{{ sheet.enrolments|length }}{% if capacity is not null %}/{{ capacity }}{% endif %}</p>
 
         <table border="1" cellpadding="4" width="100%">
             <tr>

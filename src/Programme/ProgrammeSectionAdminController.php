@@ -16,7 +16,6 @@ class ProgrammeSectionAdminController extends AbstractController
         private readonly ProgrammeService $programmeService,
         private readonly ProgrammeSectionRepository $programmeSectionRepository,
         private readonly ProgrammeRepository $programmeRepository,
-        private readonly ProgrammeEnrolmentRepository $programmeEnrolmentRepository,
     ) {
     }
 
@@ -61,7 +60,6 @@ class ProgrammeSectionAdminController extends AbstractController
     {
         $section = $this->programmeSectionRepository->getForEventById($sectionId, $event);
 
-        $wasRequired = $section->isRequired;
         $name = $this->nameFromRequest($request);
         if ($name === '') {
             return $this->redirectNameRequired($request, $response);
@@ -74,17 +72,6 @@ class ProgrammeSectionAdminController extends AbstractController
         );
         if ($updated === false) {
             return $this->redirectNameTaken($request, $response);
-        }
-
-        if ($wasRequired === false && $section->isRequired) {
-            $conflictCount = $this->programmeEnrolmentRepository
-                ->countParticipantsWithOverlapsOfExclusiveSection($section);
-            if ($conflictCount > 0) {
-                $this->flashMessages->warning(
-                    'flash.warning.programmeSectionExclusiveConflicts',
-                    ['%count%' => (string)$conflictCount],
-                );
-            }
         }
 
         $this->flashMessages->success('flash.success.programmeSectionSaved');

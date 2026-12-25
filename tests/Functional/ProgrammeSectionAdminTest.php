@@ -20,7 +20,6 @@ use kissj\User\LoginTokenRepository;
 use kissj\User\UserRepository;
 use kissj\User\UserRole;
 use kissj\User\UserService;
-use kissj\User\UserStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Slim\App;
@@ -104,107 +103,24 @@ class ProgrammeSectionAdminTest extends AppTestCase
         self::assertNull($reloaded->description);
     }
 
-    public function testEnablingExclusivityWarnsAboutOverlappingEnrolments(): void
+    public function testTurningASectionRequiredDoesNotWarn(): void
     {
-        $app = $this->createLoggedAdmin('section-admin-exclusive-conflict@example.com');
+        $app = $this->createLoggedAdmin('section-admin-required@example.com');
         $container = $app->getContainer();
         $event = $this->getEvent($app);
-        $section = $this->createProgrammeSection($container, $event, 'becomes exclusive');
-        $first = $this->createProgramme($app, $event, $section, false);
-        $second = $this->createProgramme($app, $event, $section, false);
-        $deleted = $this->createProgramme($app, $event, $section, true);
-        $afternoon = $this->createProgramme($app, $event, $section, false);
-        $afternoon->start = DateTimeUtils::getDateTime('2027-06-05 12:00');
-        $afternoon->end = DateTimeUtils::getDateTime('2027-06-05 14:00');
-        $this->getService($app, ProgrammeRepository::class)->persist($afternoon);
-
+        $section = $this->createProgrammeSection($container, $event, 'becomes required');
         $doubleBooked = $this->createParticipantWithRole($container, 'ist', $event);
-        $singleBooked = $this->createParticipantWithRole($container, 'ist', $event);
-        $withDeleted = $this->createParticipantWithRole($container, 'ist', $event);
-        $withCancelledEnrolment = $this->createParticipantWithRole($container, 'ist', $event);
-        $cancelled = $this->createParticipantWithRole($container, 'ist', $event);
-        $this->enrol($app, $first, $doubleBooked);
-        $this->enrol($app, $second, $doubleBooked);
-        $this->enrol($app, $first, $singleBooked);
-        $this->enrol($app, $afternoon, $singleBooked);
-        $this->enrol($app, $first, $withDeleted);
-        $this->enrol($app, $deleted, $withDeleted);
-        $this->enrol($app, $first, $withCancelledEnrolment);
-        $this->getService($app, ProgrammeEnrolmentRepository::class)
-            ->softDelete($this->enrol($app, $second, $withCancelledEnrolment), DateTimeUtils::getDateTime());
-        $this->enrol($app, $first, $cancelled);
-        $this->enrol($app, $second, $cancelled);
-        $cancelledUser = $cancelled->getUserButNotNull();
-        $cancelledUser->status = UserStatus::Cancelled;
-        $this->getService($app, UserRepository::class)->persist($cancelledUser);
-
-        $response = $app->handle($this->createRequest(
-            self::SECTIONS_URL . '/' . $section->id . '/edit',
-            'POST',
-            ['name' => 'becomes exclusive', 'description' => '', 'isRequired' => '1'],
-        ));
-
-        self::assertSame(302, $response->getStatusCode());
-        $flashed = $this->flashed($app);
-        self::assertContains($this->translate($app, 'flash.success.programmeSectionSaved'), $flashed);
-        self::assertContains(
-            str_replace('%count%', '1', $this->translate($app, 'flash.warning.programmeSectionExclusiveConflicts')),
-            $flashed,
-        );
-        self::assertTrue($this->reloadSection($app, $section)->isRequired);
-    }
-
-    public function testEnablingExclusivityCountsOverlapsWithOtherExclusiveSections(): void
-    {
-        $app = $this->createLoggedAdmin('section-admin-exclusive-cross@example.com');
-        $container = $app->getContainer();
-        $event = $this->getEvent($app);
-        $section = $this->createProgrammeSection($container, $event, 'becomes exclusive too');
-        $otherExclusive = $this->createProgrammeSection($container, $event, 'already exclusive', true);
-        $plain = $this->createProgrammeSection($container, $event, 'stays plain');
-        $programme = $this->createProgramme($app, $event, $section, false);
-        $inExclusive = $this->createProgramme($app, $event, $otherExclusive, false);
-        $alsoInExclusive = $this->createProgramme($app, $event, $otherExclusive, false);
-        $inPlain = $this->createProgramme($app, $event, $plain, false);
-
-        $acrossExclusive = $this->createParticipantWithRole($container, 'ist', $event);
-        $acrossPlain = $this->createParticipantWithRole($container, 'ist', $event);
-        $outsideTheSection = $this->createParticipantWithRole($container, 'ist', $event);
-        $this->enrol($app, $programme, $acrossExclusive);
-        $this->enrol($app, $inExclusive, $acrossExclusive);
-        $this->enrol($app, $programme, $acrossPlain);
-        $this->enrol($app, $inPlain, $acrossPlain);
-        $this->enrol($app, $inExclusive, $outsideTheSection);
-        $this->enrol($app, $alsoInExclusive, $outsideTheSection);
+        $this->enrol($app, $this->createProgramme($app, $event, $section, false), $doubleBooked);
+        $this->enrol($app, $this->createProgramme($app, $event, $section, false), $doubleBooked);
 
         $app->handle($this->createRequest(
             self::SECTIONS_URL . '/' . $section->id . '/edit',
             'POST',
-            ['name' => 'becomes exclusive too', 'description' => '', 'isRequired' => '1'],
-        ));
-
-        self::assertContains(
-            str_replace('%count%', '1', $this->translate($app, 'flash.warning.programmeSectionExclusiveConflicts')),
-            $this->flashed($app),
-        );
-    }
-
-    public function testEnablingExclusivityWithoutOverlapsDoesNotWarn(): void
-    {
-        $app = $this->createLoggedAdmin('section-admin-exclusive-clean@example.com');
-        $container = $app->getContainer();
-        $event = $this->getEvent($app);
-        $section = $this->createProgrammeSection($container, $event, 'clean exclusive');
-        $programme = $this->createProgramme($app, $event, $section, false);
-        $this->enrol($app, $programme, $this->createParticipantWithRole($container, 'ist', $event));
-
-        $app->handle($this->createRequest(
-            self::SECTIONS_URL . '/' . $section->id . '/edit',
-            'POST',
-            ['name' => 'clean exclusive', 'description' => '', 'isRequired' => '1'],
+            ['name' => 'becomes required', 'description' => '', 'isRequired' => '1'],
         ));
 
         self::assertSame([$this->translate($app, 'flash.success.programmeSectionSaved')], $this->flashed($app));
+        self::assertTrue($this->reloadSection($app, $section)->isRequired);
     }
 
     public function testDeleteRefusedWhileProgrammesAssigned(): void

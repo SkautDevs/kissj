@@ -234,7 +234,7 @@ class DeviceSessionApiTest extends AppTestCase
         self::assertSame('paid', $participant['status']);
         self::assertSame($member->entryCode, $participant['entryCode']);
         self::assertSame(
-            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => $leader->getFullName()],
+            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => $leader->getFullName(), 'leaderPhone' => null],
             $participant['group'],
         );
         self::assertSame('Petr Novák - Bobr', $leader->getFullName());
@@ -337,9 +337,10 @@ class DeviceSessionApiTest extends AppTestCase
         $app = $this->getTestApp();
         $event = $this->authorizeObrokEvent($app);
         $leader = $this->createGroupLeader($app, $role, $event, 'Stopaři');
+        $this->setTelephoneNumber($app, $leader, '+420777123456');
 
         self::assertSame(
-            ['kind' => $kind, 'name' => 'Stopaři', 'leaderName' => null],
+            ['kind' => $kind, 'name' => 'Stopaři', 'leaderName' => null, 'leaderPhone' => null],
             $this->readSessionParticipant($app, $leader)['group'],
         );
     }
@@ -444,7 +445,7 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame('closed', $participant['status']);
         self::assertSame(
-            ['kind' => 'patrol', 'name' => 'Lišky', 'leaderName' => 'Petr Novák - Bobr'],
+            ['kind' => 'patrol', 'name' => 'Lišky', 'leaderName' => 'Petr Novák - Bobr', 'leaderPhone' => null],
             $participant['group'],
         );
     }
@@ -461,9 +462,38 @@ class DeviceSessionApiTest extends AppTestCase
         $member = $this->createTroopMember($app, $event, $leader);
 
         self::assertSame(
-            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => null],
+            ['kind' => 'troop', 'name' => 'Stopaři', 'leaderName' => null, 'leaderPhone' => null],
             $this->readSessionParticipant($app, $member)['group'],
         );
+    }
+
+    public function testAMemberGetsThePhoneOfItsLeader(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, 'tl', $event, 'Stopaři');
+        $this->setTelephoneNumber($app, $leader, '+420777123456');
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        $group = $this->readSessionParticipant($app, $member)['group'];
+
+        self::assertIsArray($group);
+        self::assertSame('+420777123456', $group['leaderPhone']);
+    }
+
+    public function testALeaderWithoutAPhoneGivesNoLeaderPhone(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeObrokEvent($app);
+        $leader = $this->createGroupLeader($app, 'tl', $event, 'Stopaři');
+        $this->setTelephoneNumber($app, $leader, null);
+        $member = $this->createTroopMember($app, $event, $leader);
+
+        $group = $this->readSessionParticipant($app, $member)['group'];
+
+        self::assertIsArray($group);
+        self::assertArrayHasKey('leaderPhone', $group);
+        self::assertNull($group['leaderPhone']);
     }
 
     public function testSessionReadQueryCountDoesNotGrowWithEnrolments(): void
@@ -835,7 +865,7 @@ class DeviceSessionApiTest extends AppTestCase
         );
 
         $otherSection = $this->createSection($app, $event, false);
-        $capped = $this->createProgramme($app, $event, $otherSection, capacity: 1);
+        $capped = $this->createProgramme($app, $event, $otherSection, capacity: 1, start: '2099-06-03 12:00');
         $other = $this->createPaidIstOnEvent($app, $event, 'Takes the spot');
         $otherToken = $this->createSession($app, $other);
         self::assertSame(
@@ -877,6 +907,27 @@ class DeviceSessionApiTest extends AppTestCase
             '/v3/programme/' . $plain->id . '/withdraw',
             $token,
         );
+    }
+
+    public function testAnOpenProgrammeIsAddedAndRemovedWithoutAnEnrolmentWindow(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->authorizeEventForApi($app, self::EVENT_SLUG, self::API_KEY);
+        $open = $this->createProgramme($app, $event, $this->createSection($app, $event, false), capacity: null);
+        $token = $this->createSession($app, $this->createPaidIstOnEvent($app, $event, 'Just comes'));
+
+        $enrolled = $this->handle($app, '/v3/programme/' . $open->id . '/enrol', $token, 'POST');
+
+        self::assertSame(200, $enrolled->getStatusCode());
+        $held = $this->decodeJson($this->handle($app, '/v3/programme/participant/session', $token));
+        self::assertIsArray($held['programmes']);
+        self::assertSame([$open->id], array_column($held['programmes'], 'id'));
+
+        $withdrawn = $this->handle($app, '/v3/programme/' . $open->id . '/withdraw', $token, 'POST');
+
+        self::assertSame(200, $withdrawn->getStatusCode());
+        $left = $this->decodeJson($this->handle($app, '/v3/programme/participant/session', $token));
+        self::assertSame([], $left['programmes']);
     }
 
     public function testRefusalMessageComesInTheLanguageTheRequestAsksFor(): void
@@ -1374,6 +1425,15 @@ class DeviceSessionApiTest extends AppTestCase
 
     /**
      * @param App<ContainerInterface> $app
+     */
+    private function setTelephoneNumber(App $app, Participant $leader, ?string $telephoneNumber): void
+    {
+        $leader->telephoneNumber = $telephoneNumber;
+        $this->getService($app, ParticipantRepository::class)->persist($leader);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
      * @return array<mixed>
      */
     private function readSessionParticipant(App $app, Participant $participant, string $language = 'cs'): array
@@ -1439,9 +1499,9 @@ class DeviceSessionApiTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function createSection(App $app, Event $event, bool $exclusive): ProgrammeSection
+    private function createSection(App $app, Event $event, bool $isRequired): ProgrammeSection
     {
-        return $this->createProgrammeSection($app->getContainer(), $event, isRequired: $exclusive);
+        return $this->createProgrammeSection($app->getContainer(), $event, isRequired: $isRequired);
     }
 
     /**
@@ -1455,7 +1515,7 @@ class DeviceSessionApiTest extends AppTestCase
         ProgrammeSection $section,
         bool $autoenrolled = false,
         array $roles = [ParticipantRole::Ist],
-        int $capacity = 10,
+        ?int $capacity = 10,
         string $start = '2099-06-03 10:00',
         array $subcamps = [],
     ): Programme {

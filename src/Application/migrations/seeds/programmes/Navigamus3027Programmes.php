@@ -29,7 +29,7 @@ class Navigamus3027Programmes
      *     place: string,
      *     start: string,
      *     end: string,
-     *     capacity: int,
+     *     capacity: int|null,
      *     isAutoenrolled: bool,
      *     roles: list<string>,
      *     section: string,

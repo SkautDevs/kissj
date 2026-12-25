@@ -23,6 +23,8 @@ use kissj\Programme\Place\ProgrammePlaceRepository;
 use kissj\Programme\Place\ProgrammePlaceService;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeData;
+use kissj\Programme\ProgrammeEnrolmentRepository;
+use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
@@ -403,7 +405,10 @@ class ProgrammeImportServiceTest extends AppTestCase
             static fn (Programme $programme): Programme => $repository->getActiveById($programme->id, $event),
             $programmes,
         );
-        self::assertSame([25, 25], array_map(static fn (Programme $programme): int => $programme->capacity, $reloaded));
+        self::assertSame(
+            [25, 25],
+            array_map(static fn (Programme $programme): ?int => $programme->capacity, $reloaded),
+        );
         self::assertSame(
             $storedStarts,
             array_map(static fn (Programme $programme): int => $programme->start->getTimestamp(), $reloaded),
@@ -605,7 +610,6 @@ class ProgrammeImportServiceTest extends AppTestCase
             'capacity negative' => [7, '-3', 'invalidCapacity', '-3'],
             'capacity decimal' => [7, '2.5', 'invalidCapacity', '2.5'],
             'capacity words' => [7, 'deset', 'invalidCapacity', 'deset'],
-            'capacity empty' => [7, '', 'invalidCapacity', ''],
             'capacity over db int' => [7, '2147483648', 'invalidCapacity', '2147483648'],
             'autoenrolled word' => [8, 'ano', 'invalidAutoenrolled', 'ano'],
             'autoenrolled empty' => [8, '', 'invalidAutoenrolled', ''],
@@ -926,6 +930,83 @@ class ProgrammeImportServiceTest extends AppTestCase
             ->preview($this->getEvent($app), $oldHeader . "\n" . $this->row('', 'Lezení'));
 
         self::assertSame([[1, 'invalidHeader', $oldHeader]], $this->problemsOf($preview));
+    }
+
+    public function testAnEmptyCapacityCellMeansAnOpenProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->apply(
+            $event,
+            self::HEADER . "\n" . $this->validRow([7 => '']),
+            $this->createAdminUser($app, UserRole::ProgrammeAdmin),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        $programmes = $this->getService($app, ProgrammeRepository::class)->findActiveForEvent($event);
+        self::assertCount(1, $programmes);
+        self::assertNull($programmes[0]->capacity);
+    }
+
+    public function testEmptyingTheCapacityKeepsTheEnrolments(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Hry');
+        $stored = $this->createProgramme($app, 'Lezení', $section, 'Skála');
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->adminAssign($stored, $this->createPaidIstOnEvent($app, $event, 'keeps-enrolment'));
+
+        $preview = $this->getService($app, ProgrammeImportService::class)->apply(
+            $event,
+            self::HEADER . "\n" . $this->validRow([0 => (string)$stored->id, 7 => '']),
+            $this->createAdminUser($app, UserRole::ProgrammeAdmin),
+        );
+
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertCount(1, $preview->updates);
+        self::assertSame([['capacity', '10', '']], $this->changesOf($preview->updates[0]));
+        $reloaded = $this->getService($app, ProgrammeRepository::class)->getActiveById($stored->id, $event);
+        self::assertNull($reloaded->capacity);
+        self::assertCount(
+            1,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->findActiveForProgramme($reloaded),
+        );
+    }
+
+    public function testExportThenImportOfAnOpenProgrammeReportsNoChange(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'Vapro');
+        $this->createProgramme($app, 'Otevřený', $section, capacity: null);
+
+        $exported = $this->getService($app, ExportService::class)->programmeListToCSV($event);
+        $preview = $this->getService($app, ProgrammeImportService::class)
+            ->preview($event, $this->toClipboard($exported));
+
+        self::assertSame('', $exported[1][7]);
+        self::assertSame([], $this->problemsOf($preview));
+        self::assertSame(1, $preview->unchangedCount);
+        self::assertSame([], $preview->updates);
+        self::assertSame([], $preview->creates);
+    }
+
+    public function testZeroAndTextCapacityAreStillInvalid(): void
+    {
+        $app = $this->getTestApp();
+        $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'Hry');
+
+        $preview = $this->preview(
+            $app,
+            $this->validRow([7 => '0']),
+            $this->validRow([1 => 'Jiné', 7 => 'abc']),
+        );
+
+        self::assertSame([[2, 'invalidCapacity', '0'], [3, 'invalidCapacity', 'abc']], $this->problemsOf($preview));
+        self::assertFalse($preview->canApply());
     }
 
     public function testDownloadedListPastedBackIsUnchanged(): void
@@ -1371,7 +1452,7 @@ class ProgrammeImportServiceTest extends AppTestCase
         string $end = '2027-05-19 14:00',
         array $roles = [ParticipantRole::PatrolLeader, ParticipantRole::PatrolParticipant],
         string $description = 'popis',
-        int $capacity = 10,
+        ?int $capacity = 10,
         bool $isAutoenrolled = false,
         array $subcamps = [],
     ): Programme {

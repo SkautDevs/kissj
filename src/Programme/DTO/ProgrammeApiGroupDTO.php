@@ -27,6 +27,14 @@ readonly class ProgrammeApiGroupDTO
             required: true,
         )]
         public ?string $leaderName,
+        #[OA\Property(
+            schema: new OA\Schema(
+                description: 'Phone number of the leader of the group, null when the participant is the leader or the'
+                    . ' leader gave none.',
+            ),
+            required: true,
+        )]
+        public ?string $leaderPhone,
     ) {
     }
 }

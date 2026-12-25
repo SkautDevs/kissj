@@ -121,42 +121,224 @@ class ProgrammeAdminTest extends AppTestCase
         $programmeRepository->getActiveById($programme->id, $event);
     }
 
-    public function testMovingProgrammeIntoExclusiveSectionWarnsAboutOverlappingEnrolments(): void
+    public function testGivingACapacityWarnsAboutOverlappingHolders(): void
     {
         $app = $this->getTestApp();
-        $app = $this->createLoggedAdmin($app, 'programme-move-exclusive-admin@example.com');
+        $app = $this->createLoggedAdmin($app, 'programme-capacity-admin@example.com');
         $event = $this->getEvent($app);
-        $exclusive = $this->createProgrammeSection($app->getContainer(), $event, 'exclusive target', true);
-        $open = $this->createProgrammeSection($app->getContainer(), $event, 'open source');
-        $stayer = $this->createProgramme($app, 'stays in exclusive', $exclusive, 5);
-        $mover = $this->createProgramme($app, 'moves into exclusive', $open, 5);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'stays not required');
+        $limited = $this->createProgramme($app, 'limited', $section, 5);
+        $otherLimited = $this->createProgramme($app, 'also limited', $section, 5);
+        $open = $this->createProgramme($app, 'gets a capacity', $section, null);
+        $otherOpen = $this->createProgramme($app, 'stays open', $section, null);
+        $deleted = $this->createProgramme($app, 'deleted', $section, 5);
+        $afternoon = $this->createProgramme($app, 'afternoon', $section, 5);
+        $programmeRepository = $this->getService($app, ProgrammeRepository::class);
+        $afternoon->start = DateTimeUtils::getDateTime('2027-06-05 12:00');
+        $afternoon->end = DateTimeUtils::getDateTime('2027-06-05 14:00');
+        $programmeRepository->persist($afternoon);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $doubleBooked = $this->createPaidIstWithEmail($app, 'double-booked-mover@example.com');
-        $service->adminAssign($stayer, $doubleBooked);
-        $service->adminAssign($mover, $doubleBooked);
+
+        $doubleBooked = $this->createPaidIstWithEmail($app, 'double-booked@example.com');
+        $service->adminAssign($limited, $doubleBooked);
+        $service->adminAssign($open, $doubleBooked);
+
+        $withoutConflict = $this->createPaidIstWithEmail($app, 'without-conflict@example.com');
+        $service->adminAssign($open, $withoutConflict);
+        $service->adminAssign($otherOpen, $withoutConflict);
+        $service->adminAssign($deleted, $withoutConflict);
+        $service->adminAssign($afternoon, $withoutConflict);
+        $service->adminAssign($limited, $withoutConflict);
+        $service->adminRemove($limited, $withoutConflict);
+        $deleted->deletedAt = DateTimeUtils::getDateTime();
+        $programmeRepository->persist($deleted);
+
+        $conflictElsewhere = $this->createPaidIstWithEmail($app, 'conflict-elsewhere@example.com');
+        $service->adminAssign($limited, $conflictElsewhere);
+        $service->adminAssign($otherLimited, $conflictElsewhere);
+
+        $cancelled = $this->createPaidIstWithEmail($app, 'cancelled-holder@example.com');
+        $service->adminAssign($limited, $cancelled);
+        $service->adminAssign($open, $cancelled);
+        $userRepository = $this->getService($app, UserRepository::class);
+        $cancelledUser = $userRepository->get($cancelled->getUserButNotNull()->id);
+        $cancelledUser->status = UserStatus::Cancelled;
+        $userRepository->persist($cancelledUser);
 
         $response = $app->handle($this->createRequest(
-            '/v2/event/test-event-slug/admin/programmes/' . $mover->id . '/edit',
+            '/v2/event/test-event-slug/admin/programmes/' . $open->id . '/edit',
             'POST',
             [
-                'name' => 'moves into exclusive',
+                'name' => 'gets a capacity',
                 'description' => 'desc',
                 'newPlaceName' => 'tent A',
                 'start' => '2027-06-05T10:00',
                 'end' => '2027-06-05T12:00',
-                'capacity' => '5',
-                'sectionId' => (string)$exclusive->id,
+                'capacity' => '3',
+                'sectionId' => (string)$section->id,
                 'roles' => ['ist'],
             ],
         ));
 
         self::assertSame(302, $response->getStatusCode());
-        $flashed = $this->flashed($app);
-        self::assertContains(
-            str_replace('%count%', '1', $this->translate($app, 'flash.warning.programmeExclusiveConflicts')),
-            $flashed,
+        self::assertSame(
+            [
+                str_replace('%count%', '1', $this->translate($app, 'flash.warning.programmeConflicts')),
+                $this->translate($app, 'flash.success.programmeSaved'),
+            ],
+            $this->flashed($app),
         );
-        self::assertContains($this->translate($app, 'flash.success.programmeSaved'), $flashed);
+        self::assertSame(3, $programmeRepository->getActiveById($open->id, $event)->capacity);
+    }
+
+    public function testSavingAProgrammeWithACapacityWithoutOverlapsDoesNotWarn(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'programme-no-overlap-admin@example.com');
+        $section = $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'without overlaps');
+        $programme = $this->createProgramme($app, 'held alone', $section, 5);
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign(
+            $programme,
+            $this->createPaidIstWithEmail($app, 'single-booked@example.com'),
+        );
+
+        $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/edit',
+            'POST',
+            [
+                'name' => 'held alone',
+                'description' => 'desc',
+                'newPlaceName' => 'tent A',
+                'start' => '2027-06-05T10:00',
+                'end' => '2027-06-05T12:00',
+                'capacity' => '3',
+                'sectionId' => (string)$section->id,
+                'roles' => ['ist'],
+            ],
+        ));
+
+        self::assertSame([$this->translate($app, 'flash.success.programmeSaved')], $this->flashed($app));
+    }
+
+    public function testAdminSavesAProgrammeWithoutCapacityAsOpen(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'programme-open-admin@example.com');
+        $name = 'saved as open ' . bin2hex(random_bytes(4));
+
+        $response = $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/new',
+            'POST',
+            $this->programmeBody($app, $name, '2027-06-05T10:00', '2027-06-05T12:00', ['capacity' => '']),
+        ));
+
+        self::assertSame(302, $response->getStatusCode());
+        $programme = $this->findByName(
+            $this->getService($app, ProgrammeRepository::class),
+            $this->getEvent($app),
+            $name,
+        );
+        self::assertNotNull($programme);
+        self::assertNull($programme->capacity);
+
+        $form = (string)$app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/edit',
+        ))->getBody();
+        self::assertMatchesRegularExpression('~name="capacity" min="1"\s+value="">~', $form);
+        self::assertStringContainsString(
+            htmlspecialchars($this->translate($app, 'programme.admin.formCapacityHelp')),
+            $form,
+        );
+    }
+
+    public function testOpeningAProgrammeWithEnrolmentsWarnsAndKeepsThem(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'programme-opened-admin@example.com');
+        $programme = $this->createProgramme($app, 'opened with enrolments', null, 5);
+        $this->createNamedEnrolee($app, $programme, 'opened-first-ist@example.com');
+        $this->createNamedEnrolee($app, $programme, 'opened-second-ist@example.com');
+
+        $this->saveWithoutCapacity($app, $programme);
+
+        self::assertSame(
+            [
+                $this->translate($app, 'flash.warning.programmeOpenedWithEnrolments', ['%count%' => '2']),
+                $this->translate($app, 'flash.success.programmeSaved'),
+            ],
+            $this->flashed($app),
+        );
+        $reloaded = $this->getService($app, ProgrammeRepository::class)
+            ->getActiveById($programme->id, $this->getEvent($app));
+        self::assertNull($reloaded->capacity);
+        self::assertCount(
+            2,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->findActiveForProgramme($reloaded),
+        );
+    }
+
+    public function testOpeningAProgrammeWithoutEnrolmentsDoesNotWarn(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'programme-opened-empty-admin@example.com');
+        $programme = $this->createProgramme($app, 'opened without enrolments', null, 5);
+
+        $this->saveWithoutCapacity($app, $programme);
+
+        self::assertSame([$this->translate($app, 'flash.success.programmeSaved')], $this->flashed($app));
+    }
+
+    public function testSavingAnOpenProgrammeWithAnAssignedParticipantDoesNotWarn(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'programme-still-open-admin@example.com');
+        $programme = $this->createProgramme($app, 'still open', null, null);
+        $this->createNamedEnrolee($app, $programme, 'still-open-ist@example.com');
+
+        $this->saveWithoutCapacity($app, $programme);
+
+        self::assertSame([$this->translate($app, 'flash.success.programmeSaved')], $this->flashed($app));
+    }
+
+    public function testOverviewShowsAnOpenProgrammeWithoutOccupancy(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'overview-open-admin@example.com');
+        $programme = $this->createProgramme($app, 'overview open', null, null);
+        $this->createNamedEnrolee($app, $programme, 'open-first-ist@example.com');
+        $this->createNamedEnrolee($app, $programme, 'open-second-ist@example.com');
+
+        $overview = (string)$app->handle($this->createRequest('/v2/event/test-event-slug/admin/programmes'))
+            ->getBody();
+        $detail = (string)$app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id,
+        ))->getBody();
+
+        foreach ([$this->extractOverviewCard($overview, $programme), $detail] as $body) {
+            self::assertStringContainsString('<b>bez zápisu, zájemci: 2</b>', $body);
+            self::assertStringNotContainsString('<b>2/', $body);
+            self::assertStringNotContainsString('⚠', $body);
+        }
+    }
+
+    public function testAutoenrolledProgrammeWithoutCapacityIsNotShownAsOpen(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'overview-autoenrolled-null-admin@example.com');
+        $programme = $this->createProgramme($app, 'autoenrolled without capacity', null, null, true);
+        $autoenrolled = $this->translate($app, 'programme.admin.autoenrolled');
+
+        $overview = (string)$app->handle($this->createRequest('/v2/event/test-event-slug/admin/programmes'))
+            ->getBody();
+        $detail = (string)$app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id,
+        ))->getBody();
+
+        foreach ([$this->extractOverviewCard($overview, $programme), $detail] as $body) {
+            self::assertStringContainsString('<b>' . $autoenrolled . '</b>', $body);
+            self::assertStringNotContainsString('bez zápisu', $body);
+            self::assertStringNotContainsString('<b>0/', $body);
+        }
     }
 
     public function testFlippingProgrammeToAutoenrolledSoftDeletesActiveEnrolments(): void
@@ -1435,7 +1617,7 @@ class ProgrammeAdminTest extends AppTestCase
         App $app,
         string $name,
         ?ProgrammeSection $section,
-        int $capacity,
+        ?int $capacity,
         bool $isAutoenrolled = false,
     ): Programme {
         $programmeRepository = $this->getService($app, ProgrammeRepository::class);
@@ -1469,6 +1651,26 @@ class ProgrammeAdminTest extends AppTestCase
         $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
 
         return $ist;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function saveWithoutCapacity(App $app, Programme $programme): void
+    {
+        $response = $app->handle($this->createRequest(
+            '/v2/event/test-event-slug/admin/programmes/' . $programme->id . '/edit',
+            'POST',
+            $this->programmeBody(
+                $app,
+                $programme->name,
+                '2027-06-05T10:00',
+                '2027-06-05T12:00',
+                ['capacity' => ''],
+            ),
+        ));
+
+        self::assertSame(302, $response->getStatusCode());
     }
 
     private function extractOverviewCard(string $body, Programme $programme): string

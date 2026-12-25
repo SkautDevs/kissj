@@ -24,8 +24,6 @@ readonly class ProgrammeApiSectionDTO
                 . ' the section.',
         ))]
         public bool $isRequired,
-        #[OA\Property(schema: new OA\Schema(description: 'Deprecated, the same value as isRequired.'))]
-        public bool $isExclusive,
     ) {
     }
 }

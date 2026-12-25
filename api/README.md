@@ -81,22 +81,26 @@ Login by a KISSJ address in eventApp:
 
 Programme enrolment in eventApp:
 
-1. Call `programme-api-list` to show the sections, places and programmes and the enrolment window.
+1. Call `programme-api-list` to show the sections, places and programmes and the enrolment window. A programme with
+   `isOpen` has no capacity: anyone can come, and a participant can add it to their programmes. A block is a run of
+   programmes that take enrolment and overlap in time, whatever their sections, and picking in it is required when at
+   least one of its programmes is in a section with `isRequired`.
 2. Call `programme-api-occupancy` to show the free places. It is apart from the list because it changes with every
-   enrolment, so cache it for seconds only. Auto-enrolled programmes are not in it.
+   enrolment, so cache it for seconds only. Auto-enrolled and open programmes are not in it.
 3. Call `programme-api-participant-by-session` to show the participant and the programmes they are enrolled in.
 4. Call `programme-api-enrol` or `programme-api-withdraw` for one programme. To change a pick in one step, call
    `programme-api-swap` for the new programme with the programmes to leave in `withdrawFrom`: either everything
    changes or nothing does. A refusal answers 400 with `error`, a code listed in the operation, and `message`, a
    text for a person. A malformed `withdrawFrom` answers 400 too, but with the plain text `Invalid withdrawFrom`
-   instead of the `error` and `message` pair. Two programmes that overlap in time are in `conflict` when the
-   sections of both have `isExclusive`, be it one section or two. From the start of a programme on, all three calls
-   answer `started`.
+   instead of the `error` and `message` pair. Two programmes that overlap in time are in `conflict` when both have a
+   capacity and neither is auto-enrolled. From the start of a programme on, all three calls answer `started`. An open
+   programme is added and left by enrol and withdraw too, also outside the enrolment window; a swap always needs the
+   window.
 5. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
    `participant-api-roles` or `participant-api-subcamps`. To remind those who have not finished a deal, call
    `participant-api-deals`. To remind those who have not picked their programmes yet, call
    `programme-api-enrolments`: it lists every paid participant with the programmes they are enrolled in, and which
-   picks are missing is for the app to work out from the list.
+   picks in required blocks are missing is for the app to work out from the list.
 6. Load the images of programmes directly from the URLs in the list.
 
 ## Versioning

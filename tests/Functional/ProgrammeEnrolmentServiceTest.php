@@ -106,7 +106,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->assertRefusedWith('alreadyEnrolled', fn () => $service->enrol($ist, $programme->id));
     }
 
-    public function testExclusiveOverlapRejectedOthersAllowed(): void
+    public function testOverlapRejectedOthersAllowed(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
@@ -114,7 +114,6 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $workshops = $this->createProgrammeSection($app->getContainer(), $event, 'workshops', true);
         $games = $this->createProgrammeSection($app->getContainer(), $event, 'games', true);
-        $open = $this->createProgrammeSection($app->getContainer(), $event, 'open');
         $morning = $this->createProgramme($app, 'morning', $workshops, 5, '2099-06-05 08:00', '2099-06-05 10:00');
         $overlapping = $this->createProgramme(
             $app,
@@ -126,8 +125,6 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
         $touching = $this->createProgramme($app, 'touching', $workshops, 5, '2099-06-05 10:00', '2099-06-05 12:00');
         $otherGroup = $this->createProgramme($app, 'other group', $games, 5, '2099-06-05 09:00', '2099-06-05 11:00');
-        $ungrouped = $this->createProgramme($app, 'ungrouped', $open, 5, '2099-06-05 09:00', '2099-06-05 11:00');
-        $sameOpen = $this->createProgramme($app, 'same open', $open, 5, '2099-06-05 09:30', '2099-06-05 10:30');
 
         $ist = $this->createPaidIstWithEmail($app, 'overlap-ist@example.com');
 
@@ -137,11 +134,9 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
 
         $service->enrol($ist, $touching->id);
         $this->assertRefusedWith('conflict', fn () => $service->enrol($ist, $otherGroup->id));
-        $service->enrol($ist, $ungrouped->id);
-        $service->enrol($ist, $sameOpen->id);
     }
 
-    public function testEnrolIsRefusedByAnOverlapInAnotherExclusiveSection(): void
+    public function testEnrolIsRefusedByAnOverlapInAnotherSection(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
@@ -163,22 +158,114 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         );
     }
 
-    public function testAnOverlapWithAPlainSectionIsAllowed(): void
+    public function testOverlapOfTwoProgrammesWithCapacityIsRefusedWhateverTheirSections(): void
     {
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
-        $open = $this->createProgrammeSection($app->getContainer(), $event, 'open');
-        $workshops = $this->createProgrammeSection($app->getContainer(), $event, 'workshops', true);
-        $plain = $this->createProgramme($app, 'plain', $open, 5, '2099-06-05 08:00', '2099-06-05 10:00');
-        $exclusive = $this->createProgramme($app, 'exclusive', $workshops, 5, '2099-06-05 09:00', '2099-06-05 11:00');
-        $ist = $this->createPaidIstWithEmail($app, 'plain-overlap-ist@example.com');
+        $talks = $this->createProgrammeSection($app->getContainer(), $event, 'talks');
+        $walks = $this->createProgrammeSection($app->getContainer(), $event, 'walks');
+        $held = $this->createProgramme($app, 'held talk', $talks, 5, '2099-06-05 08:00', '2099-06-05 10:00');
+        $wanted = $this->createProgramme($app, 'wanted walk', $walks, 5, '2099-06-05 09:00', '2099-06-05 11:00');
+        $ist = $this->createPaidIstWithEmail($app, 'capacity-overlap-ist@example.com');
 
-        $service->enrol($ist, $plain->id);
-        $service->enrol($ist, $exclusive->id);
+        $service->enrol($ist, $held->id);
 
-        self::assertSame([$plain->id, $exclusive->id], $this->getEnrolledProgrammeIds($app, $ist));
+        $this->assertRefusedWith('conflict', fn () => $service->enrol($ist, $wanted->id));
+        self::assertSame([$held->id], $this->getEnrolledProgrammeIds($app, $ist));
+    }
+
+    public function testAnOpenProgrammeHeldDoesNotConflict(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $section = $this->createRequiredSection($app);
+        $open = $this->createProgramme($app, 'open held', $section, null, '2099-06-05 08:00', '2099-06-05 10:00');
+        $limited = $this->createProgramme($app, 'limited', $section, 5, '2099-06-05 09:00', '2099-06-05 11:00');
+        $ist = $this->createPaidIstWithEmail($app, 'open-overlap-ist@example.com');
+        $service->adminAssign($open, $ist);
+
+        $service->enrol($ist, $limited->id);
+
+        self::assertSame([$open->id, $limited->id], $this->getEnrolledProgrammeIds($app, $ist));
+    }
+
+    public function testEnrolIntoAnOpenProgrammeHasNoLimitAndNoConflict(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $section = $this->createRequiredSection($app);
+        $limited = $this->createProgramme($app, 'held', $section, 5, '2099-06-05 08:00', '2099-06-05 10:00');
+        $open = $this->createProgramme($app, 'open campfire', $section, null, '2099-06-05 09:00', '2099-06-05 11:00');
+        $ist = $this->createPaidIstWithEmail($app, 'open-enrol-ist@example.com');
+        $service->enrol($ist, $limited->id);
+
+        $service->enrol($ist, $open->id);
+
+        self::assertSame([$limited->id, $open->id], $this->getEnrolledProgrammeIds($app, $ist));
+        $this->assertRefusedWith('alreadyEnrolled', fn () => $service->enrol($ist, $open->id));
+    }
+
+    public function testAnOpenProgrammeChangesOutsideTheEnrolmentWindow(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $open = $this->createProgramme($app, 'open without window', null, null);
+        $limited = $this->createProgramme($app, 'limited without window', null, 5);
+        $autoenrolled = $this->createProgramme($app, 'fixed without window', null, null, isAutoenrolled: true);
+        $ist = $this->createPaidIstWithEmail($app, 'open-window-ist@example.com');
+
+        $service->enrol($ist, $open->id);
+        self::assertSame([$open->id], $this->getEnrolledProgrammeIds($app, $ist));
+        $this->assertRefusedWith('closed', fn () => $service->enrol($ist, $limited->id));
+        $this->assertRefusedWith('closed', fn () => $service->enrol($ist, $autoenrolled->id));
+        $this->assertRefusedWith('closed', fn () => $service->enrol($ist, PHP_INT_MAX));
+        $this->assertRefusedWith('closed', fn () => $service->withdraw($ist, $limited->id));
+        $this->assertRefusedWith('closed', fn () => $service->swap($ist, $open->id, [$limited->id]));
+
+        $service->withdraw($ist, $open->id);
+        self::assertSame([], $this->getEnrolledProgrammeIds($app, $ist));
+    }
+
+    public function testAnOpenProgrammeKeepsTheOtherRefusals(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $started = $this->createProgramme($app, 'open started', null, null, '-1 hour', '+1 hour');
+        $tlOnly = $this->createProgramme($app, 'open tl only', null, null, roles: [ParticipantRole::TroopLeader]);
+        $open = $this->createProgramme($app, 'open not held', null, null);
+        $ist = $this->createPaidIstWithEmail($app, 'open-refusals-ist@example.com');
+        $service->adminAssign($started, $ist);
+
+        $this->assertRefusedWith('started', fn () => $service->enrol($ist, $started->id));
+        $this->assertRefusedWith('started', fn () => $service->withdraw($ist, $started->id));
+        $this->assertRefusedWith('wrongRole', fn () => $service->enrol($ist, $tlOnly->id));
+        $this->assertRefusedWith('notEnrolled', fn () => $service->withdraw($ist, $open->id));
+
+        $user = $ist->getUserButNotNull();
+        $user->status = UserStatus::Approved;
+        $this->getService($app, UserRepository::class)->persist($user);
+        $this->assertRefusedWith('notPaid', fn () => $service->enrol($ist, $open->id));
+        $this->assertRefusedWith('notPaid', fn () => $service->withdraw($ist, $open->id));
+    }
+
+    public function testAdminAssignsToAnOpenProgrammeWithoutLimit(): void
+    {
+        $app = $this->getTestApp();
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $open = $this->createProgramme($app, 'open assigned', null, null);
+
+        $service->adminAssign($open, $this->createPaidIstWithEmail($app, 'open-first-ist@example.com'));
+        $service->adminAssign($open, $this->createPaidIstWithEmail($app, 'open-second-ist@example.com'));
+        $service->adminAssign($open, $this->createPaidIstWithEmail($app, 'open-third-ist@example.com'));
+
+        self::assertSame(
+            3,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme($open),
+        );
     }
 
     public function testWrongRoleRejected(): void
@@ -298,7 +385,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
         $main = $this->createProgrammeSection($app->getContainer(), $event, 'main', true);
-        // same exclusive section + same time as ceremony - still open for enrolment
+        // same section + same time as ceremony - still open for enrolment
         $this->createProgramme($app, 'ceremony', $main, 1, '2099-06-05 08:00', '2099-06-05 12:00', null, true);
         $workshop = $this->createProgramme(
             $app,
@@ -595,7 +682,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $section = $this->createExclusiveSection($app);
+        $section = $this->createRequiredSection($app);
         $held = $this->createProgramme($app, 'swapped out', $section, 5);
         $target = $this->createProgramme($app, 'swapped in', $section, 5);
         $ist = $this->createPaidIstWithEmail($app, 'swap-ist@example.com');
@@ -618,7 +705,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $section = $this->createExclusiveSection($app);
+        $section = $this->createRequiredSection($app);
         $held = $this->createProgramme($app, 'kept for full', $section, 5);
         $full = $this->createProgramme($app, 'full target', $section, 1);
         $service->enrol($this->createPaidIstWithEmail($app, 'swap-blocker-ist@example.com'), $full->id);
@@ -631,6 +718,21 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         self::assertSame([], $this->getLoggedContexts('Swapped programmes of participant'));
     }
 
+    public function testSwapIntoAnOpenProgrammeWorks(): void
+    {
+        $app = $this->getTestApp();
+        $this->openProgrammeEnrolmentWindow($app);
+        $service = $this->getService($app, ProgrammeEnrolmentService::class);
+        $held = $this->createProgramme($app, 'left for open', null, 5);
+        $open = $this->createProgramme($app, 'open target', null, null);
+        $ist = $this->createPaidIstWithEmail($app, 'swap-open-ist@example.com');
+        $service->enrol($ist, $held->id);
+
+        $service->swap($ist, $open->id, [$held->id]);
+
+        self::assertSame([$open->id], $this->getEnrolledProgrammeIds($app, $ist));
+    }
+
     public function testSwapThatFailsAfterItsFirstWriteChangesNothing(): void
     {
         $app = $this->getTestApp();
@@ -638,7 +740,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         $first = $this->createProgramme($app, 'first rolled back', null, 5);
-        $second = $this->createProgramme($app, 'second rolled back', null, 5);
+        $second = $this->createProgramme($app, 'second rolled back', null, 5, '2099-06-05 12:00', '2099-06-05 14:00');
         $target = $this->createProgramme($app, 'never reached', null, 5);
         $ist = $this->createPaidIstWithEmail($app, 'swap-rollback-ist@example.com');
         $service->enrol($ist, $first->id);
@@ -669,7 +771,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $section = $this->createExclusiveSection($app);
+        $section = $this->createRequiredSection($app);
         $listed = $this->createProgramme($app, 'listed', $section, 5, '2099-06-05 08:00', '2099-06-05 10:00');
         $unlisted = $this->createProgramme($app, 'unlisted', $section, 5, '2099-06-05 10:00', '2099-06-05 12:00');
         $target = $this->createProgramme($app, 'spanning', $section, 5, '2099-06-05 09:00', '2099-06-05 11:00');
@@ -687,7 +789,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $section = $this->createExclusiveSection($app);
+        $section = $this->createRequiredSection($app);
         $first = $this->createProgramme($app, 'first assigned', $section, 5);
         $second = $this->createProgramme($app, 'second assigned', $section, 5);
         $target = $this->createProgramme($app, 'instead of both', $section, 5);
@@ -705,7 +807,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $app = $this->getTestApp();
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
-        $section = $this->createExclusiveSection($app);
+        $section = $this->createRequiredSection($app);
         $elsewhen = $this->createProgramme($app, 'next day', $section, 5, '2099-06-06 10:00', '2099-06-06 12:00');
         $target = $this->createProgramme($app, 'this day', $section, 5);
         $ist = $this->createPaidIstWithEmail($app, 'swap-apart-ist@example.com');
@@ -770,7 +872,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $first = $this->createProgramme($app, 'first held', null, 5);
-        $second = $this->createProgramme($app, 'second held', null, 5);
+        $second = $this->createProgramme($app, 'second held', null, 5, '2099-06-05 12:00', '2099-06-05 14:00');
         $ist = $this->createPaidIstWithEmail($app, 'swap-held-ist@example.com');
         $service->enrol($ist, $first->id);
         $service->enrol($ist, $second->id);
@@ -831,9 +933,9 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         $this->openProgrammeEnrolmentWindow($app);
         $service = $this->getService($app, ProgrammeEnrolmentService::class);
         $ids = [
-            $this->createProgramme($app, 'lowest id', null, 5)->id,
+            $this->createProgramme($app, 'lowest id', null, 5, '2099-06-05 08:00', '2099-06-05 10:00')->id,
             $this->createProgramme($app, 'middle id', null, 5)->id,
-            $this->createProgramme($app, 'highest id', null, 5)->id,
+            $this->createProgramme($app, 'highest id', null, 5, '2099-06-05 12:00', '2099-06-05 14:00')->id,
         ];
         $targetId = $ids[$targetPosition];
         $listedIds = array_values(array_diff($ids, [$targetId]));
@@ -1181,7 +1283,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
-    private function createExclusiveSection(App $app): ProgrammeSection
+    private function createRequiredSection(App $app): ProgrammeSection
     {
         return $this->createProgrammeSection(
             $app->getContainer(),
@@ -1221,7 +1323,7 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
         App $app,
         string $name,
         ?ProgrammeSection $section,
-        int $capacity,
+        ?int $capacity,
         string $start = '2099-06-05 10:00',
         string $end = '2099-06-05 12:00',
         ?array $roles = null,

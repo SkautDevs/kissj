@@ -176,30 +176,43 @@ class ProgrammeAdminController extends AbstractController
             );
         }
 
+        $tookEnrolment = $programme->takesEnrolment();
         $this->programmeService->updateProgramme(
             $programme,
             $this->programmeDataFromRequest($request, $event, $start, $end),
         );
         $this->addUploadedImages($programme, $request);
-        $this->warnAboutExclusiveConflicts($programme);
+        $this->warnAboutConflicts($programme);
+        if ($tookEnrolment && $programme->isOpen()) {
+            $this->warnAboutKeptEnrolments($programme);
+        }
         $this->flashMessages->success('flash.success.programmeSaved');
 
         return $this->redirect($request, $response, 'admin-programmes');
     }
 
-    private function warnAboutExclusiveConflicts(Programme $programme): void
+    private function warnAboutConflicts(Programme $programme): void
     {
-        if ($programme->section->isRequired === false || $programme->isAutoenrolled) {
+        if ($programme->takesEnrolment() === false) {
             return;
         }
 
-        $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithOverlapsOfExclusiveSection(
-            $programme->section,
-        );
+        $conflictCount = $this->programmeEnrolmentRepository->countParticipantsWithConflictsOf($programme);
         if ($conflictCount > 0) {
             $this->flashMessages->warning(
-                'flash.warning.programmeExclusiveConflicts',
+                'flash.warning.programmeConflicts',
                 ['%count%' => (string)$conflictCount],
+            );
+        }
+    }
+
+    private function warnAboutKeptEnrolments(Programme $programme): void
+    {
+        $enrolmentCount = $this->programmeEnrolmentRepository->countActiveForProgramme($programme);
+        if ($enrolmentCount > 0) {
+            $this->flashMessages->warning(
+                'flash.warning.programmeOpenedWithEnrolments',
+                ['%count%' => (string)$enrolmentCount],
             );
         }
     }
@@ -320,7 +333,7 @@ class ProgrammeAdminController extends AbstractController
             $this->getParameterFromBody($request, 'description'),
             $start,
             $end,
-            max(1, (int)$this->getParameterFromBody($request, 'capacity')),
+            $this->capacityFromRequest($request),
             $this->isCheckboxCheckedInBody($request, 'isAutoenrolled'),
             $this->rolesFromRequest($request),
             $this->subcampsFromRequest($request, $event),
@@ -328,6 +341,16 @@ class ProgrammeAdminController extends AbstractController
             // last, so that a refused form does not leave a newly created place behind
             $this->placeFromRequest($request, $event),
         );
+    }
+
+    private function capacityFromRequest(Request $request): ?int
+    {
+        $capacity = $this->getParameterFromBody($request, 'capacity');
+        if ($capacity === '') {
+            return null;
+        }
+
+        return max(1, (int)$capacity);
     }
 
     private function placeFromRequest(Request $request, Event $event): ?ProgrammePlace

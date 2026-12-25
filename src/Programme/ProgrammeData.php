@@ -19,7 +19,7 @@ readonly class ProgrammeData
         public string $description,
         public DateTimeImmutable $start,
         public DateTimeImmutable $end,
-        public int $capacity,
+        public ?int $capacity,
         public bool $isAutoenrolled,
         public array $roles,
         public array $subcamps,

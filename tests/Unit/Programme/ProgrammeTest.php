@@ -47,6 +47,29 @@ class ProgrammeTest extends TestCase
         self::assertTrue($programme->hasStarted(DateTimeUtils::getDateTime('2027-06-05 08:00:01')));
     }
 
+    #[DataProvider('openProvider')]
+    public function testIsOpen(?int $capacity, bool $isAutoenrolled, bool $expected): void
+    {
+        $programme = new Programme();
+        $programme->capacity = $capacity;
+        $programme->isAutoenrolled = $isAutoenrolled;
+
+        self::assertSame($expected, $programme->isOpen());
+    }
+
+    /**
+     * @return array<string, array{int|null, bool, bool}>
+     */
+    public static function openProvider(): array
+    {
+        return [
+            'without capacity' => [null, false, true],
+            'with capacity' => [5, false, false],
+            'autoenrolled without capacity' => [null, true, false],
+            'autoenrolled with capacity' => [5, true, false],
+        ];
+    }
+
     public function testRolesAreStoredCommaWrappedAndReadBackInOrder(): void
     {
         $programme = new Programme();

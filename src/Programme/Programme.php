@@ -17,7 +17,7 @@ use kissj\Programme\Place\ProgrammePlace;
  * @property string                 $description
  * @property DateTimeInterface      $start m:passThru(dateFromString|dateToString)
  * @property DateTimeInterface      $end m:passThru(dateFromString|dateToString)
- * @property int                    $capacity
+ * @property int|null               $capacity
  * @property bool                   $isAutoenrolled
  * @property array                  $roles m:passThru(rolesFromString|rolesToString)
  * @phpstan-property list<ParticipantRole> $roles
@@ -40,6 +40,23 @@ class Programme extends EntityDatetime implements SoftDeletable
     public function overlapsWith(self $other): bool
     {
         return $this->start < $other->end && $other->start < $this->end;
+    }
+
+    public function takesEnrolment(): bool
+    {
+        return $this->isAutoenrolled === false && $this->capacity !== null;
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->isAutoenrolled === false && $this->capacity === null;
+    }
+
+    public function conflictsWith(self $other): bool
+    {
+        return $this->takesEnrolment()
+            && $other->takesEnrolment()
+            && $this->overlapsWith($other);
     }
 
     /**
@@ -91,13 +108,6 @@ class Programme extends EntityDatetime implements SoftDeletable
     {
         return $this->subcamps === []
             || ($subcamp !== null && in_array($subcamp, $this->subcamps, true));
-    }
-
-    public function isExclusiveWith(self $other): bool
-    {
-        return $this->section->isRequired
-            && $other->section->isRequired
-            && $this->overlapsWith($other);
     }
 
     public function getPlaceName(): string

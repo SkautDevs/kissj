@@ -148,7 +148,6 @@ class ProgrammeApiTest extends AppTestCase
             'name' => 'api list second created',
             'description' => '1. blok',
             'isRequired' => false,
-            'isExclusive' => false,
         ], $body['sections'][$sectionKey]);
         self::assertArrayNotHasKey('subtitle', $body['sections'][$sectionKey]);
 
@@ -174,6 +173,7 @@ class ProgrammeApiTest extends AppTestCase
             'start' => '2027-06-03T09:00:00+02:00',
             'end' => '2027-06-03T11:00:00+02:00',
             'isAutoenrolled' => true,
+            'isOpen' => false,
             'targetRoles' => ['ist', 'guest'],
             'targetSubcamps' => [],
             'images' => [],
@@ -193,12 +193,29 @@ class ProgrammeApiTest extends AppTestCase
         $flags = [];
         foreach ($body['sections'] as $section) {
             self::assertIsArray($section);
-            self::assertSame(['id', 'name', 'description', 'isRequired', 'isExclusive'], array_keys($section));
+            self::assertSame(['id', 'name', 'description', 'isRequired'], array_keys($section));
             self::assertIsInt($section['id']);
-            $flags[$section['id']] = [$section['isRequired'], $section['isExclusive']];
+            $flags[$section['id']] = $section['isRequired'];
         }
-        self::assertSame([true, true], $flags[$required->id]);
-        self::assertSame([false, false], $flags[$plain->id]);
+        self::assertTrue($flags[$required->id]);
+        self::assertFalse($flags[$plain->id]);
+    }
+
+    public function testListMarksAProgrammeWithoutCapacityAsOpen(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getAuthorizedEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api open section');
+        $start = '2027-06-03 08:00';
+        $open = $this->createProgramme($app, $event, $section, 'api open', $start, capacity: null);
+        $capped = $this->createProgramme($app, $event, $section, 'api capped', $start, capacity: 10);
+        $autoenrolled = $this->createProgramme($app, $event, $section, 'api fixed', $start, true, capacity: null);
+
+        $body = $this->decodeJson($app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY)));
+
+        self::assertTrue($this->findListedProgramme($body, $open)['isOpen']);
+        self::assertFalse($this->findListedProgramme($body, $capped)['isOpen']);
+        self::assertFalse($this->findListedProgramme($body, $autoenrolled)['isOpen']);
     }
 
     public function testProgrammeCarriesItsTargetSubcamps(): void
@@ -539,6 +556,23 @@ class ProgrammeApiTest extends AppTestCase
 
         $response = $app->handle($this->createOccupancyRequest('left-out'));
 
+        self::assertSame(
+            ['programmes' => [['id' => $listed->id, 'capacity' => 10, 'enrolled' => 0]]],
+            $this->decodeJson($response),
+        );
+    }
+
+    public function testOccupancyLeavesOutOpenProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->createOccupancyEvent($app, 'open');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'api occupancy open section');
+        $this->createProgramme($app, $event, $section, 'api occupancy open', '2027-06-06 08:00', capacity: null);
+        $listed = $this->createProgramme($app, $event, $section, 'api occupancy capped', '2027-06-06 09:00');
+
+        $response = $app->handle($this->createOccupancyRequest('open'));
+
+        self::assertSame(200, $response->getStatusCode());
         self::assertSame(
             ['programmes' => [['id' => $listed->id, 'capacity' => 10, 'enrolled' => 0]]],
             $this->decodeJson($response),
@@ -888,7 +922,7 @@ class ProgrammeApiTest extends AppTestCase
         string $start,
         bool $isAutoenrolled = false,
         ?ProgrammePlace $place = null,
-        int $capacity = 10,
+        ?int $capacity = 10,
     ): Programme {
         $programme = new Programme();
         $programme->name = $name;

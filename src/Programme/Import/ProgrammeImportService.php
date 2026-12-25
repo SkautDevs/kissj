@@ -346,7 +346,7 @@ readonly class ProgrammeImportService
             $problems[] = new ProgrammeImportProblem($rowNumber, ProgrammeImportProblemType::EndNotAfterStart, '');
         }
 
-        if ($this->parseCapacity($cells[7]) === null) {
+        if ($cells[7] !== '' && $this->parseCapacity($cells[7]) === null) {
             $problems[] = new ProgrammeImportProblem(
                 $rowNumber,
                 ProgrammeImportProblemType::InvalidCapacity,
@@ -390,7 +390,7 @@ readonly class ProgrammeImportService
             $cells[4],
             $this->parseDateTime($cells[5]) ?? throw new LogicException('Validated start is missing'),
             $this->parseDateTime($cells[6]) ?? throw new LogicException('Validated end is missing'),
-            $this->parseCapacity($cells[7]) ?? throw new LogicException('Validated capacity is missing'),
+            $this->buildCapacity($cells[7]),
             $cells[8] === '1',
             ProgrammeListRow::canonicalRoles($this->parseKnownRoles($cells[9])),
             ProgrammeListRow::canonicalSubcamps($this->splitCodes($cells[10]), $subcampCodes),
@@ -431,6 +431,15 @@ readonly class ProgrammeImportService
         return DateTimeUtils::getDateTime()
             ->setDate((int)$year, (int)$month, (int)$day)
             ->setTime((int)$hour, (int)$minute);
+    }
+
+    private function buildCapacity(string $cell): ?int
+    {
+        if ($cell === '') {
+            return null;
+        }
+
+        return $this->parseCapacity($cell) ?? throw new LogicException('Validated capacity is missing');
     }
 
     private function parseCapacity(string $cell): ?int

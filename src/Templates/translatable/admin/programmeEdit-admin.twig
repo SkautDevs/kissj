@@ -65,8 +65,10 @@
                 <div class="form-group">
                     <label for="capacity">{{ 'programme.admin.formCapacity'|trans }}:</label>
                     <br/>
-                    <input class="form-control form-wide" type="number" id="capacity" name="capacity" min="1" required
-                           value="{{ programme ? programme.capacity : 10 }}">
+                    <input class="form-control form-wide" type="number" id="capacity" name="capacity" min="1"
+                           value="{{ programme ? programme.getCapacity() : 10 }}">
+                    <br/>
+                    <small>{{ 'programme.admin.formCapacityHelp'|trans }}</small>
                 </div>
                 <div class="form-group">
                     <label for="isAutoenrolled">{{ 'programme.admin.formAutoenrolled'|trans }}:</label>

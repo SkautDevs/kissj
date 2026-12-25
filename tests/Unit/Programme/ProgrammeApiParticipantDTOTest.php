@@ -27,7 +27,8 @@ class ProgrammeApiParticipantDTOTest extends TestCase
     {
         self::assertSame(
             '{"id":7,"nickname":"Vlk","role":"tp","subcamp":"orange","status":"paid","personalCode":"ABCDEF",'
-            . '"entryCode":"entry","group":{"kind":"troop","name":"Troop","leaderName":"Leader"},'
+            . '"entryCode":"entry","group":{"kind":"troop","name":"Troop","leaderName":"Leader",'
+            . '"leaderPhone":"+420777123456"},'
             . '"deals":[{"slug":"sfh","name":"Training","isDone":false,"url":"link"},'
             . '{"slug":"form","name":"Form","isDone":true,"url":null}]}',
             json_encode(
@@ -39,7 +40,7 @@ class ProgrammeApiParticipantDTOTest extends TestCase
                     'paid',
                     'ABCDEF',
                     'entry',
-                    new ProgrammeApiGroupDTO('troop', 'Troop', 'Leader'),
+                    new ProgrammeApiGroupDTO('troop', 'Troop', 'Leader', '+420777123456'),
                     [
                         new ProgrammeApiDealDTO('sfh', 'Training', false, 'link'),
                         new ProgrammeApiDealDTO('form', 'Form', true, null),

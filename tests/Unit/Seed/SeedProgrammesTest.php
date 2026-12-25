@@ -53,13 +53,17 @@ class SeedProgrammesTest extends TestCase
          *     place: string,
          *     start: string,
          *     end: string,
-         *     capacity: int,
+         *     capacity: int|null,
          *     isAutoenrolled: bool,
          *     roles: list<string>,
+         *     section: string,
          * }> $programmes
          */
         $programmes = $class::PROGRAMMES;
         self::assertCount($expectedCount, $programmes);
+        /** @var list<array{name: string, isRequired: bool}> $sections */
+        $sections = $class::SECTIONS;
+        $isRequiredByName = array_column($sections, 'isRequired', 'name');
 
         $earliest = $startDay . ' 00:00:00';
         $latest = $endDay . ' 23:59:59';
@@ -75,7 +79,8 @@ class SeedProgrammesTest extends TestCase
 
             self::assertNotSame([], $programme['roles']);
             self::assertSame([], array_diff($programme['roles'], $allowedRoles));
-            self::assertSame([2, 5, 30][$index % 3], $programme['capacity']);
+            $isOpen = $programme['isAutoenrolled'] === false && $isRequiredByName[$programme['section']] === false;
+            self::assertSame($isOpen ? null : [2, 5, 30][$index % 3], $programme['capacity'], $programme['name']);
             self::assertNotSame('', $programme['name']);
         }
     }
@@ -149,9 +154,9 @@ class SeedProgrammesTest extends TestCase
 
     public function testObrokAutoenrolsItsCommonProgramme(): void
     {
-        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
-        self::assertSame('Společný program', array_key_first($exclusivityByName));
-        self::assertFalse($exclusivityByName['Společný program']);
+        $isRequiredByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
+        self::assertSame('Společný program', array_key_first($isRequiredByName));
+        self::assertFalse($isRequiredByName['Společný program']);
 
         $autoenrolled = array_filter(
             Obrok3027Programmes::PROGRAMMES,
@@ -177,14 +182,57 @@ class SeedProgrammesTest extends TestCase
         }
     }
 
-    public function testObrokKeepsItsExclusiveSections(): void
+    public function testObrokKeepsItsRequiredSections(): void
     {
-        $exclusivityByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
+        $isRequiredByName = array_column(Obrok3027Programmes::SECTIONS, 'isRequired', 'name');
 
         foreach (['VaPro', 'VýRo', 'Semináře', 'RoPro', 'Inspiromat'] as $name) {
-            self::assertTrue($exclusivityByName[$name], $name);
+            self::assertTrue($isRequiredByName[$name], $name);
         }
-        self::assertFalse($exclusivityByName['V areálu']);
+        self::assertFalse($isRequiredByName['V areálu']);
+    }
+
+    public function testObrokKeepsItsAreaProgrammeOpen(): void
+    {
+        $area = array_filter(
+            Obrok3027Programmes::PROGRAMMES,
+            fn (array $programme): bool => $programme['section'] === 'V areálu',
+        );
+
+        self::assertCount(135, $area);
+        foreach ($area as $programme) {
+            self::assertNull($programme['capacity'], $programme['name']);
+        }
+    }
+
+    public function testKorboHasOpenProgrammes(): void
+    {
+        self::assertCount(56, array_filter(
+            Korbo3026Programmes::PROGRAMMES,
+            static fn (array $programme): bool => $programme['capacity'] === null,
+        ));
+    }
+
+    public function testMiquikOpensWithOpenLectures(): void
+    {
+        $lectureSections = ['Úvodní přednáška', 'Závěrečná přednáška'];
+        $lectures = array_filter(
+            Miquik3026Programmes::PROGRAMMES,
+            fn (array $programme): bool => in_array($programme['section'], $lectureSections, true),
+        );
+        $sectionLectures = array_filter(
+            Miquik3026Programmes::PROGRAMMES,
+            fn (array $programme): bool => in_array($programme['section'], $lectureSections, true) === false,
+        );
+
+        self::assertCount(2, $lectures);
+        foreach ($lectures as $programme) {
+            self::assertNull($programme['capacity'], $programme['name']);
+        }
+        self::assertCount(39, $sectionLectures);
+        foreach ($sectionLectures as $programme) {
+            self::assertIsInt($programme['capacity'], $programme['name']);
+        }
     }
 
     public function testMultilineDescriptionsAreKept(): void

@@ -51,6 +51,12 @@ readonly class ProgrammeApiProgrammeDTO
         ))]
         public bool $isAutoenrolled,
         #[OA\Property(schema: new OA\Schema(
+            description: 'True when the programme has no capacity: anyone can come. A participant can add it to'
+                . ' their programmes, which holds no place and is in no conflict.'
+                . ' False for an autoenrolled programme.',
+        ))]
+        public bool $isOpen,
+        #[OA\Property(schema: new OA\Schema(
             description: 'Participant roles the programme is meant for.',
             items: new OA\Schema(type: 'string', enum: [ParticipantRole::class]),
         ))]

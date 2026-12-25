@@ -121,14 +121,15 @@ class ProgrammeApiController extends AbstractController
         $enrolmentCounts = $this->programmeEnrolmentRepository->countActiveByProgramme($authorizedEvent);
         $programmes = array_filter(
             $this->programmeRepository->findActiveForEvent($authorizedEvent),
-            static fn (Programme $programme): bool => $programme->isAutoenrolled === false,
+            static fn (Programme $programme): bool => $programme->takesEnrolment(),
         );
 
         return $this->getResponseWithJson($response, new ProgrammeApiOccupancyDTO(array_map(
             static fn (Programme $programme): ProgrammeApiProgrammeOccupancyDTO
                 => new ProgrammeApiProgrammeOccupancyDTO(
                     $programme->id,
-                    $programme->capacity,
+                    $programme->capacity
+                        ?? throw new LogicException('Programme that takes enrolment has no capacity'),
                     $enrolmentCounts[$programme->id] ?? 0,
                 ),
             array_values($programmes),
@@ -200,6 +201,8 @@ class ProgrammeApiController extends AbstractController
         path: '/v3/programme/{programmeId}/enrol',
         operationId: 'programme-api-enrol',
         summary: 'Enrols the participant of the device session in a programme.',
+        description: 'An open programme has no enrolment: this only adds it to the programmes of the participant, at'
+            . ' any time before it starts.',
         tags: ['event'],
         parameters: [
             new OA\Parameter\Path(
@@ -217,14 +220,15 @@ class ProgrammeApiController extends AbstractController
             new OA\Response(
                 response: 400,
                 description: 'The enrolment is refused. The error is the first that applies, in this order:'
-                    . ' notPaid, closed, notFound, notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled,'
-                    . ' conflict, full. notPaid: the participant has not paid. closed: the enrolment window is not'
-                    . ' set or now is outside it. notFound: the event has no such programme or it is deleted.'
+                    . ' notPaid, closed, notFound, notPossible, started, wrongRole, wrongSubcamp,'
+                    . ' alreadyEnrolled, conflict, full. notPaid: the participant has not paid. closed: the'
+                    . ' enrolment window is not set or now is outside it, never for an open programme. notFound:'
+                    . ' the event has no such programme or it is deleted.'
                     . ' notPossible: the programme is autoenrolled. started: the start of the programme is not in'
-                    . ' the future. wrongRole and wrongSubcamp: the programme is'
-                    . ' not meant for the role or subcamp of the participant. alreadyEnrolled: the participant'
-                    . ' already has the programme. conflict: its section is exclusive and it overlaps with'
-                    . ' a programme of an exclusive section the participant has. full: no capacity is left.',
+                    . ' the future. wrongRole and wrongSubcamp: the programme is not meant for the role or'
+                    . ' subcamp of the participant.'
+                    . ' alreadyEnrolled: the participant already has the programme. conflict: it overlaps with'
+                    . ' a programme the participant has, and both have a capacity. full: no capacity is left.',
                 content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -243,6 +247,7 @@ class ProgrammeApiController extends AbstractController
         path: '/v3/programme/{programmeId}/withdraw',
         operationId: 'programme-api-withdraw',
         summary: 'Withdraws the participant of the device session from a programme.',
+        description: 'An open programme can be left at any time before it starts.',
         tags: ['event'],
         parameters: [
             new OA\Parameter\Path(
@@ -262,10 +267,10 @@ class ProgrammeApiController extends AbstractController
                 description: 'The withdrawal is refused. The error is the first that applies, in this order:'
                     . ' notPaid, closed, notFound, notPossible, started, notEnrolled. notPaid: the participant has'
                     . ' not paid.'
-                    . ' closed: the enrolment window is not set or now is outside it. notFound: the event has no'
-                    . ' such programme or it is deleted. notPossible: the programme is autoenrolled. started: the'
-                    . ' start of the programme is not in the future. notEnrolled:'
-                    . ' the participant does not have the programme.',
+                    . ' closed: the enrolment window is not set or now is outside it, never for an open'
+                    . ' programme. notFound: the event has no such programme or it is deleted. notPossible: the'
+                    . ' programme is autoenrolled. started: the start of the programme is not in the future.'
+                    . ' notEnrolled: the participant does not have the programme.',
                 content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -326,11 +331,12 @@ class ProgrammeApiController extends AbstractController
                     . ' started, notEnrolled; then conflict, full. notPaid: the participant has not paid. closed:'
                     . ' the enrolment window is not set or now is outside it. notFound: the event has no such'
                     . ' programme or it is deleted. notPossible: the programme is autoenrolled. started: the start'
-                    . ' of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not'
-                    . ' meant for the role or subcamp of the participant. alreadyEnrolled: the participant already'
-                    . ' has the programme. notEnrolled: the participant does not have the listed programme.'
-                    . ' conflict: its section is exclusive and it overlaps with a programme of an exclusive section'
-                    . ' the participant has and did not list. full: no capacity is left.',
+                    . ' of the programme is not in the future. wrongRole and wrongSubcamp: the programme is'
+                    . ' not meant for the role or'
+                    . ' subcamp of the participant. alreadyEnrolled: the participant already has the programme.'
+                    . ' notEnrolled: the participant does not have the listed programme. conflict: it overlaps'
+                    . ' with a programme the participant has and did not list, and both have a capacity.'
+                    . ' full: no capacity is left.',
                 content: [
                     new OA\MediaType(
                         mediaType: 'application/json',
@@ -515,6 +521,7 @@ class ProgrammeApiController extends AbstractController
             $leader instanceof TroopLeader ? ProgrammeApiGroupDTO::KIND_TROOP : ProgrammeApiGroupDTO::KIND_PATROL,
             $name,
             $leader === $participant || $leaderName === '' ? null : $leaderName,
+            $leader === $participant ? null : $leader->telephoneNumber,
         );
     }
 
@@ -586,6 +593,7 @@ class ProgrammeApiController extends AbstractController
             DateTimeUtils::formatAtom($programme->start),
             DateTimeUtils::formatAtom($programme->end),
             $programme->isAutoenrolled,
+            $programme->isOpen(),
             array_map(
                 static fn (ParticipantRole $role): string => $role->value,
                 $programme->roles,
@@ -622,7 +630,6 @@ class ProgrammeApiController extends AbstractController
             $section->id,
             $section->name,
             $section->description,
-            $section->isRequired,
             $section->isRequired,
         );
     }

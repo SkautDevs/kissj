@@ -34,7 +34,7 @@ readonly class ProgrammeListRow
         public string $placeName,
         public DateTimeImmutable $start,
         public DateTimeImmutable $end,
-        public int $capacity,
+        public ?int $capacity,
         public bool $isAutoenrolled,
         public array $roles,
         public array $subcamps,

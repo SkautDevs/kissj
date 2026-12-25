@@ -15,7 +15,13 @@
             <b>{{ programme.start|date('j. n. Y H:i') }} – {{ programme.end|date('j. n. Y H:i') }}</b><br/>
             {{ 'programme.admin.colPlace'|trans }}: <b>{{ programme.getPlaceName() }}</b><br/>
             {{ 'programme.admin.colOccupancy'|trans }}:
-            <b>{{ (occupancy[programme.id] ?? 0) }}/{{ programme.capacity }}</b><br/>
+            {% if programme.isAutoenrolled %}
+                <b>{{ 'programme.admin.autoenrolled'|trans }}</b><br/>
+            {% elseif programme.isOpen() %}
+                <b>{{ 'programme.admin.open'|trans({'%count%': occupancy[programme.id] ?? 0}) }}</b><br/>
+            {% else %}
+                <b>{{ (occupancy[programme.id] ?? 0) }}/{{ programme.capacity }}</b><br/>
+            {% endif %}
             <br/>
 
             {% if programme.isAutoenrolled %}

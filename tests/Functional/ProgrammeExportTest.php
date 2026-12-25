@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use ArrayObject;
 use DateTimeZone;
+use DI\Container;
 use kissj\Application\DateTimeUtils;
+use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventScope;
 use kissj\Export\ExportService;
@@ -72,6 +75,53 @@ class ProgrammeExportTest extends AppTestCase
         self::assertStringContainsString('print workshop', $html);
         self::assertStringContainsString('Printed Person', $html);
         self::assertStringNotContainsString('print ceremony', $html);
+    }
+
+    public function testAttendanceHeadingOfAnOpenProgrammeShowsOnlyTheCount(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $programme = $this->createProgramme($app, 'open heading', null, null);
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->adminAssign($programme, $this->createPaidIstWithEmail($app, 'open-heading@example.com'));
+
+        $html = $this->getService($app, PdfGenerator::class)->buildProgrammeAttendanceHtml($event, [[
+            'programme' => $programme,
+            'enrolments' => $this->getService($app, ProgrammeEnrolmentRepository::class)
+                ->findActiveForProgramme($programme),
+        ]]);
+
+        self::assertStringContainsString('<p>1</p>', $html);
+        self::assertStringNotContainsString('1/', $html);
+    }
+
+    public function testBulkPrintLeavesOutOpenProgrammesWithoutEnrolments(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $this->createProgramme($app, 'open and empty', null, null);
+        $openAssigned = $this->createProgramme($app, 'open with an assigned participant', null, null);
+        $this->createProgramme($app, 'limited and empty', null, 5);
+        $this->createProgramme($app, 'autoenrolled', null, 5, isAutoenrolled: true);
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->adminAssign($openAssigned, $this->createPaidIstWithEmail($app, 'open-assigned@example.com'));
+
+        self::assertSame(
+            ['limited and empty' => 0, 'open with an assigned participant' => 1],
+            $this->printedEnrolmentCounts($app, $event, '/admin/export/programmes-print'),
+        );
+    }
+
+    public function testPrintOfOneProgrammeKeepsAnOpenProgrammeWithoutEnrolments(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getService($app, EventRepository::class)->getOneBy(['slug' => self::TEST_EVENT_SLUG]);
+        $open = $this->createProgramme($app, 'open and empty', null, null);
+
+        self::assertSame(
+            ['open and empty' => 0],
+            $this->printedEnrolmentCounts($app, $event, '/admin/programmes/' . $open->id . '/print'),
+        );
     }
 
     public function testProgrammeCsvContainsActiveEnrolmentsOnly(): void
@@ -404,13 +454,45 @@ class ProgrammeExportTest extends AppTestCase
 
     /**
      * @param App<ContainerInterface> $app
+     * @return array<string, int> programme name => number of printed enrolments
+     */
+    private function printedEnrolmentCounts(App $app, Event $event, string $path): array
+    {
+        $app = $this->loginAdminForEvent($app, $event);
+        /** @var ArrayObject<string, int> $counts */
+        $counts = new ArrayObject();
+        $pdfGenerator = $this->createMock(PdfGenerator::class);
+        $pdfGenerator->expects(self::once())->method('generateProgrammeAttendance')->willReturnCallback(
+            static function (Event $printedEvent, array $sheets) use ($counts): string {
+                /** @var list<array{programme: Programme, enrolments: list<ProgrammeEnrolment>}> $sheets */
+                foreach ($sheets as $sheet) {
+                    $counts[$sheet['programme']->name] = count($sheet['enrolments']);
+                }
+
+                return 'pdf';
+            },
+        );
+        $container = $app->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container->set(PdfGenerator::class, $pdfGenerator);
+
+        $response = $app->handle($this->createRequest('/v2/event/' . $event->slug . $path));
+
+        self::assertSame(200, $response->getStatusCode());
+        $counts->ksort();
+
+        return $counts->getArrayCopy();
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
      * @param list<ParticipantRole>|null $roles
      */
     private function createProgramme(
         App $app,
         string $name,
         ?ProgrammeSection $section,
-        int $capacity,
+        ?int $capacity,
         string $start = '2099-06-05 10:00',
         string $end = '2099-06-05 12:00',
         ?array $roles = null,

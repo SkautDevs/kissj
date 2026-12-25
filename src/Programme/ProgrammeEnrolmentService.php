@@ -34,15 +34,17 @@ readonly class ProgrammeEnrolmentService
             function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
                 $this->participantRepository->lock($participant);
 
-                $refusal = $this->findSelfServiceRefusal(
+                $lockedProgramme = $this->programmeRepository->findWithLock($programmeId);
+                $refusal = $this->findChangeRefusal(
                     $this->userRepository->get($participant->getUserButNotNull()->id),
+                    $lockedProgramme,
                 );
                 if ($refusal !== null) {
                     return $refusal;
                 }
 
                 $programme = $this->findChangeable(
-                    $this->programmeRepository->findWithLock($programmeId),
+                    $lockedProgramme,
                     $participant,
                     DateTimeUtils::getDateTime(),
                 );
@@ -75,17 +77,16 @@ readonly class ProgrammeEnrolmentService
 
     public function withdraw(Participant $participant, int $programmeId): void
     {
-        $refusal = $this->findSelfServiceRefusal($participant->getUserButNotNull());
-        if ($refusal !== null) {
-            $this->countOutcome($participant, $refusal, MetricName::ProgrammesWithdrawn);
-
-            throw new RefusalException($refusal);
-        }
-
         $refusal = $this->programmeRepository->transactional(
             function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
+                $lockedProgramme = $this->programmeRepository->findWithLock($programmeId);
+                $refusal = $this->findChangeRefusal($participant->getUserButNotNull(), $lockedProgramme);
+                if ($refusal !== null) {
+                    return $refusal;
+                }
+
                 $programme = $this->findChangeable(
-                    $this->programmeRepository->findWithLock($programmeId),
+                    $lockedProgramme,
                     $participant,
                     DateTimeUtils::getDateTime(),
                 );
@@ -274,6 +275,16 @@ readonly class ProgrammeEnrolmentService
         return $this->findSelfServiceRefusal($participant->getUserButNotNull()) === null;
     }
 
+    private function findChangeRefusal(User $user, ?Programme $programme): ?ProgrammeEnrolmentRefusal
+    {
+        $refusal = $this->findSelfServiceRefusal($user);
+        if ($refusal === ProgrammeEnrolmentRefusal::Closed && $programme?->isOpen() === true) {
+            return null;
+        }
+
+        return $refusal;
+    }
+
     private function findSelfServiceRefusal(User $user): ?ProgrammeEnrolmentRefusal
     {
         if ($user->status !== UserStatus::Paid) {
@@ -357,14 +368,14 @@ readonly class ProgrammeEnrolmentService
         foreach ($this->programmeEnrolmentRepository->findActiveForParticipant($participant) as $existing) {
             if (
                 in_array($existing->programme->id, $leavingIds, true) === false
-                && $programme->isExclusiveWith($existing->programme)
+                && $programme->conflictsWith($existing->programme)
             ) {
                 return ProgrammeEnrolmentRefusal::Conflict;
             }
         }
 
         $taken = $this->programmeEnrolmentRepository->countActiveForProgramme($programme);
-        if ($taken >= $programme->capacity) {
+        if ($programme->capacity !== null && $taken >= $programme->capacity) {
             return ProgrammeEnrolmentRefusal::Full;
         }
 

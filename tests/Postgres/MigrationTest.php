@@ -15,6 +15,7 @@ class MigrationTest extends PostgresTestCase
 {
     private const string MIGRATIONS_DIR = __DIR__ . '/../../src/Application/migrations';
     private const string VERSION_BEFORE_LOGIN_TOKEN = '20261214000000';
+    private const string VERSION_BEFORE_REQUIRED_SECTIONS = '20261223000000';
 
     public function testWholeChainRuns(): void
     {
@@ -44,6 +45,29 @@ class MigrationTest extends PostgresTestCase
         $this->assertLoginTokenTable($connection);
     }
 
+    public function testCapacityMigrationOpensProgrammesOfSectionsThatAreNotExclusive(): void
+    {
+        $app = $this->getTestApp();
+        $connection = $this->getService($app, Connection::class);
+        $eventId = $this->getService($app, EventRepository::class)->getOneBy(['slug' => 'test-event-slug'])->id;
+        $this->runPhinx(['command' => 'rollback', '--target' => self::VERSION_BEFORE_REQUIRED_SECTIONS]);
+        self::assertSame(['programme_section_is_exclusive_not_null'], $this->fetchSectionFlagConstraints($connection));
+        $inExclusive = $this->insertProgrammeInSection($connection, $eventId, true);
+        $inNotExclusive = $this->insertProgrammeInSection($connection, $eventId, false);
+
+        $this->runPhinx(['command' => 'migrate']);
+
+        self::assertSame(7, $this->fetchCapacity($connection, $inExclusive));
+        self::assertNull($this->fetchCapacity($connection, $inNotExclusive));
+        self::assertSame(['programme_section_is_required_not_null'], $this->fetchSectionFlagConstraints($connection));
+
+        $this->runPhinx(['command' => 'rollback', '--target' => self::VERSION_BEFORE_REQUIRED_SECTIONS]);
+
+        self::assertSame(7, $this->fetchCapacity($connection, $inExclusive));
+        self::assertSame(0, $this->fetchCapacity($connection, $inNotExclusive));
+        self::assertSame(['programme_section_is_exclusive_not_null'], $this->fetchSectionFlagConstraints($connection));
+    }
+
     public function testLoginTokenHashIsUnique(): void
     {
         $app = $this->getTestApp();
@@ -66,6 +90,44 @@ class MigrationTest extends PostgresTestCase
         $participantRepository->delete($participantRepository->get($participantId));
 
         self::assertSame(0, $connection->fetchSingle('SELECT COUNT(*) FROM device_login_token'));
+    }
+
+    private function insertProgrammeInSection(Connection $connection, int $eventId, bool $isExclusive): int
+    {
+        $sectionId = $connection->fetchSingle(
+            'INSERT INTO programme_section (event_id, name, is_exclusive, sort_order, created_at, updated_at)'
+            . ' VALUES (%i, %s, %b, 0, now(), now()) RETURNING id',
+            $eventId,
+            $isExclusive ? 'exclusive' : 'not exclusive',
+            $isExclusive,
+        );
+        $programmeId = $connection->fetchSingle(
+            'INSERT INTO programme (name, description, start, [end], capacity, is_autoenrolled,'
+            . ' section_id, roles, event_id, created_at, updated_at)'
+            . " VALUES ('limited', 'limited', '2027-06-05 10:00', '2027-06-05 12:00', 7, FALSE,"
+            . " %i, ',ist,', %i, now(), now()) RETURNING id",
+            $sectionId,
+            $eventId,
+        );
+        self::assertIsInt($programmeId);
+
+        return $programmeId;
+    }
+
+    private function fetchCapacity(Connection $connection, int $programmeId): mixed
+    {
+        return $connection->fetchSingle('SELECT capacity FROM programme WHERE id = %i', $programmeId);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function fetchSectionFlagConstraints(Connection $connection): array
+    {
+        return array_column($connection->fetchAll(
+            "SELECT conname FROM pg_constraint WHERE conrelid = 'programme_section'::regclass"
+            . " AND conname LIKE 'programme_section_is_%'",
+        ), 'conname');
     }
 
     private function assertLoginTokenTable(Connection $connection): void

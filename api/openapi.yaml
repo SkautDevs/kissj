@@ -5,7 +5,7 @@ info:
     Texts for a person, such as names and the message of a refusal, come in the language of the request: the best match
     of its Accept-Language header among the languages of the event its API key belongs to, and the first language of the
     event when nothing matches or the header is missing. A request without an API key gets Czech.
-  version: 3.4.0
+  version: 4.0.0
 paths:
   /v3/kissj/health:
     get:
@@ -729,6 +729,9 @@ paths:
       tags:
         - event
       summary: 'Enrols the participant of the device session in a programme.'
+      description: >-
+        An open programme has no enrolment: this only adds it to the programmes of the participant, at any time before
+        it starts.
       operationId: programme-api-enrol
       parameters:
         -
@@ -750,11 +753,12 @@ paths:
           description: >-
             The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
             notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full. notPaid: the participant has
-            not paid. closed: the enrolment window is not set or now is outside it. notFound: the event has no such
-            programme or it is deleted. notPossible: the programme is autoenrolled. started: the start of the programme
-            is not in the future. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the
-            participant. alreadyEnrolled: the participant already has the programme. conflict: its section is exclusive
-            and it overlaps with a programme of an exclusive section the participant has. full: no capacity is left.
+            not paid. closed: the enrolment window is not set or now is outside it, never for an open programme.
+            notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled.
+            started: the start of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not
+            meant for the role or subcamp of the participant. alreadyEnrolled: the participant already has the
+            programme. conflict: it overlaps with a programme the participant has, and both have a capacity. full: no
+            capacity is left.
           content:
             application/json:
               schema:
@@ -770,6 +774,7 @@ paths:
       tags:
         - event
       summary: 'Withdraws the participant of the device session from a programme.'
+      description: 'An open programme can be left at any time before it starts.'
       operationId: programme-api-withdraw
       parameters:
         -
@@ -791,9 +796,9 @@ paths:
           description: >-
             The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
             notPossible, started, notEnrolled. notPaid: the participant has not paid. closed: the enrolment window is
-            not set or now is outside it. notFound: the event has no such programme or it is deleted. notPossible: the
-            programme is autoenrolled. started: the start of the programme is not in the future. notEnrolled: the
-            participant does not have the programme.
+            not set or now is outside it, never for an open programme. notFound: the event has no such programme or it
+            is deleted. notPossible: the programme is autoenrolled. started: the start of the programme is not in the
+            future. notEnrolled: the participant does not have the programme.
           content:
             application/json:
               schema:
@@ -855,8 +860,8 @@ paths:
             deleted. notPossible: the programme is autoenrolled. started: the start of the programme is not in the
             future. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant.
             alreadyEnrolled: the participant already has the programme. notEnrolled: the participant does not have the
-            listed programme. conflict: its section is exclusive and it overlaps with a programme of an exclusive
-            section the participant has and did not list. full: no capacity is left.
+            listed programme. conflict: it overlaps with a programme the participant has and did not list, and both have
+            a capacity. full: no capacity is left.
           content:
             application/json:
               schema:
@@ -1552,10 +1557,17 @@ components:
             - string
             - 'null'
           description: 'Full name of the leader of the group, null when the participant is the leader.'
+        leaderPhone:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Phone number of the leader of the group, null when the participant is the leader or the leader gave none.
       required:
         - kind
         - name
         - leaderName
+        - leaderPhone
     ProgrammeApiImageDTO:
       type: object
       properties:
@@ -1610,7 +1622,7 @@ components:
       properties:
         programmes:
           type: array
-          description: 'Programmes of the event one can enrol in, neither deleted nor autoenrolled, by start.'
+          description: 'Programmes of the event one can enrol in, neither deleted, autoenrolled nor open, by start.'
           items:
             $ref: '#/components/schemas/ProgrammeApiProgrammeOccupancyDTO'
       required:
@@ -1825,6 +1837,11 @@ components:
           type: boolean
           description: >-
             True when the programme is fixed for every participant of its roles and subcamps and nobody enrols in it.
+        isOpen:
+          type: boolean
+          description: >-
+            True when the programme has no capacity: anyone can come. A participant can add it to their programmes,
+            which holds no place and is in no conflict. False for an autoenrolled programme.
         targetRoles:
           type: array
           description: 'Participant roles the programme is meant for.'
@@ -1860,6 +1877,7 @@ components:
         - start
         - end
         - isAutoenrolled
+        - isOpen
         - targetRoles
         - targetSubcamps
         - images
@@ -1897,15 +1915,11 @@ components:
           type: boolean
           description: >-
             True when the participant has to pick a programme in each block that holds a programme of the section.
-        isExclusive:
-          type: boolean
-          description: 'Deprecated, the same value as isRequired.'
       required:
         - id
         - name
         - description
         - isRequired
-        - isExclusive
     ProgrammeApiSubcampDTO:
       type: object
       properties:
