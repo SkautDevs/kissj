@@ -25,68 +25,68 @@ use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRole;
 
 /**
- * @property int               $id
- * @property string            $slug
- * @property string            $readableName
- * @property string            $webUrl
- * @property string            $dataProtectionUrl
- * @property string            $contactEmail
- * @property EventType         $eventType m:useMethods(getEventType|)
- * @property string            $logoUrl
+ * @property int                    $id
+ * @property string                 $slug
+ * @property string                 $readableName
+ * @property string                 $webUrl
+ * @property string                 $dataProtectionUrl
+ * @property string                 $contactEmail
+ * @property EventType              $eventType m:useMethods(getEventType|)
+ * @property string                 $logoUrl
  *
- * @property string            $accountNumber with bank code after slash
- * @property string            $iban
- * @property string            $swift
- * @property int|null          $prefixVariableSymbol
- * @property string            $constantSymbol
- * @property bool              $automaticPaymentPairing
- * @property string            $bankSlug
- * @property string|null       $bankApiKey
- * @property int|null          $bankLastMoveId
- * @property int               $defaultPrice
- * @property string            $currency
+ * @property string                 $accountNumber with bank code after slash
+ * @property string                 $iban
+ * @property string                 $swift
+ * @property int|null               $prefixVariableSymbol
+ * @property string                 $constantSymbol
+ * @property bool                   $automaticPaymentPairing
+ * @property string                 $bankSlug
+ * @property string|null            $bankApiKey
+ * @property int|null               $bankLastMoveId
+ * @property int                    $defaultPrice
+ * @property string                 $currency
  *
- * @property bool              $allowPatrols
- * @property int|null          $maximalClosedPatrolsCount
- * @property int|null          $minimalPatrolParticipantsCount
- * @property int|null          $maximalPatrolParticipantsCount
+ * @property bool                   $allowPatrols
+ * @property int|null               $maximalClosedPatrolsCount
+ * @property int|null               $minimalPatrolParticipantsCount
+ * @property int|null               $maximalPatrolParticipantsCount
  *
- * @property bool              $allowIsts
- * @property int|null          $maximalClosedIstsCount
+ * @property bool                   $allowIsts
+ * @property int|null               $maximalClosedIstsCount
  *
- * @property bool              $allowGuests
- * @property int|null          $maximalClosedGuestsCount
- * @property int|null          $guestPrice
+ * @property bool                   $allowGuests
+ * @property int|null               $maximalClosedGuestsCount
+ * @property int|null               $guestPrice
  *
- * @property bool              $allowOrganizingTeam
- * @property int|null          $maximalClosedOrganizingTeamCount
- * @property int|null          $organizingTeamPrice
- * @property string|null       $organizingTeamRegistrationToken
+ * @property bool                   $allowOrganizingTeam
+ * @property int|null               $maximalClosedOrganizingTeamCount
+ * @property int|null               $organizingTeamPrice
+ * @property string|null            $organizingTeamRegistrationToken
  *
- * @property bool              $allowTechnicalTeams
- * @property int|null          $technicalTeamPrice
- * @property string|null       $technicalTeamRegistrationToken
+ * @property bool                   $allowTechnicalTeams
+ * @property int|null               $technicalTeamPrice
+ * @property string|null            $technicalTeamRegistrationToken
  *
- * @property bool              $allowTroops
- * @property int|null          $maximalClosedTroopLeadersCount
- * @property int|null          $maximalClosedTroopParticipantsCount
- * @property int|null          $minimalTroopParticipantsCount
- * @property int|null          $maximalTroopParticipantsCount
+ * @property bool                   $allowTroops
+ * @property int|null               $maximalClosedTroopLeadersCount
+ * @property int|null               $maximalClosedTroopParticipantsCount
+ * @property int|null               $minimalTroopParticipantsCount
+ * @property int|null               $maximalTroopParticipantsCount
  *
- * @property int|null          $maximalClosedParticipantsCount
+ * @property int|null               $maximalClosedParticipantsCount
  *
- * @property DateTimeInterface $startRegistration m:passThru(dateFromString|dateToString)
- * @property DateTimeInterface $startDay m:passThru(dateFromString|dateToString)
- * @property DateTimeInterface $endDay m:passThru(dateFromString|dateToString)
+ * @property DateTimeInterface      $startRegistration m:passThru(dateFromString|dateToString)
+ * @property DateTimeInterface      $startDay m:passThru(dateFromString|dateToString)
+ * @property DateTimeInterface      $endDay m:passThru(dateFromString|dateToString)
  *
  * @property DateTimeInterface|null $programmeEnrolmentStart m:passThru(dateFromString|dateToString)
  * @property DateTimeInterface|null $programmeEnrolmentEnd m:passThru(dateFromString|dateToString)
  *
- * @property string            $emailFrom
- * @property string            $emailFromName
- * @property string|null       $emailBccFrom
+ * @property string                 $emailFrom
+ * @property string                 $emailFromName
+ * @property string|null            $emailBccFrom
  *
- * @property string            $skautisAppId
+ * @property string                 $skautisAppId
  */
 class Event extends EntityDatetime
 {

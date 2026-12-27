@@ -14,7 +14,7 @@ use LogicException;
 
 /**
  * @property callable[] $onBeforeCreate
- * @property string[] $onBeforePersist
+ * @property string[]   $onBeforePersist
  */
 class Repository extends BaseRepository
 {
