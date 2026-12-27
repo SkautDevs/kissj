@@ -14,6 +14,8 @@ use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
 use kissj\Event\Event;
 use kissj\FileHandler\UploadFileHandler;
+use kissj\Order\OrderStatus;
+use kissj\Order\ParticipantOrder;
 use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
@@ -255,11 +257,20 @@ class ProgrammeAdminController extends AbstractController
             }
         }
 
+        $liveOrders = $this->participantOrderRepository->findLiveByEnrolmentIds(
+            array_map(static fn (ProgrammeEnrolment $enrolment): int => $enrolment->id, $enrolments),
+        );
+
         return $this->view->render($response, 'admin/programmeDetail-admin.twig', [
             'programme' => $programme,
             'enrolments' => $enrolments,
             'occupancy' => $this->programmeEnrolmentRepository->countActiveByProgramme($event),
             'irregularEnrolmentIds' => $irregularEnrolmentIds,
+            'paymentLabelKeys' => array_map($this->getPaymentLabelKey(...), $liveOrders),
+            'paidEnrolmentIds' => array_keys(array_filter(
+                $liveOrders,
+                static fn (ParticipantOrder $order): bool => $order->getStatus() === OrderStatus::Paid,
+            )),
             'hasImage' => $this->programmeImageRepository->findFirstForProgramme($programme) !== null,
             'event' => $event,
         ]);
@@ -307,6 +318,13 @@ class ProgrammeAdminController extends AbstractController
         return $event->eventType->isPaidProgrammesAllowed()
             ? $this->participantOrderRepository->countPaidByProgramme($event)
             : [];
+    }
+
+    private function getPaymentLabelKey(ParticipantOrder $order): string
+    {
+        $status = $order->getStatus();
+
+        return $status === OrderStatus::Paid ? 'programme.admin.paid' : 'orders-admin.status.' . $status->value;
     }
 
     private function renderImport(

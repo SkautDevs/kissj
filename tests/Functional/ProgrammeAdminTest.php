@@ -10,6 +10,7 @@ use kissj\Event\EventRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
+use kissj\Participant\ParticipantService;
 use kissj\Programme\Image\ProgrammeImage;
 use kissj\Programme\Image\ProgrammeImageRepository;
 use kissj\Programme\Place\ProgrammePlace;
@@ -1474,6 +1475,75 @@ class ProgrammeAdminTest extends AppTestCase
         );
     }
 
+    public function testDetailShowsWhoHasPaid(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $programme = $this->createPaidProgramme($app, $event);
+        $enrolmentService = $this->getService($app, ProgrammeEnrolmentService::class);
+        $paid = $this->createPaidIstOnEvent($app, $event, 'paid');
+        $enrolmentService->adminAssign($programme, $paid);
+        $this->payNewestOrder($app, $event);
+        $waived = $this->createPaidIstOnEvent($app, $event, 'waived');
+        $enrolmentService->adminAssign($programme, $waived);
+        $this->getService($app, ParticipantService::class)
+            ->cancelPayment($this->ordersOf($app, $event)[0]->payment, 'reason');
+        $paidMember = $this->createPatrolMemberOnEvent($app, $event, 'paid');
+        $enrolmentService->adminAssign($programme, $paidMember);
+        $this->payNewestOrder($app, $event);
+        $waitingMember = $this->createPatrolMemberOnEvent($app, $event, 'waiting');
+        $enrolmentService->adminAssign($programme, $waitingMember);
+        $free = $this->createParticipantWithStatus($app, 'guest', $event, UserStatus::Paid);
+        $enrolmentService->adminAssign($programme, $free);
+
+        $body = $this->fetchDetailAsAdmin($app, $event, $programme);
+
+        $labels = ['zaplaceno', 'čeká na platbu', 'bez platby'];
+        self::assertSame(['zaplaceno'], $this->findInRow($body, $paid, $labels));
+        self::assertSame(['zaplaceno'], $this->findInRow($body, $paidMember, $labels));
+        self::assertSame(['bez platby'], $this->findInRow($body, $waived, $labels));
+        self::assertSame(['čeká na platbu'], $this->findInRow($body, $waitingMember, $labels));
+        self::assertSame([], $this->findInRow($body, $free, $labels));
+
+        $confirm = 'data-confirm="Účastník má program zaplacený. Po odebrání je potřeba peníze vrátit. Odebrat?"';
+        self::assertSame([$confirm], $this->findInRow($body, $paid, [$confirm]));
+        self::assertSame([$confirm], $this->findInRow($body, $paidMember, [$confirm]));
+        self::assertSame(2, substr_count($body, 'data-confirm'));
+        self::assertStringContainsString('/js/confirm-submit.js', $body);
+    }
+
+    public function testDetailWithoutPaidProgrammesHasNoPaymentLabels(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'default', 'default-without-orders');
+        $programme = $this->createPaidProgramme($app, $event);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'enrolled');
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
+
+        $body = $this->fetchDetailAsAdmin($app, $event, $programme);
+
+        self::assertSame([], $this->findInRow($body, $ist, ['zaplaceno', 'čeká na platbu', 'bez platby']));
+        self::assertStringNotContainsString('data-confirm', $body);
+        self::assertStringNotContainsString('/js/confirm-submit.js', $body);
+    }
+
+    public function testDetailQueryCountDoesNotGrowWithOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $programme = $this->createPaidProgramme($app, $event);
+
+        $this->assignPayingIsts($app, $event, $programme, 2);
+        $queriesWithTwoOrders = $this->countDetailQueries($app, $event, $programme);
+        $this->assignPayingIsts($app, $event, $programme, 3);
+        $queriesWithFiveOrders = $this->countDetailQueries($app, $event, $programme);
+
+        self::assertSame(5, substr_count($this->fetchDetailAsAdmin($app, $event, $programme), 'čeká na platbu'));
+        self::assertSame($queriesWithTwoOrders, $queriesWithFiveOrders);
+    }
+
     public function testDeleteConfirmationCountsThePaidOrders(): void
     {
         $app = $this->getTestApp();
@@ -1868,6 +1938,18 @@ class ProgrammeAdminTest extends AppTestCase
 
     /**
      * @param App<ContainerInterface> $app
+     */
+    private function fetchDetailAsAdmin(App $app, Event $event, Programme $programme): string
+    {
+        $path = $this->urlFor($app, 'admin-programme-detail', $event, ['programmeId' => (string)$programme->id]);
+        $response = $this->loginAdminForEvent($app, $event)->handle($this->createRequest($path));
+        self::assertSame(200, $response->getStatusCode());
+
+        return (string)$response->getBody();
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
      * @param array<string, string> $arguments
      */
     private function fetchAsAdmin(App $app, Event $event, string $routeName, array $arguments = []): string
@@ -1894,6 +1976,33 @@ class ProgrammeAdminTest extends AppTestCase
             $queries->getArrayCopy(),
             static fn (string $query): bool => str_contains($query, 'participant_order'),
         ));
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function countDetailQueries(App $app, Event $event, Programme $programme): int
+    {
+        $adminApp = $this->loginAdminForEvent($app, $event);
+
+        return $this->countQueriesOf($adminApp, $this->attachQueryCounter($adminApp), $this->createRequest(
+            $this->urlFor($app, 'admin-programme-detail', $event, ['programmeId' => (string)$programme->id]),
+        ));
+    }
+
+    /**
+     * @param list<string> $texts
+     * @return list<string>
+     */
+    private function findInRow(string $body, Participant $participant, array $texts): array
+    {
+        $start = strpos($body, '/admin/' . $participant->id . '/mend"');
+        self::assertNotFalse($start, 'participant ' . $participant->id . ' is not in the list');
+        $end = strpos($body, '</form>', $start);
+        self::assertNotFalse($end);
+        $row = substr($body, $start, $end - $start);
+
+        return array_values(array_filter($texts, static fn (string $text): bool => str_contains($row, $text)));
     }
 
     /**

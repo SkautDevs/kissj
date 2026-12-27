@@ -13,6 +13,7 @@ enum MetricName: string
 
     case OrdersExpired = 'orders.expired';
     case OrdersPlaced = 'orders.placed';
+    case OrdersRefunded = 'orders.refunded';
     case OrdersReleased = 'orders.released';
 
     case PairingsApproved = 'pairings.approved';

@@ -48,6 +48,21 @@ class ParticipantOrderRepository extends Repository
         return $this->fetchOrders($qb);
     }
 
+    public function countToRefund(Event $event): int
+    {
+        $qb = $this->createEventFluent($event)->removeClause('select')->select('count(*)');
+        $qb->join('payment')->as('payment')->on('payment.id = participant_order.payment_id');
+        $qb->where('participant_order.cancelled_at IS NOT NULL');
+        $qb->where('participant_order.expired_at IS NULL');
+        $qb->where('participant_order.refunded_at IS NULL');
+        $qb->where('payment.status = %s', PaymentStatus::Paid->value);
+
+        /** @var int $count */
+        $count = $qb->fetchSingle();
+
+        return $count;
+    }
+
     /**
      * @return array<int, int> programme id => number of live paid orders, only programmes that have one
      */

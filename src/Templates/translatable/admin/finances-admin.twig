@@ -108,4 +108,38 @@
             </table>
         </div>
     {% endif %}
+
+    {% if report.orders.isEmpty() == false %}
+        {% set orderCurrencies = report.orders.getCurrencies() %}
+        <div class="card" id="finances-orders">
+            <h3>{{ 'finances-admin.ordersHeader' | trans }}</h3>
+            <table class="table-wide">
+                <thead>
+                <tr>
+                    <th></th>
+                    <th>{{ 'finances-admin.ordersCount' | trans }}</th>
+                    {% for currency in orderCurrencies %}
+                        <th>{{ currency }}</th>
+                    {% endfor %}
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <th>{{ 'finances-admin.paidColumn' | trans }}</th>
+                    <td>{{ report.orders.paidCount }}</td>
+                    {% for currency in orderCurrencies %}
+                        <td>{{ report.orders.paidTotal[currency]|default(0) }}</td>
+                    {% endfor %}
+                </tr>
+                <tr>
+                    <th>{{ 'finances-admin.waitingColumn' | trans }}</th>
+                    <td>{{ report.orders.waitingCount }}</td>
+                    {% for currency in orderCurrencies %}
+                        <td>{{ report.orders.waitingTotal[currency]|default(0) }}</td>
+                    {% endfor %}
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
 {% endblock %}

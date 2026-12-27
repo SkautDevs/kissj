@@ -22,6 +22,7 @@ enum AccessRefusal: string implements RefusalReason
     case NotLeader = 'notLeader';
     case BadgesNotAllowed = 'badgesNotAllowed';
     case SubcampAssignmentNotAllowed = 'subcampAssignmentNotAllowed';
+    case PaidProgrammesNotAllowed = 'paidProgrammesNotAllowed';
     case OwnerTransferNotAllowed = 'ownerTransferNotAllowed';
     case FoodStatsNotAllowed = 'foodStatsNotAllowed';
     case OpenStatusRequired = 'openStatusRequired';
@@ -57,6 +58,7 @@ enum AccessRefusal: string implements RefusalReason
             self::NotLeader => 'flash.error.notLeader',
             self::BadgesNotAllowed => 'flash.error.badgesNotAllowed',
             self::SubcampAssignmentNotAllowed => 'flash.error.subcampAssignmentNotAllowed',
+            self::PaidProgrammesNotAllowed => 'flash.error.paidProgrammesNotAllowed',
             self::OwnerTransferNotAllowed => 'flash.error.ownerTransferNotAllowed',
             self::FoodStatsNotAllowed => 'flash.warning.foodStatsNotAllowed',
             self::OpenStatusRequired => 'flash.error.openStatusRequired',
@@ -95,6 +97,7 @@ enum AccessRefusal: string implements RefusalReason
             self::NotLeader,
             self::BadgesNotAllowed,
             self::SubcampAssignmentNotAllowed,
+            self::PaidProgrammesNotAllowed,
             self::OwnerTransferNotAllowed,
             self::OpenStatusRequired,
             self::LockedStatusRequired,
@@ -124,6 +127,7 @@ enum AccessRefusal: string implements RefusalReason
             self::NotLeader,
             self::BadgesNotAllowed,
             self::SubcampAssignmentNotAllowed,
+            self::PaidProgrammesNotAllowed,
             self::OwnerTransferNotAllowed,
             self::FoodStatsNotAllowed,
             self::CrossSiteRequest,

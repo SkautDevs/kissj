@@ -12,6 +12,7 @@ use kissj\Event\Event;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
+use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
@@ -68,7 +69,10 @@ class AdminPaymentController extends AbstractController
     ): Response {
         $payment = $this->paymentRepository->getById($paymentId, $event);
 
-        return $this->view->render($response, 'admin/cancelPayment-admin.twig', ['payment' => $payment]);
+        return $this->view->render($response, 'admin/cancelPayment-admin.twig', [
+            'payment' => $payment,
+            'backRouteName' => $this->getListRouteName($payment),
+        ]);
     }
 
     #[AllowContingentAdmins]
@@ -88,7 +92,7 @@ class AdminPaymentController extends AbstractController
         return $this->redirect(
             $request,
             $response,
-            'admin-show-payments',
+            $this->getListRouteName($payment),
         );
     }
 
@@ -145,6 +149,8 @@ class AdminPaymentController extends AbstractController
             return $this->redirect($request, $response, 'admin-show-payments');
         }
 
+        $this->participantService->assertPriceChangeable($payment);
+
         return $this->view->render($response, 'admin/changePaymentPrice.twig', ['payment' => $payment]);
     }
 
@@ -156,7 +162,7 @@ class AdminPaymentController extends AbstractController
         int $paymentId,
     ): Response {
         $newPrice = (int)$this->getParameterFromBody($request, 'newPrice', true);
-        $reason = $this->getParameterFromBody($request, 'reason', true);
+        $reason = $this->getParameterFromBody($request, 'reason');
         $payment = $this->paymentRepository->getById($paymentId, $event);
 
         if ($payment->status !== PaymentStatus::Waiting) {
@@ -212,7 +218,7 @@ class AdminPaymentController extends AbstractController
         return $this->redirect(
             $request,
             $response,
-            'admin-show-payments',
+            $this->getListRouteName($payment),
         );
     }
 
@@ -362,7 +368,7 @@ class AdminPaymentController extends AbstractController
         int $participantId,
     ): Response {
         $price = (int)$this->getParameterFromBody($request, 'price', true);
-        $reason = $this->getParameterFromBody($request, 'reason', true);
+        $reason = $this->getParameterFromBody($request, 'reason');
 
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
         if ($participant instanceof TechnicalTeamParticipant) {
@@ -405,5 +411,10 @@ class AdminPaymentController extends AbstractController
             $response,
             'admin-show-stats',
         );
+    }
+
+    private function getListRouteName(Payment $payment): string
+    {
+        return $payment->isForOrder() ? 'admin-orders' : 'admin-show-payments';
     }
 }

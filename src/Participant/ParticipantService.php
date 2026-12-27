@@ -500,15 +500,23 @@ readonly class ParticipantService
         return $payment;
     }
 
-    public function changePaymentPrice(Payment $oldPayment, int $newPrice, string $reason): Payment
+    /**
+     * @throws RefusalException
+     */
+    public function assertPriceChangeable(Payment $payment): void
     {
-        if ($oldPayment->isForOrder()) {
+        if ($payment->isForOrder()) {
             throw new RefusalException(PaymentRefusal::OrderPriceFixed);
         }
 
-        if ($oldPayment->status !== PaymentStatus::Waiting) {
+        if ($payment->status !== PaymentStatus::Waiting) {
             throw new RefusalException(PaymentRefusal::NotWaiting);
         }
+    }
+
+    public function changePaymentPrice(Payment $oldPayment, int $newPrice, string $reason): Payment
+    {
+        $this->assertPriceChangeable($oldPayment);
 
         $participant = $oldPayment->participant;
 

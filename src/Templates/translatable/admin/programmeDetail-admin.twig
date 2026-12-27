@@ -1,6 +1,9 @@
 {% extends "_layout.twig" %}
 
 {% block content %}
+    {% if paidEnrolmentIds %}
+        <script src="{{ base_path() }}/js/confirm-submit.js" defer></script>
+    {% endif %}
     {% set routeParams = {eventSlug: event.slug, programmeId: programme.id} %}
     <div class="card">
         {% set subcampLabels = event.eventType.getSubcampLabelKeys(programme.subcamps)|map(key => key|trans) %}
@@ -41,11 +44,15 @@
                         {{ participant.getFullName() }}
                     {% endif %}
                     ({{ roleLabel }})
+                    {% if paymentLabelKeys[enrolment.id] is defined %}
+                        <b>{{ paymentLabelKeys[enrolment.id]|trans }}</b>
+                    {% endif %}
                     {% if enrolment.id in irregularEnrolmentIds %}
                         ⚠ {{ 'programme.admin.irregular'|trans }}
                     {% endif %}
                     <form method="post"
-                          action="{{ url_for('admin-programme-remove', participantParams|merge(routeParams)) }}">
+                          action="{{ url_for('admin-programme-remove', participantParams|merge(routeParams)) }}"
+                          {%- if enrolment.id in paidEnrolmentIds %} data-confirm="{{ 'programme.admin.removePaidConfirm'|trans }}"{% endif %}>
                         <input type="submit" class="btn btn-mini"
                                value="{{ 'programme.admin.removeParticipant'|trans }}">
                     </form>

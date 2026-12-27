@@ -74,7 +74,7 @@ class OrderPaymentKindTest extends AppTestCase
                 ->confirmPayment($this->loadPayment($app, $event, $orderPayment));
 
             self::assertCount(1, $result->messages);
-            self::assertSame('flash.success.confirmPayment', $result->messages[0]->translationKey);
+            self::assertSame('flash.success.confirmOrderPayment', $result->messages[0]->translationKey);
         });
 
         self::assertCount(0, $emails);

@@ -32,6 +32,8 @@ class AdminRouteAccessTest extends AppTestCase
         'admin-export-blank-badges',
         'admin-export-full-badges',
         'admin-export-subcamp-assignment',
+        'admin-order-refunded',
+        'admin-orders',
         'admin-organizing-team',
         'admin-organizing-team-regenerate-token',
         'admin-role-management',

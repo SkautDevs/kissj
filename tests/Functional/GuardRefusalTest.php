@@ -263,6 +263,33 @@ class GuardRefusalTest extends AppTestCase
         );
     }
 
+    public function testOrdersAreRefusedOnEventTypeWithoutPaidProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'default', 'guard-refusal-default');
+        $this->loginAdminForEvent($app, $event);
+
+        $listFollowed = $this->follow($app, 'admin-orders', $event);
+        $refundFollowed = $this->follow(
+            $app,
+            'admin-order-refunded',
+            $event,
+            'POST',
+            routeArguments: ['orderId' => '1'],
+        );
+
+        foreach ([$listFollowed, $refundFollowed] as $followed) {
+            $this->assertRefusedTo(
+                $app,
+                $followed,
+                $event,
+                'admin-dashboard',
+                'error',
+                'flash.error.paidProgrammesNotAllowed',
+            );
+        }
+    }
+
     public function testOwnerTransferIsRefusedOnEventTypeWithoutIt(): void
     {
         $app = $this->getTestApp();

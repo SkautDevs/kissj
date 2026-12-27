@@ -5,7 +5,12 @@
         <h2>{{ 'cancelPayment-admin.cancel' | trans }}</h2>
         <p>{{ 'cancelPayment-admin.wantCancel' | trans }}<b> {{ payment.participant.getFullName }}</b>
             {{ 'cancelPayment-admin.inRole' | trans }} {{ payment.participant.role.value }}?</p>
-        <p>{{ 'cancelPayment-admin.participantNeedsToKnow' | trans }}</p>
+        {% if payment.isForOrder %}
+            <p>{{ 'cancelPayment-admin.orderPlaceStays' | trans }}</p>
+            <p>{{ 'cancelPayment-admin.orderTransferOnTheWay' | trans }}</p>
+        {% else %}
+            <p>{{ 'cancelPayment-admin.participantNeedsToKnow' | trans }}</p>
+        {% endif %}
         <form method="post" action="{{ url_for('admin-cancel-payment',
             {'paymentId' : payment.id, 'eventSlug': event.slug}) }}">
             <div class="form-group">
@@ -14,7 +19,7 @@
                            required="required"></label>
             </div>
             <br/>
-            <a href="{{ url_for('admin-show-payments', {'eventSlug': event.slug}) }}"
+            <a href="{{ url_for(backRouteName, {'eventSlug': event.slug}) }}"
                class="btn btn-small btn-grey">{{ 'cancelPayment-admin.back' | trans }}</a><br/><br/>
             <input type="submit" value="{{ 'cancelPayment-admin.cancelPayment' | trans }}"
                    class="btn btn-small">

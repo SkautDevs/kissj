@@ -26,6 +26,7 @@ readonly class FinancesReport
         public int $waitingScarves,
         public bool $showScarves,
         public array $tiers,
+        public OrderFinances $orders,
     ) {
     }
 }

@@ -34,6 +34,7 @@ use kissj\Middleware\LockedStatusOnlyMiddleware;
 use kissj\Middleware\OpenStatusOnlyMiddleware;
 use kissj\Middleware\OwnerTicketTransferAllowedOnlyMiddleware;
 use kissj\Middleware\PaidCancelledStatusOnlyMiddleware;
+use kissj\Middleware\PaidProgrammesAllowedOnlyMiddleware;
 use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\ParticipantOwnerOrAdminMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
@@ -44,6 +45,7 @@ use kissj\Middleware\TechnicalTeamLeadersOnlyMiddleware;
 use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\WebRefusalMiddleware;
+use kissj\Order\OrderAdminController;
 use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminParticipantController;
 use kissj\Participant\Admin\AdminPaymentController;
@@ -480,6 +482,14 @@ class Route
                         $app->post('/generateMorePayments', AdminPaymentController::class . '::generateMorePayments')
                             ->setName('admin-generate-more-payments');
                     });
+
+                    $app->group('/orders', function (RouteCollectorProxy $app) {
+                        $app->get('', OrderAdminController::class . '::showOrders')
+                            ->setName('admin-orders');
+
+                        $app->post('/{orderId}/refunded', OrderAdminController::class . '::markRefunded')
+                            ->setName('admin-order-refunded');
+                    })->add(PaidProgrammesAllowedOnlyMiddleware::class);
 
                     $app->group('/troopManagement', function (RouteCollectorProxy $app) {
                         $app->get('', AdminTroopController::class . '::showTroopManagement')

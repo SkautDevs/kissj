@@ -35,6 +35,12 @@ class AccessRefusalTest extends TestCase
             'error',
             403,
         ];
+        yield 'paidProgrammesNotAllowed' => [
+            'paidProgrammesNotAllowed',
+            'flash.error.paidProgrammesNotAllowed',
+            'error',
+            403,
+        ];
         yield 'ownerTransferNotAllowed' => [
             'ownerTransferNotAllowed',
             'flash.error.ownerTransferNotAllowed',
@@ -81,7 +87,7 @@ class AccessRefusalTest extends TestCase
 
     public function testEveryReasonIsListed(): void
     {
-        self::assertCount(26, AccessRefusal::cases());
+        self::assertCount(27, AccessRefusal::cases());
     }
 
     #[DataProvider('localeProvider')]

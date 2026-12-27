@@ -80,7 +80,7 @@ class PaymentService
         Participant $participant,
         Event $event,
         int $price,
-        string $purpouse = 'event fee',
+        string $purpouse = Payment::PURPOSE_EVENT_FEE,
     ): Payment {
         $payment = new Payment();
         $payment->participant = $participant;
@@ -185,7 +185,7 @@ class PaymentService
         $this->metrics->count(MetricName::PaymentsConfirmed, 1, ['source' => $source->value]);
 
         if ($payment->isForOrder()) {
-            return PaymentResult::success($payment, 'flash.success.confirmPayment');
+            return PaymentResult::success($payment, 'flash.success.confirmOrderPayment');
         }
 
         $participant = $payment->participant;

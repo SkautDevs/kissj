@@ -34,6 +34,21 @@ class AdminLinksVisibilityTest extends AppTestCase
         self::assertStringNotContainsString('/admin/payments', $body);
     }
 
+    public function testOrdersLinkIsShownToTopAdminOnly(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+
+        self::assertStringContainsString(
+            '/admin/orders"',
+            $this->fetchBodyAs($app, $event, UserRole::Admin, '/admin/dashboard'),
+        );
+        self::assertStringNotContainsString(
+            '/admin/orders',
+            $this->fetchBodyAs($app, $event, UserRole::IstAdmin, '/admin/dashboard'),
+        );
+    }
+
     public function testIstAdminDetailHidesStatusActions(): void
     {
         $app = $this->getTestApp();

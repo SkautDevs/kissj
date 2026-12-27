@@ -29,6 +29,8 @@ use kissj\Participant\Participant;
  */
 class Payment extends EntityDatetime
 {
+    public const string PURPOSE_EVENT_FEE = 'event fee';
+
     public function initDefaults(): void
     {
         parent::initDefaults();
@@ -59,6 +61,11 @@ class Payment extends EntityDatetime
     public function isForOrder(): bool
     {
         return $this->kind === PaymentKind::Order;
+    }
+
+    public function isEventFee(): bool
+    {
+        return $this->isForOrder() === false && $this->purpose === self::PURPOSE_EVENT_FEE;
     }
 
     public function getRemainingDays(): int

@@ -284,6 +284,49 @@ class OrderServiceTest extends AppTestCase
         ];
     }
 
+    public function testOnlyOrderToRefundCanBeMarkedRefunded(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $orderService = $this->getService($app, OrderService::class);
+        $order = $this->placeOrder($app, $event, $this->createPaidIstOnEvent($app, $event, 'buyer'));
+
+        $this->assertRefusedWith('notToRefund', fn () => $orderService->markRefunded($order));
+        $this->getService($app, PaymentService::class)->confirmPayment($order->payment);
+        $paidOrder = $this->loadOrder($app, $event, $order);
+        $this->assertRefusedWith('notToRefund', fn () => $orderService->markRefunded($paidOrder));
+
+        $orderService->releaseAll([$this->enrolmentOf($order)]);
+        $orderService->markRefunded($this->loadOrder($app, $event, $order));
+
+        $refundedOrder = $this->loadOrder($app, $event, $order);
+        self::assertSame('refunded', $refundedOrder->getStatus()->value);
+        self::assertSame('paid', $refundedOrder->payment->status->value);
+        $this->assertRefusedWith('notToRefund', fn () => $orderService->markRefunded($refundedOrder));
+    }
+
+    public function testTwoStaleCopiesOfAnOrderAreRefundedOnce(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $order = $this->placeOrder($app, $event, $this->createPaidIstOnEvent($app, $event, 'buyer'));
+        $this->getService($app, PaymentService::class)->confirmPayment($order->payment);
+        $this->getService($app, OrderService::class)->releaseAll([$this->enrolmentOf($order)]);
+        $firstCopy = $this->loadOrder($app, $event, $order);
+        $secondCopy = $this->loadOrder($app, $event, $order);
+        $orderService = $this->createOrderService(
+            $app,
+            $this->expectOneCount('orders.refunded', ['event' => $event->slug]),
+        );
+
+        $orderService->markRefunded($firstCopy);
+        $refundedAt = $this->loadOrder($app, $event, $order)->refundedAt;
+        $this->assertRefusedWith('notToRefund', fn () => $orderService->markRefunded($secondCopy));
+
+        self::assertNotNull($refundedAt);
+        self::assertEquals($refundedAt, $this->loadOrder($app, $event, $order)->refundedAt);
+    }
+
     public function testEachChangeIsCounted(): void
     {
         $app = $this->getTestApp();
@@ -299,6 +342,8 @@ class OrderServiceTest extends AppTestCase
         $this->getService($app, PaymentService::class)->confirmPayment($loadedOrder->payment);
         $this->createOrderService($app, $this->expectOneCount('orders.released', $attributes))
             ->releaseAll([$this->enrolmentOf($loadedOrder)]);
+        $this->createOrderService($app, $this->expectOneCount('orders.refunded', $attributes))
+            ->markRefunded($this->loadOrder($app, $event, $order));
 
         $this->initializeMailerSettings($app, $event);
         $this->placeOrder($app, $event, $ist);

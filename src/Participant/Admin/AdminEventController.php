@@ -10,6 +10,7 @@ use kissj\Authorization\AllowIstAdmin;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventService;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
@@ -32,6 +33,7 @@ class AdminEventController extends AbstractController
         private readonly EventRepository $eventRepository,
         private readonly EventService $eventService,
         private readonly FinancesStatisticsService $financesStatisticsService,
+        private readonly ParticipantOrderRepository $participantOrderRepository,
     ) {
     }
 
@@ -59,6 +61,11 @@ class AdminEventController extends AbstractController
         $foodStatistic = [];
         if ($eventType->showFoodStats()) {
             $foodStatistic = $this->participantStatisticsService->getDigestFoodStatistic($event);
+        }
+
+        $ordersToRefundCount = 0;
+        if ($eventType->isPaidProgrammesAllowed()) {
+            $ordersToRefundCount = $this->participantOrderRepository->countToRefund($event);
         }
 
         return $this->view->render(
@@ -95,6 +102,7 @@ class AdminEventController extends AbstractController
                 'contingentsPatrolStatistic' => $contingentStatistic,
                 'istArrivalStatistic' => $istArrivalStatistic,
                 'foodStatistic' => $foodStatistic,
+                'ordersToRefundCount' => $ordersToRefundCount,
                 'entryStatistic' => $this->participantRepository->getEntryStatisticGlobal($event),
                 'entryStatisticRoles' => $this->participantRepository->getEntryStatisticForAllowedRoles($event),
             ],

@@ -10,6 +10,7 @@ use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\FileHandler\SaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\ParticipantRepository;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentStatus;
@@ -299,6 +300,7 @@ class CrossEventGuardTest extends AppTestCase
             $user->id,
             $payment->id,
             $bankPayment->id,
+            $this->getService($app, ParticipantOrderRepository::class)->create($participant, $payment)->id,
             $programme->id,
             $programme->section->id,
             $this->getProgrammePlace($programme)->id,
@@ -439,6 +441,9 @@ class CrossEventGuardTest extends AppTestCase
         if (str_contains($pattern, '{bankPaymentId}')) {
             return CrossEventIdKind::BankPayment;
         }
+        if (str_contains($pattern, '{orderId}')) {
+            return CrossEventIdKind::Order;
+        }
         if ($hasPaymentId) {
             return CrossEventIdKind::Payment;
         }
@@ -453,6 +458,7 @@ class CrossEventGuardTest extends AppTestCase
             '{participantId}' => (string)$fixture->participantId,
             '{paymentId}' => (string)$fixture->paymentId,
             '{bankPaymentId}' => (string)$fixture->bankPaymentId,
+            '{orderId}' => (string)$fixture->orderId,
             '{programmeId}' => (string)$fixture->programmeId,
             '{sectionId}' => (string)$fixture->programmeSectionId,
             '{placeId}' => (string)$fixture->programmePlaceId,
@@ -560,6 +566,8 @@ class CrossEventGuardTest extends AppTestCase
                 ->get($fixture->paymentId)->getRowData(),
             'bank payment' => $this->getService($app, BankPaymentRepository::class)
                 ->get($fixture->bankPaymentId)->getRowData(),
+            'order' => $this->getService($app, ParticipantOrderRepository::class)
+                ->get($fixture->orderId)->getRowData(),
             'programme' => $this->getService($app, ProgrammeRepository::class)
                 ->get($fixture->programmeId)->getRowData(),
             'programme section' => $this->getService($app, ProgrammeSectionRepository::class)

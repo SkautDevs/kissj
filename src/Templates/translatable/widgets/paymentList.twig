@@ -1,5 +1,8 @@
 {% for payment in payments %}
     <div class="payment{% if payment.status.value == 'canceled' %} payment-cancelled{% endif %}">
+        {% if event.eventType.isPaidProgrammesAllowed %}
+            {{ 'dashboard.paymentFor' | trans }}: <b>{{ payment.isEventFee ? 'dashboard.paymentForRegistration' | trans : payment.purpose }}</b><br/>
+        {% endif %}
         {{ 'payments-admin.status' | trans }}: <b>{{ ('dashboard.paymentStatus.' ~ payment.status.value)|trans }}</b><br/>
         {{ 'payments-admin.paymentWas' | trans }}: <b>{{ payment.due.format('d. m. Y') }}</b>
         {% if payment.status.value != 'canceled' and payment.status.value != 'paid' %}
@@ -14,34 +17,7 @@
         {% endif %}
         <br/>
         {% if payment.status.value == 'waiting' %}
-            {% if canAccessRoute('admin-cancel-payment-show') %}
-                <a href="{{ url_for('admin-cancel-payment-show',
-                    {'paymentId': payment.id, 'eventSlug': event.slug}) }}"
-                   class="btn btn-grey btn-small">{{ 'payments-admin.cancel' | trans }}</a>
-                <br/>
-                <br/>
-            {% endif %}
-            {% if canAccessRoute('admin-show-change-payment-price') %}
-                <a href="{{ url_for('admin-show-change-payment-price',
-                    {'paymentId': payment.id, 'eventSlug': event.slug}) }}"
-                   class="btn btn-grey btn-small">{{ 'payments-admin.changePrice' | trans }}</a>
-                <br/>
-                <br/>
-            {% endif %}
-            {% if canAccessRoute('admin-confirm-payment') %}
-                <form method="post"
-                      action="{{ url_for('admin-confirm-payment',
-                          {'paymentId': payment.id, 'eventSlug': event.slug}) }}"
-                      class="js-ajax-submit"
-                      data-ajax-action="{{ url_for('admin-confirm-payment-json',
-                          {'paymentId': payment.id, 'eventSlug': event.slug}) }}"
-                      data-remove-target=".payment"
-                      data-error-fallback="{{ 'flash.error.actionFailed' | trans }}">
-                    <input type="submit"
-                           value="{{ 'payments-admin.confirm' | trans }}"
-                           class="btn btn-small">
-                </form><br/>
-            {% endif %}
+            {% include 'widgets/paymentActions.twig' %}
         {% endif %}
     </div>
 {% endfor %}

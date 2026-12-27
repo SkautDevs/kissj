@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use kissj\Application\DateTimeUtils;
+use kissj\Authorization\RefusalException;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\Event;
 use kissj\Mailer\Mailer;
@@ -166,6 +167,22 @@ readonly class OrderService
         }
 
         return $expiredCount;
+    }
+
+    public function markRefunded(ParticipantOrder $order): void
+    {
+        $this->participantOrderRepository->transactional(function () use ($order): void {
+            $lockedOrder = $this->participantOrderRepository->findWithLock($order->id);
+            if ($lockedOrder?->getStatus() !== OrderStatus::ToRefund) {
+                throw new RefusalException(OrderRefusal::NotToRefund);
+            }
+
+            $lockedOrder->refundedAt = DateTimeUtils::getDateTime();
+            $this->participantOrderRepository->persist($lockedOrder);
+        });
+
+        $this->countOrder(MetricName::OrdersRefunded, $order);
+        $this->logger->info('Marked order as refunded', ['orderId' => $order->id]);
     }
 
     private function release(ParticipantOrder $order): ?ReleasedOrder

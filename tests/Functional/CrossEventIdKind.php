@@ -9,6 +9,7 @@ enum CrossEventIdKind
     case Participant;
     case Payment;
     case BankPayment;
+    case Order;
     case Programme;
     case ProgrammeSection;
     case ProgrammePlace;

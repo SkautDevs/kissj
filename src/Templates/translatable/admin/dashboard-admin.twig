@@ -159,6 +159,10 @@
                     <a href="{{ url_for('admin-show-payments', {'eventSlug': event.slug}) }}"
                        class="btn">{{ 'dashboard-admin.confirmPayments' | trans }}</a><br/>
                 {% endif %}
+                {% if event.eventType.isPaidProgrammesAllowed and canAccessRoute('admin-orders') %}
+                    <a href="{{ url_for('admin-orders', {'eventSlug': event.slug}) }}"
+                       class="btn">{{ 'dashboard-admin.orders' | trans({'%count%': ordersToRefundCount}) }}</a><br/>
+                {% endif %}
                 <a href="{{ url_for('admin-show-stats', {'eventSlug': event.slug}) }}"
                    class="btn">{{ 'dashboard-admin.showPaid' | trans }}</a><br/>
             </div>

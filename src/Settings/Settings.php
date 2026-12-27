@@ -69,6 +69,7 @@ use kissj\Middleware\NonLoggedOnlyMiddleware;
 use kissj\Middleware\OpenStatusOnlyMiddleware;
 use kissj\Middleware\OwnerTicketTransferAllowedOnlyMiddleware;
 use kissj\Middleware\PaidCancelledStatusOnlyMiddleware;
+use kissj\Middleware\PaidProgrammesAllowedOnlyMiddleware;
 use kissj\Middleware\PaidStatusOnlyMiddleware;
 use kissj\Middleware\PatrolLeadersOnlyMiddleware;
 use kissj\Middleware\PhoneDetectionMiddleware;
@@ -86,6 +87,7 @@ use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\UserAuthenticationMiddleware;
 use kissj\Middleware\WebRefusalMiddleware;
+use kissj\Order\OrderAdminController;
 use kissj\Order\OrderService;
 use kissj\Order\ParticipantOrderLineRepository;
 use kissj\Order\ParticipantOrderRepository;
@@ -325,9 +327,11 @@ class Settings
             MonologContextMiddleware::class => autowire(),
             NonLoggedOnlyMiddleware::class => autowire(),
             OpenStatusOnlyMiddleware::class => autowire(),
+            OrderAdminController::class => autowire(),
             OrderService::class => autowire(),
             OwnerTicketTransferAllowedOnlyMiddleware::class => autowire(),
             PaidCancelledStatusOnlyMiddleware::class => autowire(),
+            PaidProgrammesAllowedOnlyMiddleware::class => autowire(),
             PaidStatusOnlyMiddleware::class => autowire(),
             ParticipantApiController::class => autowire(),
             ParticipantController::class => autowire(),

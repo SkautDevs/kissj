@@ -1,0 +1,69 @@
+{% extends "_layout.twig" %}
+
+{% block content %}
+    <script src="{{ base_path() }}/js/confirm-submit.js" defer></script>
+    <div class="card">
+        <h2>{{ 'orders-admin.title' | trans }} {{ event.readableName }}</h2>
+        <a href="{{ url_for('admin-orders', {'eventSlug': event.slug}) }}"
+           class="btn btn-small{% if selectedStatus is not null %} btn-grey{% endif %}">
+            {{- 'orders-admin.all' | trans }} ({{ totalCount }})</a>
+        {% for status in statuses %}
+            <a href="{{ url_for('admin-orders', {'eventSlug': event.slug}, {'status': status.value}) }}"
+               class="btn btn-small{% if selectedStatus != status %} btn-grey{% endif %}">
+                {{- ('orders-admin.status.' ~ status.value) | trans }} ({{ statusCounts[status.value] ?? 0 }})</a>
+        {% endfor %}
+        <br/>
+        <br/>
+        <a href="{{ url_for('admin-dashboard', {'eventSlug': event.slug}) }}"
+           class="btn btn-grey btn-small">{{ 'orders-admin.back' | trans }}</a>
+    </div>
+
+    {% for order in orders %}
+        {% set payer = order.participant %}
+        {% set payment = order.payment %}
+        {% set status = order.getStatus.value %}
+        <div class="card" id="order-{{ order.id }}">
+            <h3>
+                <a href="{{ url_for('admin-mend-participant', {'eventSlug': event.slug, 'participantId': payer.id}) }}">
+                    {{- payer.getFullName ?: 'dashboard.withoutFullName' | trans -}}
+                </a>
+                ({{ ('role.' ~ payer.role.value) | trans }})
+            </h3>
+            {{ 'payments-admin.email' | trans }}: <b>{{ payer.getUserButNotNull.email }}</b>
+            {%- include 'widgets/copyEmail.twig' with {'email': payer.getUserButNotNull.email} %}<br/>
+            <ul>
+                {% for line in order.lines %}
+                    {% set price = line.getPrice %}
+                    {% set enrolment = line.getProgrammeEnrolment() %}
+                    <li>
+                        {{ line.name }}: {{ price.getTotal }} {{ payment.currency }}
+                        {% if price.memberCount > 0 %}
+                            ({{ 'email.order-placed.breakdown' | trans({'%payerPrice%': price.payerPrice, '%memberCount%': price.memberCount, '%memberPrice%': price.memberPrice, '%currency%': payment.currency}) }})
+                        {% endif %}
+                        {% if enrolment and enrolment.participant.id != payer.id %}
+                            ({{ 'orders-admin.forMember' | trans({'%name%': enrolment.participant.getFullName}) }})
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+            {{ 'payments-admin.status' | trans }}: <b>{{ ('orders-admin.status.' ~ status) | trans }}</b><br/>
+            {{ 'payments-admin.amount' | trans }}: <b>{{ payment.price }} {{ payment.currency }}</b><br/>
+            {{ 'payments-admin.paymentWas' | trans }}: <b>{{ payment.due.format('d. m. Y') }}</b><br/>
+            {{ 'payments-admin.variableSymbol' | trans }}: <b>{{ payment.variableSymbol }}</b><br/>
+            <br/>
+            {% if status == 'waiting' %}
+                {% include 'widgets/paymentActions.twig' %}
+            {% elseif status == 'toRefund' %}
+                <form method="post"
+                      action="{{ url_for('admin-order-refunded', {'eventSlug': event.slug, 'orderId': order.id}) }}"
+                      data-confirm="{{ 'orders-admin.refundedConfirm' | trans }}">
+                    <input type="submit" class="btn btn-small" value="{{ 'orders-admin.refunded' | trans }}">
+                </form>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="card">
+            <p>{{ 'orders-admin.none' | trans }}</p>
+        </div>
+    {% endfor %}
+{% endblock %}
