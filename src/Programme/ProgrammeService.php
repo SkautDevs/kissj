@@ -162,6 +162,22 @@ readonly class ProgrammeService
         $programme->subcamps = $data->subcamps;
         $programme->section = $data->section;
         $programme->programmePlace = $data->place;
+        $programme->prices = $this->selectStoredPrices($programme->event, $data);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function selectStoredPrices(Event $event, ProgrammeData $data): array
+    {
+        if ($event->eventType->isPaidProgrammesAllowed() === false) {
+            return [];
+        }
+
+        return array_map(
+            static fn (int $price): int => min($price, Programme::MAX_PRICE),
+            $data->getUsablePrices(),
+        );
     }
 
     private function fillSection(ProgrammeSection $section, string $name, ?string $description, bool $isRequired): void

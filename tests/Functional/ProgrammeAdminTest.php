@@ -28,6 +28,7 @@ use kissj\User\UserRepository;
 use kissj\User\UserRole;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -472,6 +473,109 @@ class ProgrammeAdminTest extends AppTestCase
         );
         self::assertNotNull($programme);
         self::assertSame([], $programme->subcamps);
+    }
+
+    public function testPricesRoundTripThroughTheFormAndAreShownInAdminViews(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'priced section');
+        $app = $this->loginAdminForEvent($app, $event);
+        $basePath = '/v2/event/' . $event->slug . '/admin/programmes';
+
+        $newForm = (string)$app->handle($this->createRequest($basePath . '/new'))->getBody();
+        foreach (['pl', 'pp', 'tl', 'tp', 'ist', 'guest', 'ot', 'ttl', 'ttp'] as $role) {
+            self::assertStringContainsString('name="prices[' . $role . ']"', $newForm);
+        }
+
+        $programme = $this->savePricedProgramme(
+            $app,
+            $event,
+            $section,
+            ['pl', 'pp', 'ist'],
+            ['pl' => '200', 'pp' => '100', 'ist' => '', 'tl' => '300'],
+        );
+        self::assertSame(['pl' => 200, 'pp' => 100], $programme->prices);
+
+        $editForm = (string)$app->handle($this->createRequest($basePath . '/' . $programme->id . '/edit'))->getBody();
+        self::assertMatchesRegularExpression('~name="prices\[pl\]"[^>]*value="200"~', $editForm);
+        self::assertMatchesRegularExpression('~name="prices\[pp\]"[^>]*value="100"~', $editForm);
+        self::assertMatchesRegularExpression('~name="prices\[ist\]"[^>]*value=""~', $editForm);
+
+        $expectedPrices = 'Cena: <b>vedoucí patroly 200 Kč, účastník v patrole 100 Kč</b>';
+        $overview = (string)$app->handle($this->createRequest($basePath))->getBody();
+        self::assertStringContainsString($expectedPrices, $overview);
+        $detail = (string)$app->handle($this->createRequest($basePath . '/' . $programme->id))->getBody();
+        self::assertStringContainsString($expectedPrices, $detail);
+    }
+
+    public function testPostedPricesAreIgnoredWithoutPaidProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'default', 'default-posted-prices');
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'free section');
+        $app = $this->loginAdminForEvent($app, $event);
+
+        $programme = $this->savePricedProgramme($app, $event, $section, ['ist'], ['ist' => '150']);
+
+        self::assertSame([], $programme->prices);
+    }
+
+    /**
+     * @param array<string, string> $prices
+     * @param array<string, int> $expected
+     */
+    #[DataProvider('postedPriceProvider')]
+    public function testPostedPricesAreNormalised(array $prices, bool $isAutoenrolled, array $expected): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $section = $this->createProgrammeSection($app->getContainer(), $event, 'normalised section');
+        $app = $this->loginAdminForEvent($app, $event);
+
+        $programme = $this->savePricedProgramme(
+            $app,
+            $event,
+            $section,
+            ['ist', 'guest'],
+            $prices,
+            $isAutoenrolled ? ['isAutoenrolled' => '1'] : [],
+        );
+
+        self::assertSame($expected, $programme->prices);
+    }
+
+    /**
+     * @return array<string, array{array<string, string>, bool, array<string, int>}>
+     */
+    public static function postedPriceProvider(): array
+    {
+        return [
+            'price of a ticked role' => [['ist' => '150'], false, ['ist' => 150]],
+            'price of an unticked role' => [['ist' => '150', 'pl' => '200'], false, ['ist' => 150]],
+            'empty and zero' => [['ist' => '', 'guest' => '0'], false, []],
+            'negative and not a number' => [['ist' => '-5', 'guest' => 'abc'], false, []],
+            'decimal' => [['ist' => '12.5'], false, []],
+            'highest price' => [['ist' => '99999'], false, ['ist' => 99999]],
+            'too high' => [['ist' => '100000', 'guest' => '99999999999999999999'], false, [
+                'ist' => 99999,
+                'guest' => 99999,
+            ]],
+            'autoenrolled' => [['ist' => '150'], true, []],
+        ];
+    }
+
+    public function testEventTypeWithoutPaidProgrammesRendersNoPriceInputs(): void
+    {
+        $app = $this->getTestApp();
+        $app = $this->createLoggedAdmin($app, 'no-prices-admin@example.com');
+        $this->createProgrammeSection($app->getContainer(), $this->getEvent($app), 'free section');
+
+        $form = (string)$app->handle($this->createRequest('/v2/event/test-event-slug/admin/programmes/new'))
+            ->getBody();
+
+        self::assertStringContainsString('name="roles[]"', $form);
+        self::assertStringNotContainsString('prices[', $form);
     }
 
     public function testUnknownSubcampValueFails(): void
@@ -1651,6 +1755,48 @@ class ProgrammeAdminTest extends AppTestCase
         $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
 
         return $ist;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param list<string> $roles
+     * @param array<string, string> $prices
+     * @param array<string, string> $overrides
+     */
+    private function savePricedProgramme(
+        App $app,
+        Event $event,
+        ProgrammeSection $section,
+        array $roles,
+        array $prices,
+        array $overrides = [],
+    ): Programme {
+        $response = $app->handle($this->createRequest(
+            '/v2/event/' . $event->slug . '/admin/programmes/new',
+            'POST',
+            [
+                'name' => 'priced programme',
+                'description' => 'desc',
+                'newPlaceName' => 'tent A',
+                'start' => '2027-06-05T10:00',
+                'end' => '2027-06-05T12:00',
+                'capacity' => '5',
+                'sectionId' => (string)$section->id,
+                'roles' => $roles,
+                'prices' => $prices,
+                ...$overrides,
+            ],
+        ));
+        self::assertSame(302, $response->getStatusCode());
+
+        $programme = $this->findByName(
+            $this->getService($app, ProgrammeRepository::class),
+            $event,
+            'priced programme',
+        );
+        self::assertNotNull($programme);
+
+        return $programme;
     }
 
     /**

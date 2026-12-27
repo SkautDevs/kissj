@@ -22,6 +22,7 @@
             {% else %}
                 <b>{{ (occupancy[programme.id] ?? 0) }}/{{ programme.capacity }}</b><br/>
             {% endif %}
+            {{ include('widgets/programmePrices.twig') }}
             <br/>
 
             {% if programme.isAutoenrolled %}

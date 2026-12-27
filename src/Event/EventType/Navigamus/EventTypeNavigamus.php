@@ -199,6 +199,12 @@ class EventTypeNavigamus extends EventType
         ];
     }
 
+    #[\Override]
+    public function isPaidProgrammesAllowed(): bool
+    {
+        return true;
+    }
+
     public function isLoginEmailAllowed(): bool
     {
         return false;

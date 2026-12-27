@@ -98,6 +98,19 @@
                         </label>
                     {% endfor %}
                 </div>
+                {% if event.eventType.isPaidProgrammesAllowed() %}
+                    <div class="form-group">
+                        <label>{{ 'programme.admin.formPrices'|trans }} ({{ event.currency }}):</label>
+                        {% for role in allRoles %}
+                            <label class="form-control">
+                                <input type="number" name="prices[{{ role.value }}]" min="0" max="{{ maxPrice }}"
+                                       value="{{ programme ? programme.prices[role.value]|default('') : '' }}">
+                                {{ ('role.' ~ role.value)|trans }}
+                            </label>
+                        {% endfor %}
+                        <small>{{ 'programme.admin.formPricesHint'|trans }}</small>
+                    </div>
+                {% endif %}
                 {% if subcampOptions %}
                     <div class="form-group">
                         <label>{{ 'programme.admin.formSubcamps'|trans }}:</label>

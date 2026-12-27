@@ -61,7 +61,10 @@ readonly class ProgrammeListRow
         );
     }
 
-    public function toProgrammeData(?ProgrammePlace $place): ProgrammeData
+    /**
+     * @param array<string, int> $prices
+     */
+    public function toProgrammeData(?ProgrammePlace $place, array $prices): ProgrammeData
     {
         return new ProgrammeData(
             $this->name,
@@ -74,6 +77,7 @@ readonly class ProgrammeListRow
             $this->subcamps,
             $this->section,
             $place,
+            $prices,
         );
     }
 

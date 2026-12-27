@@ -12,24 +12,28 @@ use kissj\Participant\ParticipantRole;
 use kissj\Programme\Place\ProgrammePlace;
 
 /**
- * @property int                    $id
- * @property string                 $name
- * @property string                 $description
- * @property DateTimeInterface      $start m:passThru(dateFromString|dateToString)
- * @property DateTimeInterface      $end m:passThru(dateFromString|dateToString)
- * @property int|null               $capacity
- * @property bool                   $isAutoenrolled
- * @property array                  $roles m:passThru(rolesFromString|rolesToString)
- * @phpstan-property list<ParticipantRole> $roles
- * @property array                  $subcamps m:passThru(subcampsFromString|subcampsToString)
- * @phpstan-property list<string>   $subcamps
- * @property ProgrammeSection       $section m:hasOne(section_id)
- * @property ProgrammePlace|null    $programmePlace m:hasOne(place_id)
- * @property DateTimeInterface|null $deletedAt m:passThru(dateFromString|dateToString)
- * @property Event                  $event m:hasOne
+ * @property         int                    $id
+ * @property         string                 $name
+ * @property         string                 $description
+ * @property         DateTimeInterface      $start m:passThru(dateFromString|dateToString)
+ * @property         DateTimeInterface      $end m:passThru(dateFromString|dateToString)
+ * @property         int|null               $capacity
+ * @property         bool                   $isAutoenrolled
+ * @property         array                  $roles m:passThru(rolesFromString|rolesToString)
+ * @phpstan-property list<ParticipantRole>  $roles
+ * @property         array                  $subcamps m:passThru(subcampsFromString|subcampsToString)
+ * @phpstan-property list<string>           $subcamps
+ * @property         array                  $prices m:passThru(pricesFromString|pricesToString)
+ * @phpstan-property array<string, int>     $prices
+ * @property         ProgrammeSection       $section m:hasOne(section_id)
+ * @property         ProgrammePlace|null    $programmePlace m:hasOne(place_id)
+ * @property         DateTimeInterface|null $deletedAt m:passThru(dateFromString|dateToString)
+ * @property         Event                  $event m:hasOne
  */
 class Programme extends EntityDatetime implements SoftDeletable
 {
+    public const int MAX_PRICE = 99999;
+
     private const string VALUES_DELIMITER = ',';
 
     public function hasStarted(DateTimeInterface $now): bool
@@ -108,6 +112,29 @@ class Programme extends EntityDatetime implements SoftDeletable
     {
         return $this->subcamps === []
             || ($subcamp !== null && in_array($subcamp, $this->subcamps, true));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    protected function pricesFromString(string $prices): array
+    {
+        if ($prices === '') {
+            return [];
+        }
+
+        /** @var array<string, int> $decoded */
+        $decoded = json_decode($prices, true, flags: JSON_THROW_ON_ERROR);
+
+        return $decoded;
+    }
+
+    /**
+     * @param array<string, int> $prices
+     */
+    protected function pricesToString(array $prices): string
+    {
+        return $prices === [] ? '' : json_encode($prices, JSON_THROW_ON_ERROR);
     }
 
     public function getPlaceName(): string

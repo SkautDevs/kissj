@@ -385,6 +385,11 @@ abstract class EventType
         return false;
     }
 
+    public function isPaidProgrammesAllowed(): bool
+    {
+        return false;
+    }
+
     public function isLoginEmailAllowed(): bool
     {
         return true;

@@ -134,6 +134,24 @@ class ProgrammeTest extends TestCase
         self::assertFalse($programme->isForSubcamp(null));
     }
 
+    public function testPricesAreStoredAsJsonAndReadBack(): void
+    {
+        $programme = new Programme();
+        $programme->prices = ['pl' => 200, 'pp' => 100];
+
+        self::assertSame('{"pl":200,"pp":100}', $programme->getRowData()['prices']);
+        self::assertSame(['pl' => 200, 'pp' => 100], $programme->prices);
+    }
+
+    public function testNoPricesAreStoredAsEmptyString(): void
+    {
+        $programme = new Programme();
+        $programme->prices = [];
+
+        self::assertSame('', $programme->getRowData()['prices']);
+        self::assertSame([], $programme->prices);
+    }
+
     private function createProgramme(string $start, string $end): Programme
     {
         $programme = new Programme();

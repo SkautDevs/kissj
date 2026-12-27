@@ -232,6 +232,38 @@ class ProgrammeImportPageTest extends AppTestCase
         );
     }
 
+    public function testDroppedPricesAreShownInThePreviewAndAfterApplying(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEventType($app->getContainer(), 'navigamus', 'test-event-slug');
+        $event = $this->getEvent($app);
+        $programme = $this->getService($app, ProgrammeService::class)->createProgramme($event, $this->data(
+            'Lezení',
+            'popis',
+            $this->createProgrammeSection($app->getContainer(), $event, 'Hry'),
+            roles: [ParticipantRole::Ist, ParticipantRole::Guest],
+        ));
+        $programme->prices = ['ist' => 150, 'guest' => 90];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+        $app = $this->loginAdminForEvent($app, $event, UserRole::ProgrammeAdmin);
+        $csv = self::HEADER . "\n" . $programme->id
+            . "\tLezení\tpopis\tHry\t\t2027-05-19 12:00\t2027-05-19 14:00\t10\t0\tist\t";
+
+        $body = $this->postImport($app, $csv, 'preview');
+        $this->postImportResponse($app, $csv, 'apply', $this->fingerprintOf($app, $event, $csv));
+
+        self::assertStringContainsString($this->translated($app, 'programme.admin.import.droppedPricesTitle'), $body);
+        self::assertStringContainsString(
+            '#' . $programme->id . ', Lezení: ' . $this->translated($app, 'role.guest') . ' 90 Kč',
+            $body,
+        );
+        self::assertStringNotContainsString('150 Kč', $body);
+        self::assertContains(
+            $this->translated($app, 'flash.warning.programmeImportPricesDropped', ['%count%' => '1']),
+            $this->flashed($app),
+        );
+    }
+
     public function testApplyWithOutdatedFingerprintWritesNothingAndShowsFreshPreview(): void
     {
         $app = $this->getTestApp();
@@ -532,6 +564,7 @@ class ProgrammeImportPageTest extends AppTestCase
             [],
             $section,
             $place,
+            [],
         );
     }
 }

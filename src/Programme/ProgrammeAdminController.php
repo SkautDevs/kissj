@@ -151,6 +151,13 @@ class ProgrammeAdminController extends AbstractController
             '%created%' => (string)count($result->creates),
             '%updated%' => (string)count($result->updates),
         ]);
+        $droppingCount = count($result->getUpdatesDroppingPrices());
+        if ($droppingCount > 0) {
+            $this->flashMessages->warning(
+                'flash.warning.programmeImportPricesDropped',
+                ['%count%' => (string)$droppingCount],
+            );
+        }
 
         return $this->redirect($request, $response, 'admin-programme-import');
     }
@@ -318,6 +325,7 @@ class ProgrammeAdminController extends AbstractController
             'images' => $programme === null ? [] : $this->programmeImageRepository->findForProgramme($programme),
             'allRoles' => ParticipantRole::all(),
             'subcampOptions' => $event->eventType->getSubcampOptions(),
+            'maxPrice' => Programme::MAX_PRICE,
             'event' => $event,
         ]);
     }
@@ -328,6 +336,8 @@ class ProgrammeAdminController extends AbstractController
         DateTimeImmutable $start,
         DateTimeImmutable $end,
     ): ProgrammeData {
+        $prices = $this->pricesFromRequest($request);
+
         return new ProgrammeData(
             $this->getParameterFromBody($request, 'name'),
             $this->getParameterFromBody($request, 'description'),
@@ -340,6 +350,7 @@ class ProgrammeAdminController extends AbstractController
             $this->getSectionFromRequest($request, $event),
             // last, so that a refused form does not leave a newly created place behind
             $this->placeFromRequest($request, $event),
+            $prices,
         );
     }
 
@@ -407,6 +418,17 @@ class ProgrammeAdminController extends AbstractController
         }
 
         return $event->eventType->canonicalSubcamps($posted);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function pricesFromRequest(Request $request): array
+    {
+        return array_map(
+            static fn (string $price): int => ctype_digit($price) ? (int)$price : 0,
+            $this->getStringMapFromBody($request, 'prices'),
+        );
     }
 
     private function addUploadedImages(Programme $programme, Request $request): void

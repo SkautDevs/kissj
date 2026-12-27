@@ -105,6 +105,7 @@
                 {% set subcampLabels = event.eventType.getSubcampLabelKeys(programme.subcamps)|map(key => key|trans) %}
                 {{ 'programme.admin.formSubcamps'|trans }}: <b>{{ subcampLabels|join(', ') }}</b><br/>
             {% endif %}
+            {{ include('widgets/programmePrices.twig') }}
             <br/>
             <a class="btn btn-small" href="{{ url_for('admin-programme-edit', routeParams) }}">
                 {{- 'programme.admin.edit'|trans -}}

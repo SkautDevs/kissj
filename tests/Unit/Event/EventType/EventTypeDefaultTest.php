@@ -27,6 +27,11 @@ class EventTypeDefaultTest extends TestCase
         self::assertTrue((new EventTypeDefault())->enforceActiveSkautisMembership());
     }
 
+    public function testDoesNotAllowPaidProgrammes(): void
+    {
+        self::assertFalse((new EventTypeDefault())->isPaidProgrammesAllowed());
+    }
+
     public function testDefaultUsesGenericFaviconAndThemeColors(): void
     {
         $eventType = new EventTypeDefault();

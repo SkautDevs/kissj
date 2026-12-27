@@ -76,6 +76,11 @@ class EventTypeNavigamusTest extends TestCase
         );
     }
 
+    public function testAllowsPaidProgrammes(): void
+    {
+        self::assertTrue((new EventTypeNavigamus())->isPaidProgrammesAllowed());
+    }
+
     public function testSignatureSheetNamesBezpecnySkauting(): void
     {
         $eventType = new EventTypeNavigamus();

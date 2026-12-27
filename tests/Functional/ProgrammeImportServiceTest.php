@@ -360,6 +360,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                     [],
                     $section,
                     null,
+                    [],
                 ),
             ),
             ['Pozdní', 'Dřívější'],
@@ -413,6 +414,109 @@ class ProgrammeImportServiceTest extends AppTestCase
             $storedStarts,
             array_map(static fn (Programme $programme): int => $programme->start->getTimestamp(), $reloaded),
         );
+    }
+
+    /**
+     * @param array<int, string> $overrides cell index => value
+     * @param array<string, int> $expectedPrices
+     * @param array<string, int> $expectedDroppedPrices
+     */
+    #[DataProvider('droppedPricesProvider')]
+    public function testImportReportsThePricesItDrops(
+        array $overrides,
+        array $expectedPrices,
+        array $expectedDroppedPrices,
+    ): void {
+        $app = $this->getTestApp();
+        $this->setEventType($app->getContainer(), 'navigamus', 'test-event-slug');
+        $event = $this->getEvent($app);
+        $priced = $this->createPricedProgramme($app, $event, ['ist' => 150, 'guest' => 90]);
+        $csv = self::HEADER . "\n" . $this->validRow(array_replace(
+            [0 => (string)$priced->id, 1 => 'Placené lezení', 7 => '25', 9 => 'ist,guest'],
+            $overrides,
+        ));
+
+        $result = $this->getService($app, ProgrammeImportService::class)
+            ->apply($event, $csv, $this->createAdminUser($app, UserRole::ProgrammeAdmin));
+
+        self::assertSame([], $this->problemsOf($result));
+        self::assertSame($expectedDroppedPrices, $result->updates[0]->droppedPrices);
+        self::assertCount($expectedDroppedPrices === [] ? 0 : 1, $result->getUpdatesDroppingPrices());
+        self::assertSame(
+            $expectedPrices,
+            $this->getService($app, ProgrammeRepository::class)->getActiveById($priced->id, $event)->prices,
+        );
+    }
+
+    /**
+     * @return array<string, array{array<int, string>, array<string, int>, array<string, int>}>
+     */
+    public static function droppedPricesProvider(): array
+    {
+        return [
+            'roles stay' => [[], ['ist' => 150, 'guest' => 90], []],
+            'one role removed' => [[9 => 'ist'], ['ist' => 150], ['guest' => 90]],
+            'switched to autoenrolled' => [[8 => '1'], [], ['ist' => 150, 'guest' => 90]],
+        ];
+    }
+
+    public function testFingerprintChangesWhenAPriceToBeDroppedChanges(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEventType($app->getContainer(), 'navigamus', 'test-event-slug');
+        $event = $this->getEvent($app);
+        $priced = $this->createPricedProgramme($app, $event, ['ist' => 150]);
+        $row = $this->validRow([0 => (string)$priced->id, 1 => 'Placené lezení', 8 => '1', 9 => 'ist']);
+        $before = $this->preview($app, $row)->fingerprint;
+
+        $priced->prices = ['ist' => 200];
+        $this->getService($app, ProgrammeRepository::class)->persist($priced);
+
+        self::assertNotSame($before, $this->preview($app, $row)->fingerprint);
+    }
+
+    public function testImportWithoutPaidProgrammesReportsNoDroppedPrices(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getEvent($app);
+        $priced = $this->createPricedProgramme($app, $event, []);
+        $priced->prices = ['ist' => 150];
+        $this->getService($app, ProgrammeRepository::class)->persist($priced);
+
+        $preview = $this->preview(
+            $app,
+            $this->validRow([0 => (string)$priced->id, 1 => 'Placené lezení', 8 => '1', 9 => 'ist']),
+        );
+
+        self::assertCount(1, $preview->updates);
+        self::assertSame([], $preview->getUpdatesDroppingPrices());
+    }
+
+    public function testImportKeepsThePricesOfAnUpdatedProgrammeAndCreatesNewOnesFree(): void
+    {
+        $app = $this->getTestApp();
+        $this->setEventType($app->getContainer(), 'navigamus', 'test-event-slug');
+        $event = $this->getEvent($app);
+        $priced = $this->createPricedProgramme($app, $event, ['ist' => 150]);
+
+        $result = $this->getService($app, ProgrammeImportService::class)->apply($event, implode("\n", [
+            self::HEADER,
+            $this->validRow([0 => (string)$priced->id, 1 => 'Placené lezení', 7 => '25', 9 => 'ist']),
+            $this->validRow([1 => 'Nové lezení', 9 => 'ist']),
+        ]), $this->createAdminUser($app, UserRole::ProgrammeAdmin));
+
+        self::assertSame([], $this->problemsOf($result));
+        $programmes = $this->getService($app, ProgrammeRepository::class)->findActiveForEvent($event);
+        $pricesByName = array_column(
+            array_map(
+                static fn (Programme $programme): array => [$programme->name, $programme->capacity, $programme->prices],
+                $programmes,
+            ),
+            null,
+            0,
+        );
+        self::assertSame(['Placené lezení', 25, ['ist' => 150]], $pricesByName['Placené lezení']);
+        self::assertSame(['Nové lezení', 10, []], $pricesByName['Nové lezení']);
     }
 
     public function testBackslashBeforeQuoteIsReadLiterally(): void
@@ -1375,6 +1479,30 @@ class ProgrammeImportServiceTest extends AppTestCase
 
     /**
      * @param App<ContainerInterface> $app
+     * @param array<string, int> $prices
+     */
+    private function createPricedProgramme(App $app, Event $event, array $prices): Programme
+    {
+        return $this->getService($app, ProgrammeService::class)->createProgramme(
+            $event,
+            new ProgrammeData(
+                'Placené lezení',
+                'popis',
+                DateTimeUtils::getDateTime('2027-05-19 12:00'),
+                DateTimeUtils::getDateTime('2027-05-19 14:00'),
+                10,
+                false,
+                [ParticipantRole::Ist, ParticipantRole::Guest],
+                [],
+                $this->createProgrammeSection($app->getContainer(), $event, 'Hry'),
+                null,
+                $prices,
+            ),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
      */
     private function preview(App $app, string ...$rows): ProgrammeImportPreview
     {
@@ -1473,6 +1601,7 @@ class ProgrammeImportServiceTest extends AppTestCase
                 $subcamps,
                 $section,
                 $place,
+                [],
             ),
         );
     }

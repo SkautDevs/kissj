@@ -237,20 +237,28 @@ abstract class AbstractController
      */
     protected function getStringListFromBody(Request $request, string $parameterName): array
     {
+        return array_values($this->getStringMapFromBody($request, $parameterName));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function getStringMapFromBody(Request $request, string $parameterName): array
+    {
         $values = $this->getParsedBodyArray($request)[$parameterName] ?? [];
         if (is_array($values) === false) {
-            throw new \RuntimeException('body parameter ' . $parameterName . ' is not a list');
+            throw new \RuntimeException('body parameter ' . $parameterName . ' is not an array');
         }
 
-        $list = [];
-        foreach ($values as $value) {
+        $map = [];
+        foreach ($values as $key => $value) {
             if (is_string($value) === false) {
                 throw new \RuntimeException('body parameter ' . $parameterName . ' contains a non-string value');
             }
-            $list[] = $value;
+            $map[(string)$key] = $value;
         }
 
-        return $list;
+        return $map;
     }
 
     protected function isCheckboxCheckedInBody(Request $request, string $parameterName): bool

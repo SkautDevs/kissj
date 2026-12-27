@@ -1,0 +1,7 @@
+{% macro labels(prices, currency) %}
+    {%- set priceLabels = prices|map((price, role) => ('role.' ~ role)|trans ~ ' ' ~ price ~ ' ' ~ currency) -%}
+    {{- priceLabels|join(', ') -}}
+{% endmacro %}
+{% if event.eventType.isPaidProgrammesAllowed() and programme.prices %}
+    {{ 'programme.admin.colPrice'|trans }}: <b>{{ _self.labels(programme.prices, event.currency) }}</b><br/>
+{% endif %}

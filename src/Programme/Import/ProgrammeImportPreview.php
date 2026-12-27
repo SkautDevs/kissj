@@ -24,6 +24,17 @@ readonly class ProgrammeImportPreview
     ) {
     }
 
+    /**
+     * @return list<ProgrammeImportRow>
+     */
+    public function getUpdatesDroppingPrices(): array
+    {
+        return array_values(array_filter(
+            $this->updates,
+            static fn (ProgrammeImportRow $row): bool => $row->droppedPrices !== [],
+        ));
+    }
+
     public function hasProblems(): bool
     {
         return $this->problems !== [] || $this->missingSections !== [];

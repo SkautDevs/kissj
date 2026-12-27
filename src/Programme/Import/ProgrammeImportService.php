@@ -108,7 +108,7 @@ readonly class ProgrammeImportService
             $values = $this->buildListRow($cells, $section, $subcampCodes);
             $id = $values->id;
             if ($id === null) {
-                $pendingCreates[] = new ProgrammeImportRow($rowNumber, $values, null, []);
+                $pendingCreates[] = new ProgrammeImportRow($rowNumber, $values, null, [], []);
 
                 continue;
             }
@@ -126,6 +126,7 @@ readonly class ProgrammeImportService
                 $values,
                 $storedProgrammes[$id],
                 $changes,
+                $this->findDroppedPrices($event, $values, $storedProgrammes[$id]->prices),
             );
         }
 
@@ -199,6 +200,7 @@ readonly class ProgrammeImportService
                         ],
                         $row->changes,
                     ),
+                    $row->droppedPrices,
                 ],
                 $updates,
             ),
@@ -278,9 +280,25 @@ readonly class ProgrammeImportService
         return $preview;
     }
 
+    /**
+     * @param array<string, int> $storedPrices
+     * @return array<string, int> role => price
+     */
+    private function findDroppedPrices(Event $event, ProgrammeListRow $values, array $storedPrices): array
+    {
+        if ($event->eventType->isPaidProgrammesAllowed() === false) {
+            return [];
+        }
+
+        return array_diff_key($storedPrices, $values->toProgrammeData(null, $storedPrices)->getUsablePrices());
+    }
+
     private function toProgrammeData(Event $event, ProgrammeImportRow $row): ProgrammeData
     {
-        return $row->values->toProgrammeData($this->findOrCreatePlace($event, $row->values->placeName));
+        return $row->values->toProgrammeData(
+            $this->findOrCreatePlace($event, $row->values->placeName),
+            $row->programme === null ? [] : $row->programme->prices,
+        );
     }
 
     private function findOrCreatePlace(Event $event, string $placeName): ?ProgrammePlace

@@ -75,6 +75,16 @@
                 </ul>
             {% endif %}
 
+            {% if preview.getUpdatesDroppingPrices() is not empty %}
+                {% import 'widgets/programmePrices.twig' as programmePrices %}
+                <h3>{{ 'programme.admin.import.droppedPricesTitle'|trans }}</h3>
+                <ul>
+                    {% for row in preview.getUpdatesDroppingPrices() %}
+                        <li>#{{ row.programme.id }}, {{ row.values.name }}: {{ programmePrices.labels(row.droppedPrices, event.currency) }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
             {% if preview.updates is not empty %}
                 <h3>{{ 'programme.admin.import.updatesTitle'|trans }}</h3>
                 {% for row in preview.updates %}

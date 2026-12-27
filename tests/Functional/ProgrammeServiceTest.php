@@ -46,6 +46,7 @@ class ProgrammeServiceTest extends AppTestCase
                 [],
                 $section,
                 $place,
+                [],
             ),
         );
 
@@ -86,6 +87,7 @@ class ProgrammeServiceTest extends AppTestCase
                 [],
                 $section,
                 null,
+                [],
             ),
         );
 
@@ -123,6 +125,7 @@ class ProgrammeServiceTest extends AppTestCase
                 [],
                 $programme->section,
                 null,
+                [],
             ),
         );
 
@@ -283,6 +286,7 @@ class ProgrammeServiceTest extends AppTestCase
                     [],
                     $programme->section,
                     null,
+                    [],
                 ),
             );
         }

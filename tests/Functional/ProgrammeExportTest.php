@@ -206,6 +206,7 @@ class ProgrammeExportTest extends AppTestCase
             ['orange', 'green'],
             $section,
             $this->getService($app, ProgrammePlaceService::class)->findOrCreateByName($event, 'Skála'),
+            [],
         ));
         $plain = $programmeService->createProgramme($event, new ProgrammeData(
             'Bez místa',
@@ -218,6 +219,7 @@ class ProgrammeExportTest extends AppTestCase
             [],
             $section,
             null,
+            [],
         ));
         $programmeService->deleteProgramme($this->createProgramme($app, 'smazaný', $section, 5));
         $otherEvent = $this->getTestSlugEvent($eventRepository);
@@ -232,6 +234,7 @@ class ProgrammeExportTest extends AppTestCase
             [],
             $this->createProgrammeSection($app->getContainer(), $otherEvent, 'Vapro'),
             null,
+            [],
         ));
 
         self::assertSame(
