@@ -5,7 +5,7 @@ info:
     Texts for a person, such as names and the message of a refusal, come in the language of the request: the best match
     of its Accept-Language header among the languages of the event its API key belongs to, and the first language of the
     event when nothing matches or the header is missing. A request without an API key gets Czech.
-  version: 4.0.0
+  version: 4.1.0
 paths:
   /v3/kissj/health:
     get:
@@ -709,11 +709,15 @@ paths:
     get:
       tags:
         - event
-      summary: 'Gets the participant of the device session and the programmes they are enrolled in.'
+      summary: >-
+        Gets the participant of the device session, the programmes they are enrolled in, and the prices and orders of
+        paid programmes.
       operationId: programme-api-participant-by-session
       responses:
         '200':
-          description: 'The participant and the programmes they are enrolled in, autoenrolled ones excluded.'
+          description: >-
+            The participant, the programmes they are enrolled in, autoenrolled ones excluded, and their offers and
+            orders.
           content:
             application/json:
               schema:
@@ -731,7 +735,7 @@ paths:
       summary: 'Enrols the participant of the device session in a programme.'
       description: >-
         An open programme has no enrolment: this only adds it to the programmes of the participant, at any time before
-        it starts.
+        it starts. A programme with a price makes an order and holds the place until the order is paid or expires.
       operationId: programme-api-enrol
       parameters:
         -
@@ -742,6 +746,19 @@ paths:
           schema:
             type: integer
             minimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmedPrice:
+                  type: integer
+                  description: >-
+                    The price from the offer of the programme that the participant agreed to pay. Leave it out or send 0
+                    for a programme without an offer.
+                  minimum: 0
+        required: false
       responses:
         '200':
           description: 'The participant is enrolled in the programme.'
@@ -751,18 +768,23 @@ paths:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
           description: >-
-            The enrolment is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
-            notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled, conflict, full. notPaid: the participant has
-            not paid. closed: the enrolment window is not set or now is outside it, never for an open programme.
-            notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled.
-            started: the start of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not
-            meant for the role or subcamp of the participant. alreadyEnrolled: the participant already has the
-            programme. conflict: it overlaps with a programme the participant has, and both have a capacity. full: no
-            capacity is left.
+            The enrolment is refused. A malformed confirmedPrice answers plain text before any error is checked. The
+            error is the first that applies, in this order: notPaid, closed, notFound, notPossible, started, wrongRole,
+            wrongSubcamp, alreadyEnrolled, conflict, full, priceNotConfirmed. notPaid: the participant has not paid.
+            closed: the enrolment window is not set or now is outside it, never for an open programme. notFound: the
+            event has no such programme or it is deleted. notPossible: the programme is autoenrolled. started: the start
+            of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not meant for the role
+            or subcamp of the participant. alreadyEnrolled: the participant already has the programme. conflict: it
+            overlaps with a programme the participant has, and both have a capacity. full: no capacity is left.
+            priceNotConfirmed: confirmedPrice is not the current price for the participant.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorDTO'
+            text/plain:
+              schema:
+                type: string
+              example: 'Invalid confirmedPrice'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -774,7 +796,8 @@ paths:
       tags:
         - event
       summary: 'Withdraws the participant of the device session from a programme.'
-      description: 'An open programme can be left at any time before it starts.'
+      description: >-
+        An open programme can be left at any time before it starts. Leaving a programme cancels its waiting order.
       operationId: programme-api-withdraw
       parameters:
         -
@@ -795,10 +818,11 @@ paths:
         '400':
           description: >-
             The withdrawal is refused. The error is the first that applies, in this order: notPaid, closed, notFound,
-            notPossible, started, notEnrolled. notPaid: the participant has not paid. closed: the enrolment window is
-            not set or now is outside it, never for an open programme. notFound: the event has no such programme or it
-            is deleted. notPossible: the programme is autoenrolled. started: the start of the programme is not in the
-            future. notEnrolled: the participant does not have the programme.
+            notPossible, started, notEnrolled, paidLocked. notPaid: the participant has not paid. closed: the enrolment
+            window is not set or now is outside it, never for an open programme. notFound: the event has no such
+            programme or it is deleted. notPossible: the programme is autoenrolled. started: the start of the programme
+            is not in the future. notEnrolled: the participant does not have the programme. paidLocked: the order of the
+            programme is paid or its money has already reached the bank, only the organizers can end the enrolment.
           content:
             application/json:
               schema:
@@ -814,7 +838,9 @@ paths:
       tags:
         - event
       summary: 'Withdraws the participant of the device session from the listed programmes and enrols them in this one.'
-      description: 'Both happen in one transaction. A refusal leaves every enrolment as it was.'
+      description: >-
+        Both happen in one transaction. A refusal leaves every enrolment and order as it was. Leaving a programme
+        cancels its waiting order, a programme with a price makes a new one.
       operationId: programme-api-swap
       parameters:
         -
@@ -840,6 +866,12 @@ paths:
                   minItems: 1
                   maxItems: 10
                   uniqueItems: true
+                confirmedPrice:
+                  type: integer
+                  description: >-
+                    The price from the offer of the programme that the participant agreed to pay. Leave it out or send 0
+                    for a programme without an offer.
+                  minimum: 0
               required:
                 - withdrawFrom
         required: true
@@ -852,16 +884,19 @@ paths:
                 $ref: '#/components/schemas/ProgrammeApiOkDTO'
         '400':
           description: >-
-            The swap is refused. A malformed withdrawFrom answers plain text before any error is checked. The error is
-            the first that applies, in this order: notPaid, closed; for the programme to enrol in notFound, notPossible,
-            started, wrongRole, wrongSubcamp, alreadyEnrolled; for each listed programme, in the order sent, notFound,
-            notPossible, started, notEnrolled; then conflict, full. notPaid: the participant has not paid. closed: the
-            enrolment window is not set or now is outside it. notFound: the event has no such programme or it is
-            deleted. notPossible: the programme is autoenrolled. started: the start of the programme is not in the
-            future. wrongRole and wrongSubcamp: the programme is not meant for the role or subcamp of the participant.
-            alreadyEnrolled: the participant already has the programme. notEnrolled: the participant does not have the
-            listed programme. conflict: it overlaps with a programme the participant has and did not list, and both have
-            a capacity. full: no capacity is left.
+            The swap is refused. A malformed withdrawFrom or confirmedPrice answers plain text before any error is
+            checked. The error is the first that applies, in this order: notPaid, closed; for the programme to enrol in
+            notFound, notPossible, started, wrongRole, wrongSubcamp, alreadyEnrolled; for each listed programme, in the
+            order sent, notFound, notPossible, started, notEnrolled, paidLocked; then conflict, full, priceNotConfirmed.
+            notPaid: the participant has not paid. closed: the enrolment window is not set or now is outside it.
+            notFound: the event has no such programme or it is deleted. notPossible: the programme is autoenrolled.
+            started: the start of the programme is not in the future. wrongRole and wrongSubcamp: the programme is not
+            meant for the role or subcamp of the participant. alreadyEnrolled: the participant already has the
+            programme. notEnrolled: the participant does not have the listed programme. paidLocked: the order of the
+            listed programme is paid or its money has already reached the bank, only the organizers can end the
+            enrolment. conflict: it overlaps with a programme the participant has and did not list, and both have a
+            capacity. full: no capacity is left. priceNotConfirmed: confirmedPrice is not the current price for the
+            participant.
           content:
             application/json:
               schema:
@@ -869,7 +904,11 @@ paths:
             text/plain:
               schema:
                 type: string
-              example: 'Invalid withdrawFrom'
+              examples:
+                withdrawFrom:
+                  value: 'Invalid withdrawFrom'
+                confirmedPrice:
+                  value: 'Invalid confirmedPrice'
         '401':
           $ref: '#/components/responses/Unauthorized'
       security:
@@ -1627,6 +1666,47 @@ components:
             $ref: '#/components/schemas/ProgrammeApiProgrammeOccupancyDTO'
       required:
         - programmes
+    ProgrammeApiOfferDTO:
+      type: object
+      properties:
+        programmeId:
+          type: integer
+          description: 'Identifier of the programme.'
+        price:
+          type: integer
+          description: >-
+            Whole price in whole units of the currency: payerPrice + memberPrice * memberCount. Send it back as
+            confirmedPrice.
+          minimum: 1
+        currency:
+          type: string
+          description: 'Currency as the organizers write it, for display. It need not be an ISO code.'
+        payerPrice:
+          type: integer
+          description: 'Part of the price for the one who pays, 0 when they pay only for members.'
+          minimum: 0
+        memberPrice:
+          type: integer
+          description: 'Price for one member of the patrol or the technical team, 0 when members add nothing.'
+          minimum: 0
+        memberCount:
+          type: integer
+          description: >-
+            Number of members in the price: all members for a leader, 1 for a member who enrols alone and whose leader
+            pays, 0 for anyone else.
+          minimum: 0
+        due:
+          type: string
+          format: date-time
+          description: 'When an order made now would have to be paid by, as an ISO 8601 (Atom) timestamp.'
+      required:
+        - programmeId
+        - price
+        - currency
+        - payerPrice
+        - memberPrice
+        - memberCount
+        - due
     ProgrammeApiOkDTO:
       type: object
       properties:
@@ -1637,6 +1717,35 @@ components:
             - true
       required:
         - ok
+    ProgrammeApiOrderDTO:
+      type: object
+      properties:
+        programmeId:
+          type: integer
+          description: 'Identifier of the programme.'
+        status:
+          type: string
+          description: >-
+            waiting: the place is held until the order is paid or expires. paid: the order is paid and the participant
+            cannot leave the programme. waived: the participant is enrolled and pays nothing. expired: the payment did
+            not come and the place was released.
+          enum:
+            - waiting
+            - paid
+            - waived
+            - expired
+        payment:
+          oneOf:
+            -
+              $ref: '#/components/schemas/ProgrammeApiPaymentDTO'
+              description: 'How to pay the order, null unless it is waiting.'
+            -
+              type: 'null'
+          description: 'How to pay the order, null unless it is waiting.'
+      required:
+        - programmeId
+        - status
+        - payment
     ProgrammeApiParticipantDTO:
       type: object
       properties:
@@ -1773,9 +1882,73 @@ components:
           description: 'Programmes the participant is enrolled in, autoenrolled ones excluded, by start.'
           items:
             $ref: '#/components/schemas/ProgrammeApiProgrammeDTO'
+        offers:
+          type: array
+          description: >-
+            Prices of the programmes that are meant for the role and subcamp of the participant and cost them money, by
+            start. A programme that started is not offered. A programme that has not started is offered also when the
+            participant already has it. Any other programme meant for them is free for them.
+          items:
+            $ref: '#/components/schemas/ProgrammeApiOfferDTO'
+        orders:
+          type: array
+          description: >-
+            Orders of the programmes of the participant, at most one for each programme. An expired one is listed until
+            the participant enrols in the programme again, or the programme starts or is deleted. An order of a member
+            whose leader pays is listed for the member, not for the leader.
+          items:
+            $ref: '#/components/schemas/ProgrammeApiOrderDTO'
       required:
         - participant
         - programmes
+        - offers
+        - orders
+    ProgrammeApiPaymentDTO:
+      type: object
+      properties:
+        price:
+          type: integer
+          description: 'Amount to pay in whole units of the currency.'
+          minimum: 0
+        currency:
+          type: string
+          description: 'Currency as the organizers write it, for display. It need not be an ISO code.'
+        due:
+          type: string
+          format: date-time
+          description: 'When the order has to be paid by, as an ISO 8601 (Atom) timestamp.'
+        accountNumber:
+          type: string
+          description: 'Account number to pay to, in the local form.'
+        iban:
+          type: string
+          description: 'IBAN of the same account, may contain spaces.'
+        swift:
+          type: string
+          description: 'SWIFT code of the bank, may be empty.'
+        variableSymbol:
+          type: string
+          description: 'Variable symbol, the payment is recognized by it.'
+        constantSymbol:
+          type: string
+          description: 'Constant symbol, may be empty.'
+        note:
+          type: string
+          description: 'Message for the recipient of the payment.'
+        qrPayment:
+          type: string
+          description: 'Content of the QR code with the payment, in the Czech SPD format.'
+      required:
+        - price
+        - currency
+        - due
+        - accountNumber
+        - iban
+        - swift
+        - variableSymbol
+        - constantSymbol
+        - note
+        - qrPayment
     ProgrammeApiPlaceDTO:
       type: object
       properties:
@@ -1842,6 +2015,11 @@ components:
           description: >-
             True when the programme has no capacity: anyone can come. A participant can add it to their programmes,
             which holds no place and is in no conflict. False for an autoenrolled programme.
+        isPaid:
+          type: boolean
+          description: >-
+            True when the programme costs money for at least one role it is meant for. What it costs one participant is
+            only in the offers of that participant.
         targetRoles:
           type: array
           description: 'Participant roles the programme is meant for.'
@@ -1878,6 +2056,7 @@ components:
         - end
         - isAutoenrolled
         - isOpen
+        - isPaid
         - targetRoles
         - targetSubcamps
         - images

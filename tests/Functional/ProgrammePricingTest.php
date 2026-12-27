@@ -138,6 +138,19 @@ class ProgrammePricingTest extends AppTestCase
         self::assertSame(0, $price->getTotal());
     }
 
+    public function testMembersAreNotLoadedForAProgrammeThatCannotCost(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $programme = $this->createProgramme($event, ['pl' => 200, 'pp' => 100], ParticipantRole::all());
+        $leader = $this->createParticipantWithMembers($app, $event, 'pl', 2);
+        $queryCounter = $this->attachQueryCounter($app);
+
+        $this->getService($app, ProgrammePricing::class)->getPrice($programme, $leader);
+
+        self::assertCount(0, $queryCounter);
+    }
+
     public function testAProgrammeIsFreeOnAnEventTypeWithoutPaidProgrammes(): void
     {
         $app = $this->getTestApp();
@@ -150,6 +163,50 @@ class ProgrammePricingTest extends AppTestCase
 
         self::assertTrue($price->isFree());
         self::assertSame(0, $price->getTotal());
+    }
+
+    /**
+     * @param array<string, int> $prices
+     * @param list<ParticipantRole> $roles
+     */
+    #[DataProvider('paidProvider')]
+    public function testProgrammeIsPaidWhenARoleItIsOfferedToPays(
+        array $prices,
+        array $roles,
+        bool $isAutoenrolled,
+        bool $expected,
+    ): void {
+        $app = $this->getTestApp();
+        $programme = $this->createProgramme($this->getNavigamusTestEvent($app), $prices, $roles);
+        $programme->isAutoenrolled = $isAutoenrolled;
+
+        self::assertSame($expected, $this->getService($app, ProgrammePricing::class)->isPaid($programme));
+    }
+
+    /**
+     * @return array<string, array{array<string, int>, list<ParticipantRole>, bool, bool}>
+     */
+    public static function paidProvider(): array
+    {
+        $roles = [ParticipantRole::Ist, ParticipantRole::PatrolLeader];
+
+        return [
+            'every role pays' => [['ist' => 150, 'pl' => 200], $roles, false, true],
+            'one role pays' => [['pl' => 200], $roles, false, true],
+            'no role pays' => [[], $roles, false, false],
+            'only a role it is not offered to pays' => [['guest' => 100], $roles, false, false],
+            'autoenrolled' => [['ist' => 150, 'pl' => 200], $roles, true, false],
+        ];
+    }
+
+    public function testNoProgrammeIsPaidOnAnEventTypeWithoutPaidProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+
+        self::assertFalse($this->getService($app, ProgrammePricing::class)->isPaid(
+            $this->createProgramme($event, ['ist' => 150], ParticipantRole::all()),
+        ));
     }
 
     /**

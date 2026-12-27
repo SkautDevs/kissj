@@ -75,6 +75,29 @@ class ParticipantOrderRepository extends Repository
     }
 
     /**
+     * @return list<ParticipantOrder> orders of enrolments the participant has not renewed, newest first
+     */
+    public function findExpiredForParticipant(Participant $participant): array
+    {
+        $qb = $this->createFluent();
+        $qb->where('participant_order.expired_at IS NOT NULL');
+        $qb->where(
+            'participant_order.id IN ('
+            . 'SELECT participant_order_line.participant_order_id FROM participant_order_line'
+            . ' JOIN programme_enrolment ON programme_enrolment.id = participant_order_line.programme_enrolment_id'
+            . ' WHERE programme_enrolment.participant_id = %i'
+            . ' AND NOT EXISTS (SELECT 1 FROM programme_enrolment newer'
+            . ' WHERE newer.participant_id = programme_enrolment.participant_id'
+            . ' AND newer.programme_id = programme_enrolment.programme_id'
+            . ' AND newer.id > programme_enrolment.id))',
+            $participant->id,
+        );
+        $qb->orderBy('participant_order.id')->desc();
+
+        return $this->fetchOrders($qb);
+    }
+
+    /**
      * @param list<int> $enrolmentIds
      * @return array<int, ParticipantOrder> enrolment id => order
      */

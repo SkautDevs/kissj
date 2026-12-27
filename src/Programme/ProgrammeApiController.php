@@ -12,6 +12,7 @@ use kissj\Authorization\DTO\ApiErrorDTO;
 use kissj\Deal\DealService;
 use kissj\Deal\ParticipantDeal;
 use kissj\Event\Event;
+use kissj\Order\OrderStatus;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
@@ -21,6 +22,7 @@ use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\TieCodeVisibility;
 use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
+use kissj\Payment\Payment;
 use kissj\Programme\DTO\ProgrammeApiDealDTO;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentsDTO;
 use kissj\Programme\DTO\ProgrammeApiEnrolmentWindowDTO;
@@ -28,11 +30,14 @@ use kissj\Programme\DTO\ProgrammeApiGroupDTO;
 use kissj\Programme\DTO\ProgrammeApiImageDTO;
 use kissj\Programme\DTO\ProgrammeApiListDTO;
 use kissj\Programme\DTO\ProgrammeApiOccupancyDTO;
+use kissj\Programme\DTO\ProgrammeApiOfferDTO;
 use kissj\Programme\DTO\ProgrammeApiOkDTO;
+use kissj\Programme\DTO\ProgrammeApiOrderDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantEnrolmentsDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantIdsDTO;
 use kissj\Programme\DTO\ProgrammeApiParticipantProgrammesDTO;
+use kissj\Programme\DTO\ProgrammeApiPaymentDTO;
 use kissj\Programme\DTO\ProgrammeApiPlaceDTO;
 use kissj\Programme\DTO\ProgrammeApiProgrammeDTO;
 use kissj\Programme\DTO\ProgrammeApiProgrammeOccupancyDTO;
@@ -52,12 +57,16 @@ use stdClass;
 class ProgrammeApiController extends AbstractController
 {
     private const int SWAP_WITHDRAW_LIMIT = 10;
+    private const string CONFIRMED_PRICE_DESCRIPTION = 'The price from the offer of the programme that the participant'
+        . ' agreed to pay. Leave it out or send 0 for a programme without an offer.';
 
     public function __construct(
         private readonly ProgrammeSectionRepository $programmeSectionRepository,
         private readonly ProgrammeRepository $programmeRepository,
         private readonly ProgrammeEnrolmentRepository $programmeEnrolmentRepository,
         private readonly ProgrammeEnrolmentService $programmeEnrolmentService,
+        private readonly ProgrammeOrderService $programmeOrderService,
+        private readonly ProgrammePricing $programmePricing,
         private readonly ProgrammePlaceRepository $programmePlaceRepository,
         private readonly ProgrammeImageRepository $programmeImageRepository,
         private readonly ParticipantRepository $participantRepository,
@@ -173,12 +182,14 @@ class ProgrammeApiController extends AbstractController
     #[OA\Operation\Get(
         path: '/v3/programme/participant/session',
         operationId: 'programme-api-participant-by-session',
-        summary: 'Gets the participant of the device session and the programmes they are enrolled in.',
+        summary: 'Gets the participant of the device session, the programmes they are enrolled in, and the prices'
+            . ' and orders of paid programmes.',
         tags: ['event'],
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'The participant and the programmes they are enrolled in, autoenrolled ones excluded.',
+                description: 'The participant, the programmes they are enrolled in, autoenrolled ones excluded, and'
+                    . ' their offers and orders.',
                 content: new OA\Schema(ref: ProgrammeApiParticipantProgrammesDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -202,7 +213,8 @@ class ProgrammeApiController extends AbstractController
         operationId: 'programme-api-enrol',
         summary: 'Enrols the participant of the device session in a programme.',
         description: 'An open programme has no enrolment: this only adds it to the programmes of the participant, at'
-            . ' any time before it starts.',
+            . ' any time before it starts. A programme with a price makes an order and holds the place until the'
+            . ' order is paid or expires.',
         tags: ['event'],
         parameters: [
             new OA\Parameter\Path(
@@ -211,6 +223,18 @@ class ProgrammeApiController extends AbstractController
                 schema: new OA\Schema(type: 'integer', minimum: 0),
             ),
         ],
+        requestBody: new OA\RequestBody(
+            required: false,
+            content: new OA\Schema(
+                properties: [
+                    new OA\Property(property: 'confirmedPrice', schema: new OA\Schema(
+                        description: self::CONFIRMED_PRICE_DESCRIPTION,
+                        type: 'integer',
+                        minimum: 0,
+                    )),
+                ],
+            ),
+        ),
         responses: [
             new OA\Response(
                 response: 200,
@@ -219,26 +243,51 @@ class ProgrammeApiController extends AbstractController
             ),
             new OA\Response(
                 response: 400,
-                description: 'The enrolment is refused. The error is the first that applies, in this order:'
+                description: 'The enrolment is refused. A malformed confirmedPrice answers plain text before any'
+                    . ' error is checked. The error is the first that applies, in this order:'
                     . ' notPaid, closed, notFound, notPossible, started, wrongRole, wrongSubcamp,'
-                    . ' alreadyEnrolled, conflict, full. notPaid: the participant has not paid. closed: the'
-                    . ' enrolment window is not set or now is outside it, never for an open programme. notFound:'
-                    . ' the event has no such programme or it is deleted.'
+                    . ' alreadyEnrolled, conflict, full, priceNotConfirmed. notPaid: the participant has not paid.'
+                    . ' closed: the enrolment window is not set or now is outside it, never for an open programme.'
+                    . ' notFound: the event has no such programme or it is deleted.'
                     . ' notPossible: the programme is autoenrolled. started: the start of the programme is not in'
                     . ' the future. wrongRole and wrongSubcamp: the programme is not meant for the role or'
                     . ' subcamp of the participant.'
                     . ' alreadyEnrolled: the participant already has the programme. conflict: it overlaps with'
-                    . ' a programme the participant has, and both have a capacity. full: no capacity is left.',
-                content: new OA\Schema(ref: ApiErrorDTO::class),
+                    . ' a programme the participant has, and both have a capacity. full: no capacity is left.'
+                    . ' priceNotConfirmed: confirmedPrice is not the current price for the participant.',
+                content: [
+                    new OA\MediaType(
+                        mediaType: 'application/json',
+                        schema: new OA\Schema(ref: ApiErrorDTO::class),
+                    ),
+                    new OA\MediaType(
+                        mediaType: 'text/plain',
+                        schema: new OA\Schema(type: 'string'),
+                        example: 'Invalid confirmedPrice',
+                    ),
+                ],
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
         ],
         security: [new OA\Security\Requirement(schemes: ['eventKey' => [], 'deviceSession' => []])],
     )]
     #[AcceptsApiClients(ApiClientType::Event)]
-    public function enrol(Response $response, Participant $sessionParticipant, int $programmeId): Response
-    {
-        $this->programmeEnrolmentService->enrol($sessionParticipant, $programmeId);
+    public function enrol(
+        Request $request,
+        Response $response,
+        Participant $sessionParticipant,
+        int $programmeId,
+    ): Response {
+        $body = $this->decodeBody($request);
+        if ($this->hasInvalidConfirmedPrice($body)) {
+            return $this->refuseMalformed($response, 'Invalid confirmedPrice');
+        }
+
+        $this->programmeEnrolmentService->enrol(
+            $sessionParticipant,
+            $programmeId,
+            $this->findConfirmedPrice($body),
+        );
 
         return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
     }
@@ -247,7 +296,8 @@ class ProgrammeApiController extends AbstractController
         path: '/v3/programme/{programmeId}/withdraw',
         operationId: 'programme-api-withdraw',
         summary: 'Withdraws the participant of the device session from a programme.',
-        description: 'An open programme can be left at any time before it starts.',
+        description: 'An open programme can be left at any time before it starts. Leaving a programme cancels its'
+            . ' waiting order.',
         tags: ['event'],
         parameters: [
             new OA\Parameter\Path(
@@ -265,12 +315,14 @@ class ProgrammeApiController extends AbstractController
             new OA\Response(
                 response: 400,
                 description: 'The withdrawal is refused. The error is the first that applies, in this order:'
-                    . ' notPaid, closed, notFound, notPossible, started, notEnrolled. notPaid: the participant has'
-                    . ' not paid.'
+                    . ' notPaid, closed, notFound, notPossible, started, notEnrolled, paidLocked. notPaid: the'
+                    . ' participant has not paid.'
                     . ' closed: the enrolment window is not set or now is outside it, never for an open'
                     . ' programme. notFound: the event has no such programme or it is deleted. notPossible: the'
                     . ' programme is autoenrolled. started: the start of the programme is not in the future.'
-                    . ' notEnrolled: the participant does not have the programme.',
+                    . ' notEnrolled: the participant does not have the programme. paidLocked: the order of the'
+                    . ' programme is paid or its money has already reached the bank, only the organizers can end the'
+                    . ' enrolment.',
                 content: new OA\Schema(ref: ApiErrorDTO::class),
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Unauthorized'),
@@ -290,7 +342,8 @@ class ProgrammeApiController extends AbstractController
         operationId: 'programme-api-swap',
         summary: 'Withdraws the participant of the device session from the listed programmes and enrols them in'
             . ' this one.',
-        description: 'Both happen in one transaction. A refusal leaves every enrolment as it was.',
+        description: 'Both happen in one transaction. A refusal leaves every enrolment and order as it was. Leaving a'
+            . ' programme cancels its waiting order, a programme with a price makes a new one.',
         tags: ['event'],
         parameters: [
             new OA\Parameter\Path(
@@ -312,6 +365,11 @@ class ProgrammeApiController extends AbstractController
                         maxItems: self::SWAP_WITHDRAW_LIMIT,
                         uniqueItems: true,
                     )),
+                    new OA\Property(property: 'confirmedPrice', schema: new OA\Schema(
+                        description: self::CONFIRMED_PRICE_DESCRIPTION,
+                        type: 'integer',
+                        minimum: 0,
+                    )),
                 ],
                 required: ['withdrawFrom'],
             ),
@@ -324,19 +382,23 @@ class ProgrammeApiController extends AbstractController
             ),
             new OA\Response(
                 response: 400,
-                description: 'The swap is refused. A malformed withdrawFrom answers plain text before any error is'
-                    . ' checked. The error is the first that applies, in this order: notPaid, closed; for the'
-                    . ' programme to enrol in notFound, notPossible, started, wrongRole, wrongSubcamp,'
+                description: 'The swap is refused. A malformed withdrawFrom or confirmedPrice answers plain text before'
+                    . ' any error is checked. The error is the first that applies, in this order: notPaid, closed;'
+                    . ' for the programme to enrol in notFound, notPossible, started, wrongRole, wrongSubcamp,'
                     . ' alreadyEnrolled; for each listed programme, in the order sent, notFound, notPossible,'
-                    . ' started, notEnrolled; then conflict, full. notPaid: the participant has not paid. closed:'
+                    . ' started, notEnrolled, paidLocked; then conflict, full, priceNotConfirmed.'
+                    . ' notPaid: the participant has not paid. closed:'
                     . ' the enrolment window is not set or now is outside it. notFound: the event has no such'
                     . ' programme or it is deleted. notPossible: the programme is autoenrolled. started: the start'
                     . ' of the programme is not in the future. wrongRole and wrongSubcamp: the programme is'
                     . ' not meant for the role or'
                     . ' subcamp of the participant. alreadyEnrolled: the participant already has the programme.'
-                    . ' notEnrolled: the participant does not have the listed programme. conflict: it overlaps'
+                    . ' notEnrolled: the participant does not have the listed programme. paidLocked: the order of the'
+                    . ' listed programme is paid or its money has already reached the bank, only the organizers can'
+                    . ' end the enrolment. conflict: it overlaps'
                     . ' with a programme the participant has and did not list, and both have a capacity.'
-                    . ' full: no capacity is left.',
+                    . ' full: no capacity is left. priceNotConfirmed: confirmedPrice is not the current price for'
+                    . ' the participant.',
                 content: [
                     new OA\MediaType(
                         mediaType: 'application/json',
@@ -345,7 +407,10 @@ class ProgrammeApiController extends AbstractController
                     new OA\MediaType(
                         mediaType: 'text/plain',
                         schema: new OA\Schema(type: 'string'),
-                        example: 'Invalid withdrawFrom',
+                        examples: [
+                            new OA\Example(example: 'withdrawFrom', value: 'Invalid withdrawFrom'),
+                            new OA\Example(example: 'confirmedPrice', value: 'Invalid confirmedPrice'),
+                        ],
                     ),
                 ],
             ),
@@ -360,14 +425,22 @@ class ProgrammeApiController extends AbstractController
         Participant $sessionParticipant,
         int $programmeId,
     ): Response {
-        $withdrawFromIds = $this->findWithdrawFromIds($request);
+        $body = $this->decodeBody($request);
+        $withdrawFromIds = $this->findWithdrawFromIds($body);
         if ($withdrawFromIds === null) {
-            $response->getBody()->write('Invalid withdrawFrom');
-
-            return $response->withStatus(400)->withHeader('Content-Type', 'text/plain');
+            return $this->refuseMalformed($response, 'Invalid withdrawFrom');
         }
 
-        $this->programmeEnrolmentService->swap($sessionParticipant, $programmeId, $withdrawFromIds);
+        if ($this->hasInvalidConfirmedPrice($body)) {
+            return $this->refuseMalformed($response, 'Invalid confirmedPrice');
+        }
+
+        $this->programmeEnrolmentService->swap(
+            $sessionParticipant,
+            $programmeId,
+            $withdrawFromIds,
+            $this->findConfirmedPrice($body),
+        );
 
         return $this->getResponseWithJson($response, new ProgrammeApiOkDTO(true));
     }
@@ -414,14 +487,39 @@ class ProgrammeApiController extends AbstractController
         );
     }
 
-    /**
-     * @return list<int>|null
-     */
-    private function findWithdrawFromIds(Request $request): ?array
+    private function decodeBody(Request $request): stdClass
     {
         // not getParsedJsonFromBody(): decoded to an array, the object {"0": 12} looks like the list [12]
         $body = json_decode((string)$request->getBody());
-        $values = $body instanceof stdClass ? $body->withdrawFrom ?? null : null;
+
+        return $body instanceof stdClass ? $body : new stdClass();
+    }
+
+    private function refuseMalformed(Response $response, string $reason): Response
+    {
+        $response->getBody()->write($reason);
+
+        return $response->withStatus(400)->withHeader('Content-Type', 'text/plain');
+    }
+
+    private function hasInvalidConfirmedPrice(stdClass $body): bool
+    {
+        return property_exists($body, 'confirmedPrice') && $this->findConfirmedPrice($body) === null;
+    }
+
+    private function findConfirmedPrice(stdClass $body): ?int
+    {
+        $price = $body->confirmedPrice ?? null;
+
+        return is_int($price) && $price >= 0 ? $price : null;
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function findWithdrawFromIds(stdClass $body): ?array
+    {
+        $values = $body->withdrawFrom ?? null;
         if (is_array($values) === false || $values === [] || count($values) > self::SWAP_WITHDRAW_LIMIT) {
             return null;
         }
@@ -460,6 +558,48 @@ class ProgrammeApiController extends AbstractController
         return new ProgrammeApiParticipantProgrammesDTO(
             $this->presentParticipant($request, $participant),
             $this->presentProgrammes($request, $this->programmeRepository->findActiveForParticipant($participant)),
+            array_map($this->presentOffer(...), $this->programmeOrderService->findOffers($participant)),
+            array_map($this->presentOrder(...), $this->programmeOrderService->findOrders($participant)),
+        );
+    }
+
+    private function presentOffer(ProgrammeOffer $offer): ProgrammeApiOfferDTO
+    {
+        return new ProgrammeApiOfferDTO(
+            $offer->programmeId,
+            $offer->price->getTotal(),
+            $offer->currency,
+            $offer->price->payerPrice,
+            $offer->price->memberPrice,
+            $offer->price->memberCount,
+            DateTimeUtils::formatAtom($offer->due),
+        );
+    }
+
+    private function presentOrder(ProgrammeOrder $programmeOrder): ProgrammeApiOrderDTO
+    {
+        $status = $programmeOrder->order->getStatus();
+
+        return new ProgrammeApiOrderDTO(
+            $programmeOrder->programmeId,
+            $status->value,
+            $status === OrderStatus::Waiting ? $this->presentPayment($programmeOrder->order->payment) : null,
+        );
+    }
+
+    private function presentPayment(Payment $payment): ProgrammeApiPaymentDTO
+    {
+        return new ProgrammeApiPaymentDTO(
+            (int)$payment->price,
+            $payment->currency,
+            DateTimeUtils::formatAtom($payment->due),
+            $payment->accountNumber,
+            $payment->iban,
+            $payment->swift,
+            $payment->variableSymbol,
+            $payment->constantSymbol,
+            $payment->note,
+            $payment->getQrPaymentString(),
         );
     }
 
@@ -594,6 +734,7 @@ class ProgrammeApiController extends AbstractController
             DateTimeUtils::formatAtom($programme->end),
             $programme->isAutoenrolled,
             $programme->isOpen(),
+            $this->programmePricing->isPaid($programme),
             array_map(
                 static fn (ParticipantRole $role): string => $role->value,
                 $programme->roles,

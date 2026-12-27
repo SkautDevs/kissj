@@ -61,7 +61,7 @@ class DeviceSessionApiTest extends AppTestCase
 
         self::assertSame(200, $response->getStatusCode());
         $body = $this->decodeJson($response);
-        self::assertSame(['participant', 'programmes'], array_keys($body));
+        self::assertSame(['participant', 'programmes', 'offers', 'orders'], array_keys($body));
         self::assertSame(
             [
                 'id' => $participant->id,
@@ -175,6 +175,8 @@ class DeviceSessionApiTest extends AppTestCase
                     'deals' => [],
                 ],
                 'programmes' => [],
+                'offers' => [],
+                'orders' => [],
             ],
             $this->decodeJson($response),
         );

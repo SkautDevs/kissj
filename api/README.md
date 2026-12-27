@@ -96,12 +96,23 @@ Programme enrolment in eventApp:
    capacity and neither is auto-enrolled. From the start of a programme on, all three calls answer `started`. An open
    programme is added and left by enrol and withdraw too, also outside the enrolment window; a swap always needs the
    window.
-5. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
+5. A programme with `isPaid` costs money for some of its roles. The list is public to an unpaired reader, so it says no
+   amount. What a programme costs the paired participant is in `offers` of `programme-api-participant-by-session`, a
+   programme meant for them that has not started and has no offer is free for them. Show the price and `due`, and once
+   the participant agrees send `price` back as `confirmedPrice` in enrol or swap: any other number, or none, answers
+   `priceNotConfirmed`, then read the offers again. A malformed `confirmedPrice` answers 400 with the plain text
+   `Invalid confirmedPrice`. The leader of a patrol or a technical team pays for the whole group at once. The order of a
+   single member is paid by the leader too, but it is listed only in the member's own session, not in the leader's. The
+   enrolment makes an order, listed in `orders`. While it is `waiting`, the place is held and `payment` says how to pay;
+   the participant can still leave, which cancels the order. Once it is `paid`, withdraw from the programme and a swap
+   out of it answer `paidLocked`. An order that nobody pays in time becomes `expired` and its place is released, the
+   participant can enrol again. An order becomes `paid` only when the bank payment reaches KISSJ, so poll for it.
+6. To reach the participants of one programme, role or subcamp, call `programme-api-programme-participants`,
    `participant-api-roles` or `participant-api-subcamps`. To remind those who have not finished a deal, call
    `participant-api-deals`. To remind those who have not picked their programmes yet, call
    `programme-api-enrolments`: it lists every paid participant with the programmes they are enrolled in, and which
    picks in required blocks are missing is for the app to work out from the list.
-6. Load the images of programmes directly from the URLs in the list.
+7. Load the images of programmes directly from the URLs in the list.
 
 ## Versioning
 

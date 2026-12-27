@@ -57,6 +57,11 @@ readonly class ProgrammeApiProgrammeDTO
         ))]
         public bool $isOpen,
         #[OA\Property(schema: new OA\Schema(
+            description: 'True when the programme costs money for at least one role it is meant for. What it costs one'
+                . ' participant is only in the offers of that participant.',
+        ))]
+        public bool $isPaid,
+        #[OA\Property(schema: new OA\Schema(
             description: 'Participant roles the programme is meant for.',
             items: new OA\Schema(type: 'string', enum: [ParticipantRole::class]),
         ))]

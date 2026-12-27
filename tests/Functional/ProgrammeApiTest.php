@@ -174,6 +174,7 @@ class ProgrammeApiTest extends AppTestCase
             'end' => '2027-06-03T11:00:00+02:00',
             'isAutoenrolled' => true,
             'isOpen' => false,
+            'isPaid' => false,
             'targetRoles' => ['ist', 'guest'],
             'targetSubcamps' => [],
             'images' => [],

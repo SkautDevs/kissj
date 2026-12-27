@@ -142,6 +142,7 @@ use kissj\Programme\ProgrammeAdminController;
 use kissj\Programme\ProgrammeApiController;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Programme\ProgrammeOrderService;
 use kissj\Programme\ProgrammePricing;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSectionAdminController;
@@ -361,6 +362,7 @@ class Settings
             ProgrammePlaceService::class => autowire(),
             ProgrammeEnrolmentRepository::class => autowire(),
             ProgrammeEnrolmentService::class => autowire(),
+            ProgrammeOrderService::class => autowire(),
             ProgrammePricing::class => autowire(),
             ProgrammeRepository::class => autowire(),
             ProgrammeSectionAdminController::class => autowire(),
