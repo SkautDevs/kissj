@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use Closure;
 use Dibi\DriverException;
 use kissj\Application\DateTimeUtils;
 use kissj\BankPayment\BankPayment;
@@ -32,8 +31,6 @@ use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Mailer\EventListener\MessageLoggerListener;
 use Tests\AppTestCase;
 
 class PaymentConfirmationTest extends AppTestCase
@@ -563,28 +560,6 @@ class PaymentConfirmationTest extends AppTestCase
     private function freshPaymentStatus(App $app, Event $event, Payment $payment): string
     {
         return $this->loadPayment($app, $event, $payment)->status->value;
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     * @param Closure(): mixed $send
-     * @return list<TemplatedEmail>
-     */
-    private function captureEmails(App $app, Closure $send): array
-    {
-        $messageLogger = new MessageLoggerListener();
-        $this->getService($app, EventDispatcherInterface::class)->addSubscriber($messageLogger);
-
-        $send();
-
-        $emails = [];
-        foreach ($messageLogger->getEvents()->getEvents() as $event) {
-            $message = $event->getMessage();
-            self::assertInstanceOf(TemplatedEmail::class, $message);
-            $emails[] = $message;
-        }
-
-        return $emails;
     }
 
     /**

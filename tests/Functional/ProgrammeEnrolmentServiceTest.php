@@ -6,6 +6,7 @@ namespace Tests\Functional;
 
 use kissj\Application\DateTimeUtils;
 use kissj\Event\EventRepository;
+use kissj\Order\OrderService;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
@@ -16,6 +17,7 @@ use kissj\Participant\Patrol\PatrolService;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Programme\ProgrammePricing;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeService;
@@ -77,6 +79,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, ProgrammeEnrolmentRepository::class),
             $participantRepository,
             $this->getService($app, UserRepository::class),
+            $this->getService($app, OrderService::class),
+            $this->getService($app, ProgrammePricing::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, LoggerInterface::class),
         );
@@ -619,6 +623,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, ProgrammeEnrolmentRepository::class),
             $this->getService($app, ParticipantRepository::class),
             $this->getService($app, UserRepository::class),
+            $this->getService($app, OrderService::class),
+            $this->getService($app, ProgrammePricing::class),
             $metrics,
             $this->getService($app, LoggerInterface::class),
         );
@@ -655,6 +661,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, ProgrammeEnrolmentRepository::class),
             $this->getService($app, ParticipantRepository::class),
             $this->getService($app, UserRepository::class),
+            $this->getService($app, OrderService::class),
+            $this->getService($app, ProgrammePricing::class),
             $metrics,
             $this->getService($app, LoggerInterface::class),
         );
@@ -1275,6 +1283,8 @@ class ProgrammeEnrolmentServiceTest extends AppTestCase
             $this->getService($app, ProgrammeEnrolmentRepository::class),
             $this->getService($app, ParticipantRepository::class),
             $this->getService($app, UserRepository::class),
+            $this->getService($app, OrderService::class),
+            $this->getService($app, ProgrammePricing::class),
             $metrics,
             $this->getService($app, LoggerInterface::class),
         );

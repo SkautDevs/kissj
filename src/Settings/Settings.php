@@ -86,6 +86,9 @@ use kissj\Middleware\TroopLeadersOnlyMiddleware;
 use kissj\Middleware\TroopParticipantsOnlyMiddleware;
 use kissj\Middleware\UserAuthenticationMiddleware;
 use kissj\Middleware\WebRefusalMiddleware;
+use kissj\Order\OrderService;
+use kissj\Order\ParticipantOrderLineRepository;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Orm\Mapper;
 use kissj\Participant\Admin\AdminEventController;
 use kissj\Participant\Admin\AdminJsonController;
@@ -139,6 +142,7 @@ use kissj\Programme\ProgrammeAdminController;
 use kissj\Programme\ProgrammeApiController;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Programme\ProgrammePricing;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Programme\ProgrammeSectionAdminController;
 use kissj\Programme\ProgrammeSectionRepository;
@@ -320,12 +324,15 @@ class Settings
             MonologContextMiddleware::class => autowire(),
             NonLoggedOnlyMiddleware::class => autowire(),
             OpenStatusOnlyMiddleware::class => autowire(),
+            OrderService::class => autowire(),
             OwnerTicketTransferAllowedOnlyMiddleware::class => autowire(),
             PaidCancelledStatusOnlyMiddleware::class => autowire(),
             PaidStatusOnlyMiddleware::class => autowire(),
             ParticipantApiController::class => autowire(),
             ParticipantController::class => autowire(),
             ParticipantFileService::class => autowire(),
+            ParticipantOrderLineRepository::class => autowire(),
+            ParticipantOrderRepository::class => autowire(),
             ParticipantRepository::class => autowire(),
             ParticipantService::class => autowire(),
             ParticipantStatisticsService::class => autowire(),
@@ -354,6 +361,7 @@ class Settings
             ProgrammePlaceService::class => autowire(),
             ProgrammeEnrolmentRepository::class => autowire(),
             ProgrammeEnrolmentService::class => autowire(),
+            ProgrammePricing::class => autowire(),
             ProgrammeRepository::class => autowire(),
             ProgrammeSectionAdminController::class => autowire(),
             ProgrammeSectionRepository::class => autowire(),

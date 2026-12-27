@@ -29,7 +29,7 @@ class CejApprovalPriceTest extends AppTestCase
 
         $reloadedIst = $this->getService($app, IstRepository::class)->get($ist->id);
         self::assertSame(UserStatus::Paid, $reloadedIst->getUserButNotNull()->status);
-        self::assertSame([], $this->getService($app, PaymentRepository::class)->findByParticipant($reloadedIst));
+        self::assertSame([], $this->getService($app, PaymentRepository::class)->findRegistrationPayments($reloadedIst));
     }
 
     public function testCzechiaContingentIstGetsCzechPayment(): void
@@ -45,7 +45,7 @@ class CejApprovalPriceTest extends AppTestCase
             ['3300 CZK'],
             array_map(
                 static fn (Payment $payment): string => $payment->price . ' ' . $payment->currency,
-                $this->getService($app, PaymentRepository::class)->findByParticipant($reloadedIst),
+                $this->getService($app, PaymentRepository::class)->findRegistrationPayments($reloadedIst),
             ),
         );
     }

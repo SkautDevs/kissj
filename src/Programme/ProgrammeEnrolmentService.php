@@ -7,6 +7,10 @@ namespace kissj\Programme;
 use DateTimeInterface;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
+use kissj\Order\OrderLineData;
+use kissj\Order\OrderService;
+use kissj\Order\ParticipantOrder;
+use kissj\Order\Price;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Telemetry\MetricName;
@@ -23,15 +27,21 @@ readonly class ProgrammeEnrolmentService
         private ProgrammeEnrolmentRepository $programmeEnrolmentRepository,
         private ParticipantRepository $participantRepository,
         private UserRepository $userRepository,
+        private OrderService $orderService,
+        private ProgrammePricing $programmePricing,
         private Metrics $metrics,
         private LoggerInterface $logger,
     ) {
     }
 
-    public function enrol(Participant $participant, int $programmeId): void
+    public function enrol(Participant $participant, int $programmeId, ?int $confirmedPrice = null): void
     {
-        $refusal = $this->programmeRepository->transactional(
-            function () use ($participant, $programmeId): ?ProgrammeEnrolmentRefusal {
+        $outcome = $this->programmeRepository->transactional(
+            function () use (
+                $participant,
+                $programmeId,
+                $confirmedPrice,
+            ): ParticipantOrder|ProgrammeEnrolmentRefusal|null {
                 $this->participantRepository->lock($participant);
 
                 $lockedProgramme = $this->programmeRepository->findWithLock($programmeId);
@@ -52,22 +62,20 @@ readonly class ProgrammeEnrolmentService
                     return $programme;
                 }
 
+                $price = $this->programmePricing->getPrice($programme, $participant);
                 $refusal = $this->findOfferRefusal($programme, $participant)
-                    ?? $this->findPlaceRefusal($programme, $participant, []);
+                    ?? $this->findPlaceRefusal($programme, $participant, [])
+                    ?? $this->findPriceRefusal($price, $confirmedPrice);
                 if ($refusal !== null) {
                     return $refusal;
                 }
 
-                $this->programmeEnrolmentRepository->create($programme, $participant);
-
-                return null;
+                return $this->createEnrolment($programme, $participant, $price);
             },
         );
 
-        $this->countOutcome($participant, $refusal, MetricName::ProgrammesEnrolled);
-        if ($refusal !== null) {
-            throw new RefusalException($refusal);
-        }
+        $this->countOutcome($participant, $outcome, MetricName::ProgrammesEnrolled);
+        $this->concludeEnrolment($outcome);
 
         $this->logger->info(
             'Enrolled participant in programme',
@@ -99,6 +107,11 @@ readonly class ProgrammeEnrolmentService
                     return ProgrammeEnrolmentRefusal::NotEnrolled;
                 }
 
+                if ($this->orderService->isMoneyReceivedFor($enrolment)) {
+                    return ProgrammeEnrolmentRefusal::PaidLocked;
+                }
+
+                $this->orderService->releaseFor($enrolment);
                 $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
 
                 return null;
@@ -119,10 +132,19 @@ readonly class ProgrammeEnrolmentService
     /**
      * @param list<int> $withdrawFromIds
      */
-    public function swap(Participant $participant, int $programmeId, array $withdrawFromIds): void
-    {
-        $refusal = $this->programmeRepository->transactional(
-            function () use ($participant, $programmeId, $withdrawFromIds): ?ProgrammeEnrolmentRefusal {
+    public function swap(
+        Participant $participant,
+        int $programmeId,
+        array $withdrawFromIds,
+        ?int $confirmedPrice = null,
+    ): void {
+        $outcome = $this->programmeRepository->transactional(
+            function () use (
+                $participant,
+                $programmeId,
+                $withdrawFromIds,
+                $confirmedPrice,
+            ): ParticipantOrder|ProgrammeEnrolmentRefusal|null {
                 $this->participantRepository->lock($participant);
 
                 $refusal = $this->findSelfServiceRefusal(
@@ -157,27 +179,33 @@ readonly class ProgrammeEnrolmentService
                         return ProgrammeEnrolmentRefusal::NotEnrolled;
                     }
 
+                    if ($this->orderService->isMoneyReceivedFor($enrolment)) {
+                        return ProgrammeEnrolmentRefusal::PaidLocked;
+                    }
+
                     $enrolments[] = $enrolment;
                 }
 
-                $refusal = $this->findPlaceRefusal($target, $participant, $withdrawFromIds);
+                $price = $this->programmePricing->getPrice($target, $participant);
+                $refusal = $this->findPlaceRefusal($target, $participant, $withdrawFromIds)
+                    ?? $this->findPriceRefusal($price, $confirmedPrice);
                 if ($refusal !== null) {
                     return $refusal;
                 }
 
                 foreach ($enrolments as $enrolment) {
+                    $this->orderService->releaseFor($enrolment);
+                }
+                foreach ($enrolments as $enrolment) {
                     $this->programmeEnrolmentRepository->softDelete($enrolment, $now);
                 }
-                $this->programmeEnrolmentRepository->create($target, $participant);
 
-                return null;
+                return $this->createEnrolment($target, $participant, $price);
             },
         );
 
-        $this->countOutcome($participant, $refusal, MetricName::ProgrammesSwapped);
-        if ($refusal !== null) {
-            throw new RefusalException($refusal);
-        }
+        $this->countOutcome($participant, $outcome, MetricName::ProgrammesSwapped);
+        $this->concludeEnrolment($outcome);
 
         $this->logger->info(
             'Swapped programmes of participant',
@@ -191,8 +219,8 @@ readonly class ProgrammeEnrolmentService
 
     public function adminAssign(Programme $programme, Participant $participant): void
     {
-        $refusal = $this->programmeRepository->transactional(
-            function () use ($programme, $participant): ?ProgrammeEnrolmentRefusal {
+        $outcome = $this->programmeRepository->transactional(
+            function () use ($programme, $participant): ParticipantOrder|ProgrammeEnrolmentRefusal|null {
                 $this->participantRepository->lock($participant);
 
                 $user = $this->userRepository->get($participant->getUserButNotNull()->id);
@@ -214,15 +242,15 @@ readonly class ProgrammeEnrolmentService
                     return ProgrammeEnrolmentRefusal::AlreadyAssigned;
                 }
 
-                $this->programmeEnrolmentRepository->create($lockedProgramme, $participant);
-
-                return null;
+                return $this->createEnrolment(
+                    $lockedProgramme,
+                    $participant,
+                    $this->programmePricing->getPrice($lockedProgramme, $participant),
+                );
             },
         );
 
-        if ($refusal !== null) {
-            throw new RefusalException($refusal);
-        }
+        $this->concludeEnrolment($outcome);
 
         $this->logger->info(
             'Assigned participant to programme',
@@ -382,23 +410,49 @@ readonly class ProgrammeEnrolmentService
         return null;
     }
 
+    private function findPriceRefusal(Price $price, ?int $confirmedPrice): ?ProgrammeEnrolmentRefusal
+    {
+        return ($confirmedPrice ?? 0) === $price->getTotal() ? null : ProgrammeEnrolmentRefusal::PriceNotConfirmed;
+    }
+
+    private function createEnrolment(Programme $programme, Participant $participant, Price $price): ?ParticipantOrder
+    {
+        $enrolment = $this->programmeEnrolmentRepository->create($programme, $participant);
+        if ($price->isFree()) {
+            return null;
+        }
+
+        return $this->orderService->place($participant, [new OrderLineData($programme->name, $price, $enrolment)]);
+    }
+
+    private function concludeEnrolment(ParticipantOrder|ProgrammeEnrolmentRefusal|null $outcome): void
+    {
+        if ($outcome instanceof ProgrammeEnrolmentRefusal) {
+            throw new RefusalException($outcome);
+        }
+
+        if ($outcome !== null) {
+            $this->orderService->notifyPlaced($outcome);
+        }
+    }
+
     private function countOutcome(
         Participant $participant,
-        ?ProgrammeEnrolmentRefusal $refusal,
+        ParticipantOrder|ProgrammeEnrolmentRefusal|null $outcome,
         MetricName $successMetric,
     ): void {
         $attributes = ['event' => $participant->getUserButNotNull()->event->slug];
 
-        if ($refusal === null) {
-            $this->metrics->count($successMetric, 1, $attributes);
+        if ($outcome instanceof ProgrammeEnrolmentRefusal) {
+            $this->metrics->count(
+                MetricName::ProgrammesEnrolmentRefused,
+                1,
+                [...$attributes, 'error' => $outcome->value, 'action' => $successMetric->value],
+            );
 
             return;
         }
 
-        $this->metrics->count(
-            MetricName::ProgrammesEnrolmentRefused,
-            1,
-            [...$attributes, 'error' => $refusal->value, 'action' => $successMetric->value],
-        );
+        $this->metrics->count($successMetric, 1, $attributes);
     }
 }

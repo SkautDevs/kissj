@@ -4,6 +4,12 @@
     <h2>{{ 'dashboard.paymentAndTicket' | trans }}</h2>
     {% for payment in person.getPayments %}
         <div class="payment{% if payment.status.value == 'canceled' %} payment-cancelled{% endif %}">
+            {% if event.eventType.isPaidProgrammesAllowed %}
+                {{ 'dashboard.paymentFor' | trans }}: <b>{{ payment.isForOrder ? payment.purpose : 'dashboard.paymentForRegistration' | trans }}</b><br/>
+                {% if payment.isForOrder and payment.status.value == 'waiting' %}
+                    {{ 'dashboard.paymentDue' | trans }}: <b>{{ payment.due|date('d. m. Y') }}</b><br/>
+                {% endif %}
+            {% endif %}
             {{ 'dashboard.paymentStatusTitle' | trans }}: <b>
                 {{ ('dashboard.paymentStatus.' ~ payment.status.value)|trans }}
             </b><br/>

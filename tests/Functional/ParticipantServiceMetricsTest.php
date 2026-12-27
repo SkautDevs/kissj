@@ -7,6 +7,7 @@ namespace Tests\Functional;
 use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderService;
 use kissj\Participant\CancellationPolicy;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
@@ -57,7 +58,7 @@ class ParticipantServiceMetricsTest extends AppTestCase
 
         $user = $this->getService($app, UserRepository::class)->get($ist->getUserButNotNull()->id);
         self::assertSame('approved', $user->status->value);
-        self::assertCount(1, $this->getService($app, PaymentRepository::class)->findByParticipant($ist));
+        self::assertCount(1, $this->getService($app, PaymentRepository::class)->findRegistrationPayments($ist));
     }
 
     public function testApprovingTroopParticipantCountsApprovedWithRoleTp(): void
@@ -180,7 +181,7 @@ class ParticipantServiceMetricsTest extends AppTestCase
         $ist = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Closed);
         $this->getService($app, ParticipantService::class)->approveRegistration($ist);
 
-        return $this->getService($app, PaymentRepository::class)->findByParticipant($ist)[0];
+        return $this->getService($app, PaymentRepository::class)->findRegistrationPayments($ist)[0];
     }
 
     /**
@@ -194,6 +195,7 @@ class ParticipantServiceMetricsTest extends AppTestCase
             $this->getService($app, PaymentService::class),
             $this->getService($app, UserService::class),
             $this->getService($app, Mailer::class),
+            $this->getService($app, OrderService::class),
             $metrics,
             $this->getService($app, TshirtService::class),
             $this->getService($app, EventRepository::class),

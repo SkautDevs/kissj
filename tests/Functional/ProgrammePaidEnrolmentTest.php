@@ -1,0 +1,576 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Functional;
+
+use kissj\Application\DateTimeUtils;
+use kissj\BankPayment\BankPaymentRepository;
+use kissj\Event\Event;
+use kissj\Order\ParticipantOrder;
+use kissj\Participant\Participant;
+use kissj\Participant\ParticipantRepository;
+use kissj\Participant\ParticipantRole;
+use kissj\Participant\ParticipantService;
+use kissj\Participant\Patrol\PatrolLeader;
+use kissj\Participant\Patrol\PatrolParticipant;
+use kissj\Payment\PaymentService;
+use kissj\Programme\Programme;
+use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Programme\ProgrammeRepository;
+use kissj\User\UserStatus;
+use Monolog\Level;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Container\ContainerInterface;
+use RuntimeException;
+use Slim\App;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Mailer\Event\MessageEvent;
+use Tests\AppTestCase;
+
+class ProgrammePaidEnrolmentTest extends AppTestCase
+{
+    /**
+     * @param array<string, int> $prices
+     */
+    #[DataProvider('unconfirmedPriceProvider')]
+    public function testEnrolNeedsTheCurrentPriceConfirmed(array $prices, ?int $confirmedPrice): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', $prices);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+
+        $emails = $this->captureEmails($app, fn () => $this->assertRefusedWith(
+            'priceNotConfirmed',
+            fn () => $this->enrolmentService($app)->enrol($ist, $programme->id, $confirmedPrice),
+        ));
+
+        self::assertSame([], $emails);
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame([], $this->ordersOf($app, $event));
+        self::assertSame([], $this->getFreshParticipant($app, $ist)->getPayments());
+    }
+
+    /**
+     * @return array<string, array{array<string, int>, int|null}>
+     */
+    public static function unconfirmedPriceProvider(): array
+    {
+        return [
+            'no price' => [['ist' => 150], null],
+            'another price' => [['ist' => 150], 100],
+            'zero on a priced programme' => [['ist' => 150], 0],
+            'a price on a free programme' => [[], 150],
+        ];
+    }
+
+    public function testConfirmedPriceMakesAWaitingOrderAndHoldsThePlace(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150], 1);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $late = $this->createPaidIstOnEvent($app, $event, 'late buyer');
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->enrol($ist, $programme->id, 150),
+        );
+
+        $orders = $this->ordersOf($app, $event);
+        self::assertCount(1, $orders);
+        self::assertSame('waiting', $orders[0]->getStatus()->value);
+        self::assertSame('150', $orders[0]->payment->price);
+        self::assertSame('Lezení', $orders[0]->payment->purpose);
+        self::assertSame($ist->id, $orders[0]->participant->id);
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame('paid', $this->getFreshParticipant($app, $ist)->getUserButNotNull()->status->value);
+        self::assertCount(1, $emails);
+        self::assertSame($ist->getUserButNotNull()->email, $emails[0]->getTo()[0]->getAddress());
+        self::assertStringContainsString(
+            $orders[0]->payment->variableSymbol,
+            (string)$emails[0]->getHtmlBody(),
+        );
+
+        $this->assertRefusedWith(
+            'full',
+            fn () => $this->enrolmentService($app)->enrol($late, $programme->id, 150),
+        );
+        $this->assertRefusedWith('full', fn () => $this->enrolmentService($app)->enrol($late, $programme->id));
+        self::assertCount(1, $this->ordersOf($app, $event));
+    }
+
+    public function testPatrolLeaderPaysForThePatrolInOnePayment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['pl' => 200, 'pp' => 100]);
+        $leader = $this->createPatrolLeader($app, $event, 6);
+
+        $this->assertRefusedWith(
+            'priceNotConfirmed',
+            fn () => $this->enrolmentService($app)->enrol($leader, $programme->id, 200),
+        );
+        $this->enrolmentService($app)->enrol($leader, $programme->id, 800);
+
+        $payments = array_values($this->getFreshParticipant($app, $leader)->getPayments());
+        self::assertCount(1, $payments);
+        self::assertSame('800', $payments[0]->price);
+        self::assertSame('order', $payments[0]->kind->value);
+        self::assertSame('paid', $this->getFreshParticipant($app, $leader)->getUserButNotNull()->status->value);
+    }
+
+    public function testFreeProgrammeMakesNoOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $free = $this->createProgramme($app, $event, 'Zdarma', []);
+        $freeForIst = $this->createProgramme($app, $event, 'Pro IST zdarma', ['pl' => 200], start: '+40 days');
+        $ist = $this->createPaidIstOnEvent($app, $event, 'visitor');
+
+        $emails = $this->captureEmails($app, function () use ($app, $ist, $free, $freeForIst): void {
+            $this->enrolmentService($app)->enrol($ist, $free->id);
+            $this->enrolmentService($app)->enrol($ist, $freeForIst->id, 0);
+        });
+
+        self::assertSame([], $emails);
+        self::assertSame([$free->id, $freeForIst->id], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame([], $this->ordersOf($app, $event));
+    }
+
+    public function testOpenProgrammeWithAPriceMakesAnOrderOutsideTheWindow(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $open = $this->createProgramme($app, $event, 'Otevřená lanovka', ['ist' => 80], null);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'visitor');
+
+        $this->assertRefusedWith(
+            'priceNotConfirmed',
+            fn () => $this->enrolmentService($app)->enrol($ist, $open->id),
+        );
+        $this->enrolmentService($app)->enrol($ist, $open->id, 80);
+
+        self::assertSame(['waiting'], $this->orderStatuses($app, $event));
+        self::assertSame([$open->id], $this->enrolledProgrammeIds($app, $ist));
+
+        $this->enrolmentService($app)->withdraw($ist, $open->id);
+
+        self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testWithdrawFromAWaitingOrderCancelsIt(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+
+        $this->enrolmentService($app)->withdraw($ist, $programme->id);
+
+        $orders = $this->ordersOf($app, $event);
+        self::assertSame('cancelled', $orders[0]->getStatus()->value);
+        self::assertSame('canceled', $orders[0]->payment->status->value);
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame('paid', $this->getFreshParticipant($app, $ist)->getUserButNotNull()->status->value);
+    }
+
+    public function testWithdrawFromAPaidProgrammeIsLocked(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+        $this->payNewestOrder($app, $event);
+
+        $this->assertRefusedWith(
+            'paidLocked',
+            fn () => $this->enrolmentService($app)->withdraw($ist, $programme->id),
+        );
+
+        $orders = $this->ordersOf($app, $event);
+        self::assertSame('paid', $orders[0]->getStatus()->value);
+        self::assertTrue($orders[0]->isLive());
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame(
+            'Zaplacený program nelze odhlásit, napiš organizátorům.',
+            $this->translate($app, 'flash.warning.programmePaidLocked'),
+        );
+    }
+
+    #[DataProvider('unresolvedBankPaymentProvider')]
+    public function testMoneyThatReachedTheBankLocksTheProgramme(string $bankPaymentStatus): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $target = $this->createProgramme($app, $event, 'Zdarma', []);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+        $bankPaymentRepository = $this->getService($app, BankPaymentRepository::class);
+        $bankPayment = $this->createBankPayment($bankPaymentRepository, $event);
+        $bankPayment->variableSymbol = $this->ordersOf($app, $event)[0]->payment->variableSymbol;
+        $bankPayment->status = $bankPaymentStatus;
+        $bankPaymentRepository->persist($bankPayment);
+
+        $this->assertRefusedWith(
+            'paidLocked',
+            fn () => $this->enrolmentService($app)->withdraw($ist, $programme->id),
+        );
+        $this->assertRefusedWith(
+            'paidLocked',
+            fn () => $this->enrolmentService($app)->swap($ist, $target->id, [$programme->id]),
+        );
+
+        self::assertSame(['waiting'], $this->orderStatuses($app, $event));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+
+        $this->getService($app, PaymentService::class)->setBankPaymentUnrelated($bankPayment->id, $event);
+        $this->enrolmentService($app)->withdraw($ist, $programme->id);
+
+        self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unresolvedBankPaymentProvider(): array
+    {
+        return [
+            'not paired yet' => ['fresh'],
+            'left unknown' => ['unknown'],
+        ];
+    }
+
+    public function testLeavingAFreeProgrammeDoesNotAskTheBank(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $first = $this->createProgramme($app, $event, 'Zdarma', []);
+        $second = $this->createProgramme($app, $event, 'Taky zdarma', []);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'visitor');
+        $this->enrolmentService($app)->enrol($ist, $first->id);
+        $queries = $this->attachQueryCounter($app);
+
+        $this->enrolmentService($app)->swap($ist, $second->id, [$first->id]);
+        $this->enrolmentService($app)->withdraw($ist, $second->id);
+
+        self::assertNotSame([], $queries->getArrayCopy());
+        self::assertSame([], preg_grep('/bankpayment|bank_payment|variable_symbol/i', $queries->getArrayCopy()));
+    }
+
+    #[DataProvider('placingActionProvider')]
+    public function testFailedEmailDoesNotRefuseTheEnrolment(string $action): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $free = $this->createProgramme($app, $event, 'Zdarma', [], start: '+40 days');
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $free->id);
+        $this->getService($app, EventDispatcherInterface::class)->addListener(
+            MessageEvent::class,
+            static fn () => throw new RuntimeException('mail server is down'),
+        );
+        $this->expectLog(Level::Error, 'Failed to send an email about an order');
+
+        match ($action) {
+            'enrol' => $this->enrolmentService($app)->enrol($ist, $programme->id, 150),
+            'swap' => $this->enrolmentService($app)->swap($ist, $programme->id, [$free->id], 150),
+            default => $this->enrolmentService($app)->adminAssign($programme, $ist),
+        };
+
+        self::assertSame(['waiting'], $this->orderStatuses($app, $event));
+        self::assertContains($programme->id, $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame(
+            [$this->ordersOf($app, $event)[0]->id],
+            array_column($this->getLoggedContexts('Failed to send an email about an order'), 'orderId'),
+        );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function placingActionProvider(): array
+    {
+        return [
+            'enrol' => ['enrol'],
+            'swap' => ['swap'],
+            'admin assign' => ['assign'],
+        ];
+    }
+
+    public function testWithdrawWorksAfterAnAdminCancelledThePayment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+
+        $this->getService($app, ParticipantService::class)
+            ->cancelPayment($this->ordersOf($app, $event)[0]->payment, 'reason');
+
+        self::assertSame(['waived'], $this->orderStatuses($app, $event));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+
+        $this->enrolmentService($app)->withdraw($ist, $programme->id);
+
+        self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testSwapReplacesAWaitingOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $old = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $new = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $old->id, 150);
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->swap($ist, $new->id, [$old->id], 90),
+        );
+
+        self::assertCount(1, $emails);
+        self::assertStringContainsString('Lanovka', (string)$emails[0]->getHtmlBody());
+        self::assertSame(['waiting', 'cancelled'], $this->orderStatuses($app, $event));
+        self::assertSame('90', $this->ordersOf($app, $event)[0]->payment->price);
+        self::assertSame([$new->id], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testSwapFromAWaitingOrderIntoAFreeProgrammeCancelsThePayment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $old = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $free = $this->createProgramme($app, $event, 'Zdarma', []);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $old->id, 150);
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->swap($ist, $free->id, [$old->id]),
+        );
+
+        self::assertSame([], $emails);
+        self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
+        self::assertSame('canceled', $this->ordersOf($app, $event)[0]->payment->status->value);
+        self::assertSame([$free->id], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testSwapOutOfAPaidProgrammeIsRefused(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $waiting = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $paid = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90], start: '+31 days');
+        $target = $this->createProgramme($app, $event, 'Zdarma', []);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $waiting->id, 150);
+        $this->enrolmentService($app)->enrol($ist, $paid->id, 90);
+        $this->payNewestOrder($app, $event);
+
+        $this->assertRefusedWith(
+            'paidLocked',
+            fn () => $this->enrolmentService($app)->swap($ist, $target->id, [$waiting->id, $paid->id]),
+        );
+
+        self::assertSame(['paid', 'waiting'], $this->orderStatuses($app, $event));
+        self::assertSame([$waiting->id, $paid->id], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testSwapWithoutTheRightPriceKeepsTheOldOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $old = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $new = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90]);
+        $full = $this->createProgramme($app, $event, 'Plný program', ['ist' => 90], 0);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $old->id, 150);
+
+        $this->assertRefusedWith(
+            'priceNotConfirmed',
+            fn () => $this->enrolmentService($app)->swap($ist, $new->id, [$old->id]),
+        );
+        $this->assertRefusedWith(
+            'priceNotConfirmed',
+            fn () => $this->enrolmentService($app)->swap($ist, $new->id, [$old->id], 150),
+        );
+        $this->assertRefusedWith(
+            'full',
+            fn () => $this->enrolmentService($app)->swap($ist, $full->id, [$old->id]),
+        );
+
+        self::assertSame(['waiting'], $this->orderStatuses($app, $event));
+        self::assertSame([$old->id], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testAdminAssignMakesAnOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'assigned');
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->adminAssign($programme, $ist),
+        );
+
+        $orders = $this->ordersOf($app, $event);
+        self::assertCount(1, $orders);
+        self::assertSame('waiting', $orders[0]->getStatus()->value);
+        self::assertSame('150', $orders[0]->payment->price);
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+        self::assertCount(1, $emails);
+        self::assertSame($ist->getUserButNotNull()->email, $emails[0]->getTo()[0]->getAddress());
+        self::assertStringNotContainsString('Platíš za člena', (string)$emails[0]->getHtmlBody());
+    }
+
+    public function testAdminAssignToAFreeProgrammeMakesNoOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Pro IST zdarma', ['pl' => 200]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'assigned');
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->adminAssign($programme, $ist),
+        );
+
+        self::assertSame([], $emails);
+        self::assertSame([], $this->ordersOf($app, $event));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
+    }
+
+    public function testAdminAssignOfAPatrolMemberBillsTheLeader(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['pl' => 200, 'pp' => 100]);
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Bobek');
+        $leader = $member->patrolLeader;
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->enrolmentService($app)->adminAssign($programme, $member),
+        );
+
+        $orders = $this->ordersOf($app, $event);
+        self::assertCount(1, $orders);
+        self::assertSame($leader->id, $orders[0]->participant->id);
+        self::assertSame('100', $orders[0]->payment->price);
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $member));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $leader));
+        self::assertCount(1, $emails);
+        self::assertSame($leader->getUserButNotNull()->email, $emails[0]->getTo()[0]->getAddress());
+        self::assertStringContainsString(
+            'Platíš za člena: Member Of Patrol - Bobek.',
+            (string)$emails[0]->getHtmlBody(),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function prepareEvent(App $app): Event
+    {
+        $slug = $this->getNavigamusTestEvent($app)->slug;
+        $this->openProgrammeEnrolmentWindow($app, $slug);
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+
+        return $event;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function enrolmentService(App $app): ProgrammeEnrolmentService
+    {
+        return $this->getService($app, ProgrammeEnrolmentService::class);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<string> newest first
+     */
+    private function orderStatuses(App $app, Event $event): array
+    {
+        return array_map(
+            static fn (ParticipantOrder $order): string => $order->getStatus()->value,
+            $this->ordersOf($app, $event),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<int>
+     */
+    private function enrolledProgrammeIds(App $app, Participant $participant): array
+    {
+        return array_map(
+            static fn (Programme $programme): int => $programme->id,
+            $this->getService($app, ProgrammeRepository::class)->findActiveForParticipant($participant),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createPatrolLeader(App $app, Event $event, int $memberCount): Participant
+    {
+        $leader = $this->getFreshParticipant(
+            $app,
+            $this->createParticipantWithStatus($app, 'pl', $event, UserStatus::Paid),
+        );
+        self::assertInstanceOf(PatrolLeader::class, $leader);
+        for ($i = 0; $i < $memberCount; $i++) {
+            $member = new PatrolParticipant();
+            $member->patrolLeader = $leader;
+            $this->getService($app, ParticipantRepository::class)->persist($member);
+        }
+
+        return $this->getFreshParticipant($app, $leader);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param array<string, int> $prices
+     */
+    private function createProgramme(
+        App $app,
+        Event $event,
+        string $name,
+        array $prices,
+        ?int $capacity = 10,
+        string $start = '+30 days',
+    ): Programme {
+        $programme = new Programme();
+        $programme->name = $name;
+        $programme->description = 'description';
+        $programme->start = DateTimeUtils::getDateTime($start);
+        $programme->end = DateTimeUtils::getDateTime($start)->modify('+2 hours');
+        $programme->capacity = $capacity;
+        $programme->isAutoenrolled = false;
+        $programme->event = $event;
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
+        $programme->subcamps = [];
+        $programme->roles = ParticipantRole::all();
+        $programme->prices = $prices;
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        return $programme;
+    }
+}

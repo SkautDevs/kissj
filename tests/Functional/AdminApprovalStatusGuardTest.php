@@ -57,7 +57,7 @@ class AdminApprovalStatusGuardTest extends AppTestCase
         }
 
         self::assertSame('paid', $this->freshUser($app, $ist)->status->value);
-        self::assertSame([], $this->getService($app, PaymentRepository::class)->findByParticipant($ist));
+        self::assertSame([], $this->getService($app, PaymentRepository::class)->findRegistrationPayments($ist));
     }
 
     public function testApproveOfApprovedParticipantStillSaysAlreadyApproved(): void

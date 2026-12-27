@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Participant;
 
 use kissj\Application\DateTimeUtils;
+use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\ContentArbiterGuest;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
+use kissj\Order\OrderService;
+use kissj\Order\ParticipantOrderLineRepository;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\CancellationPolicy;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Guest\Guest;
@@ -21,6 +25,7 @@ use kissj\Payment\PaymentService;
 use kissj\Payment\QrCodeService;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
+use kissj\Programme\ProgrammePricing;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Telemetry\Metrics;
 use kissj\User\LoginTokenRepository;
@@ -168,6 +173,17 @@ class ParticipantServicePhoneTest extends TestCase
             new EntryCodeVisibility(),
         );
 
+        $orderService = new OrderService(
+            Mockery::mock(ParticipantOrderRepository::class),
+            Mockery::mock(ParticipantOrderLineRepository::class),
+            Mockery::mock(PaymentRepository::class),
+            Mockery::mock(PaymentService::class),
+            Mockery::mock(BankPaymentRepository::class),
+            $mailerMock,
+            $metrics,
+            Mockery::mock(LoggerInterface::class),
+        );
+
         return new ParticipantService(
             $participantRepository,
             Mockery::mock(TroopParticipantRepository::class),
@@ -180,6 +196,7 @@ class ParticipantServicePhoneTest extends TestCase
                 $metrics,
             ),
             $mailerMock,
+            $orderService,
             $metrics,
             new TshirtService(Mockery::mock(TranslatorInterface::class)),
             Mockery::mock(EventRepository::class),
@@ -189,6 +206,8 @@ class ParticipantServicePhoneTest extends TestCase
                 Mockery::mock(ProgrammeEnrolmentRepository::class),
                 Mockery::mock(ParticipantRepository::class),
                 Mockery::mock(UserRepository::class),
+                $orderService,
+                new ProgrammePricing(),
                 new Metrics(),
                 Mockery::mock(LoggerInterface::class),
             ),

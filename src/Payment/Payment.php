@@ -16,6 +16,7 @@ use kissj\Participant\Participant;
  * @property string                 $price
  * @property string                 $currency
  * @property PaymentStatus          $status m:passThru(statusFromString|statusToString)
+ * @property PaymentKind            $kind m:passThru(kindFromString|kindToString)
  * @property string                 $purpose
  * @property string                 $accountNumber
  * @property string                 $iban
@@ -32,6 +33,7 @@ class Payment extends EntityDatetime
     {
         parent::initDefaults();
         $this->status = PaymentStatus::Waiting;
+        $this->kind = PaymentKind::Registration;
     }
 
     public function statusFromString(string $status): PaymentStatus
@@ -42,6 +44,21 @@ class Payment extends EntityDatetime
     public function statusToString(PaymentStatus $status): string
     {
         return $status->value;
+    }
+
+    protected function kindFromString(string $kind): PaymentKind
+    {
+        return PaymentKind::from($kind);
+    }
+
+    protected function kindToString(PaymentKind $kind): string
+    {
+        return $kind->value;
+    }
+
+    public function isForOrder(): bool
+    {
+        return $this->kind === PaymentKind::Order;
     }
 
     public function getRemainingDays(): int

@@ -141,7 +141,7 @@ readonly class PaymentTransferService
 
     /**
      *  - Move the paid payment From To
-     *  - Cancel all waiting payments To (the ticket-transfer email covers it, no separate cancel email)
+     *  - Cancel all waiting registration payments To (the ticket-transfer email covers it, no separate cancel email)
      *  - Free the programme enrolments of From
      *  - Set From as open (his payment-transfer email is sent after commit)
      *  - Set To as paid (his ticket-transfer email carrying the entry QR code is sent after commit)
@@ -166,7 +166,7 @@ readonly class PaymentTransferService
 
         $transferredPayment = $this->handlePayments($participantFrom, $participantTo);
 
-        foreach ($participantTo->payment as $payment) {
+        foreach ($participantTo->getRegistrationPayments() as $payment) {
             if ($payment->status === PaymentStatus::Waiting) {
                 $this->paymentService->cancelPayment($payment, PaymentSource::Transfer);
             }

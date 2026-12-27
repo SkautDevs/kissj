@@ -62,6 +62,20 @@ class PaymentService
         return $payment;
     }
 
+    public function createAndPersistNewOrderPayment(
+        Participant $payer,
+        int $price,
+        string $purpose,
+        DateTimeImmutable $due,
+    ): Payment {
+        $payment = $this->createNewPayment($payer, $payer->getUserButNotNull()->event, $price, $purpose);
+        $payment->kind = PaymentKind::Order;
+        $payment->due = $due;
+        $this->paymentRepository->persist($payment);
+
+        return $payment;
+    }
+
     private function createNewPayment(
         Participant $participant,
         Event $event,
@@ -95,17 +109,26 @@ class PaymentService
             throw new RefusalException(PaymentRefusal::NotWaiting);
         }
 
+        if ($this->cancelWaitingPayment($payment, $source) === false) {
+            throw new RefusalException(PaymentRefusal::NotWaiting);
+        }
+    }
+
+    public function cancelWaitingPayment(Payment $payment, PaymentSource $source): bool
+    {
         $isClaimed = $this->paymentRepository->claimStatusChange(
             $payment,
             PaymentStatus::Waiting,
             PaymentStatus::Canceled,
         );
         if ($isClaimed === false) {
-            throw new RefusalException(PaymentRefusal::NotWaiting);
+            return false;
         }
 
         $this->paymentRepository->persist($payment);
         $this->metrics->count(MetricName::PaymentsCancelled, 1, ['source' => $source->value]);
+
+        return true;
     }
 
     public function cancelDuePayments(Event $event, int $limit = 5): PaymentResult
@@ -113,7 +136,7 @@ class PaymentService
         $duePayments = $this->paymentRepository->getDuePayments($event);
         $singleDuePayments = array_filter(
             $duePayments,
-            fn (Payment $payment) => count($payment->participant->payment) === 1,
+            fn (Payment $payment) => count($payment->participant->getRegistrationPayments()) === 1,
         );
         $deniedPaymentsCount = 0;
 
@@ -160,6 +183,10 @@ class PaymentService
             $this->paymentRepository->persist($payment);
         });
         $this->metrics->count(MetricName::PaymentsConfirmed, 1, ['source' => $source->value]);
+
+        if ($payment->isForOrder()) {
+            return PaymentResult::success($payment, 'flash.success.confirmPayment');
+        }
 
         $participant = $payment->participant;
         if ($this->paymentRepository->countWaitingPayments($participant) > 0) {

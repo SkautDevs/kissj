@@ -196,7 +196,7 @@ class TechnicalTeamDashboardTest extends AppTestCase
         $this->getService($app, ParticipantService::class)->approveRegistration($freshLeader);
 
         self::assertSame(UserStatus::Paid, $this->getFreshUser($user)->status);
-        self::assertSame([], $this->getService($app, PaymentRepository::class)->findByParticipant($freshLeader));
+        self::assertSame([], $this->getService($app, PaymentRepository::class)->findRegistrationPayments($freshLeader));
     }
 
     public function testRoleChangeBetweenIstAndTechnicalTeamLeaderSucceeds(): void

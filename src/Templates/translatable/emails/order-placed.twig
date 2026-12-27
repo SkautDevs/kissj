@@ -1,0 +1,24 @@
+{% extends "emails/_mail-layout.twig" %}
+
+{% block content %}
+    <p>{{ 'email.order-placed.placed' | trans({'%event.getReadableName%': event.getReadableName}) }}</p>
+    <ul>
+        {% for line in order.lines %}
+            {% set price = line.getPrice %}
+            <li>
+                {{ line.name }}: {{ price.getTotal }} {{ payment.currency }}
+                {% if price.memberCount > 0 %}
+                    ({{ 'email.order-placed.breakdown' | trans({'%payerPrice%': price.payerPrice, '%memberCount%': price.memberCount, '%memberPrice%': price.memberPrice, '%currency%': payment.currency}) }})
+                {% endif %}
+                {% if line.programmeEnrolment and line.programmeEnrolment.participant.id != order.participant.id %}
+                    {{ 'email.order-placed.forMember' | trans({'%name%': line.programmeEnrolment.participant.getFullName}) }}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+    <p>
+        <b>{{ 'email.order-placed.heldUntil' | trans({'%date%': payment.due|date('d. m. Y')}) }}</b>
+        {{ 'email.order-placed.afterDue' | trans }}
+    </p>
+{% include 'emails/_payment-details.twig' %}
+{% endblock %}

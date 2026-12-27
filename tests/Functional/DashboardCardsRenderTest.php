@@ -7,10 +7,13 @@ namespace Tests\Functional;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Troop\TroopLeaderRepository;
 use kissj\Participant\Troop\TroopParticipantRepository;
+use kissj\Payment\PaymentService;
+use kissj\Payment\PaymentStatus;
 use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserService;
@@ -100,6 +103,81 @@ class DashboardCardsRenderTest extends AppTestCase
 
         self::assertSame(0, $this->countNodes($xpath, self::TL_TIE_FORM));
         self::assertSame(0, $this->countNodes($xpath, self::LOCK_LINK));
+    }
+
+    public function testEveryPaymentSaysWhatItIsFor(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $participant = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '450', participant: $participant);
+        $paymentService = $this->getService($app, PaymentService::class);
+        $paymentService->createAndPersistNewCustomPayment($participant, 300, 'sleva pro Jana');
+        $paymentService->createAndPersistNewOrderPayment(
+            $participant,
+            150,
+            'Climbing',
+            DateTimeUtils::getDateTime('+3 days'),
+        );
+
+        $xpath = $this->requestDashboard($participant->getUserButNotNull(), $event);
+
+        $prices = [450 => 'Registrace', 300 => 'Registrace', 150 => 'Climbing'];
+        foreach ($prices as $price => $purpose) {
+            $payment = $this->single(
+                $xpath,
+                sprintf('//div[@id="dashboardPayment"]//div[@class="payment"][contains(., "%d Kč")]', $price),
+            );
+            self::assertStringContainsString('Účel platby: ' . $purpose, $payment->textContent);
+        }
+        self::assertSame(0, $this->countNodes($xpath, '//*[contains(text(), "sleva pro Jana")]'));
+    }
+
+    public function testOnlyAWaitingOrderSaysWhenItIsDue(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $participant = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->createFinancesPayment($app, $event, PaymentStatus::Waiting, '450', participant: $participant);
+        $paymentService = $this->getService($app, PaymentService::class);
+        $due = DateTimeUtils::getDateTime('2099-06-05 10:00');
+        $paymentService->confirmPayment(
+            $paymentService->createAndPersistNewOrderPayment($participant, 200, 'Rafting', $due),
+        );
+        $paymentService->createAndPersistNewOrderPayment($participant, 150, 'Climbing', $due);
+
+        $xpath = $this->requestDashboard($participant->getUserButNotNull(), $event);
+
+        $card = $this->single($xpath, '//div[@id="dashboardPayment"]')->textContent;
+        self::assertSame(1, substr_count($card, 'Zaplatit do'));
+        self::assertStringContainsString(
+            'Zaplatit do: 05. 06. 2099',
+            $this->single(
+                $xpath,
+                '//div[@id="dashboardPayment"]//div[@class="payment"][contains(., "150 Kč")]',
+            )->textContent,
+        );
+    }
+
+    public function testPaymentsHaveNoPurposeWithoutPaidProgrammes(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'default', 'default-without-purpose');
+        $participant = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '450', participant: $participant);
+        $this->getService($app, PaymentService::class)->createAndPersistNewOrderPayment(
+            $participant,
+            150,
+            'Climbing',
+            DateTimeUtils::getDateTime('+3 days'),
+        );
+
+        $xpath = $this->requestDashboard($participant->getUserButNotNull(), $event);
+
+        $card = $this->single($xpath, '//div[@id="dashboardPayment"]')->textContent;
+        self::assertStringContainsString('450 Kč', $card);
+        self::assertStringNotContainsString('Účel platby', $card);
+        self::assertStringNotContainsString('Zaplatit do', $card);
     }
 
     private function assertInDataCard(DOMXPath $xpath, DOMElement $element): void

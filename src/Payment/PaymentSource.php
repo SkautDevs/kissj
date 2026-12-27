@@ -15,5 +15,8 @@ enum PaymentSource: string
     case ChangePrice = 'change_price';
     case Transfer = 'transfer';
 
+    case OrderExpired = 'order_expired';
+    case OrderReleased = 'order_released';
+
     case Unknown = 'unknown';
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Event\EventType;
 
+use DateTimeImmutable;
+use DateTimeInterface;
 use kissj\Application\StringUtils;
 use kissj\Event\AbstractContentArbiter;
 use kissj\Event\ContentArbiter\ContentArbiterItem;
@@ -388,6 +390,20 @@ abstract class EventType
     public function isPaidProgrammesAllowed(): bool
     {
         return false;
+    }
+
+    public function calculateOrderDueDate(
+        DateTimeImmutable $now,
+        ?DateTimeInterface $earliestProgrammeStart,
+        DateTimeInterface $eventEnd,
+    ): DateTimeImmutable {
+        $dueDate = $now->modify('+7 days');
+        $latestDueDate = $earliestProgrammeStart ?? $eventEnd;
+        if ($latestDueDate <= $now || $latestDueDate >= $dueDate) {
+            return $dueDate;
+        }
+
+        return DateTimeImmutable::createFromInterface($latestDueDate);
     }
 
     public function isLoginEmailAllowed(): bool

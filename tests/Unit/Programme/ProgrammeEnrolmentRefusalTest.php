@@ -27,6 +27,13 @@ class ProgrammeEnrolmentRefusalTest extends TestCase
         yield 'notEnrolled' => ['notEnrolled', 'flash.warning.programmeNotEnrolled', 'warning', 400];
         yield 'conflict' => ['conflict', 'flash.warning.programmeConflict', 'warning', 400];
         yield 'full' => ['full', 'flash.warning.programmeFull', 'warning', 400];
+        yield 'priceNotConfirmed' => [
+            'priceNotConfirmed',
+            'flash.warning.programmePriceNotConfirmed',
+            'warning',
+            400,
+        ];
+        yield 'paidLocked' => ['paidLocked', 'flash.warning.programmePaidLocked', 'warning', 400];
         yield 'autoenrolledNoAssign' => [
             'autoenrolledNoAssign',
             'flash.warning.programmeAutoenrolledNoAssign',
@@ -55,7 +62,7 @@ class ProgrammeEnrolmentRefusalTest extends TestCase
 
     public function testEveryReasonIsListed(): void
     {
-        self::assertCount(15, ProgrammeEnrolmentRefusal::cases());
+        self::assertCount(17, ProgrammeEnrolmentRefusal::cases());
     }
 
     #[DataProvider('localeProvider')]

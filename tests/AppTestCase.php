@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use ArrayObject;
+use Closure;
 use DateTimeInterface;
 use Dibi\Event as DibiEvent;
 use kissj\ApiClient\ApiClient;
@@ -25,6 +26,8 @@ use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Mailer\MailerSettings;
+use kissj\Order\ParticipantOrder;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Patrol\PatrolLeader;
@@ -35,6 +38,7 @@ use kissj\Participant\Troop\TroopLeader;
 use kissj\Participant\Troop\TroopParticipant;
 use kissj\Payment\Payment;
 use kissj\Payment\PaymentRepository;
+use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentStatus;
 use kissj\Programme\ProgrammeSection;
 use kissj\Programme\ProgrammeSectionRepository;
@@ -67,10 +71,12 @@ use Slim\Psr7\Request;
 use Slim\Psr7\Uri;
 use Slim\Routing\RouteContext;
 use Slim\Views\Twig;
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
+use Symfony\Component\Mailer\EventListener\MessageLoggerListener;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Tests\Support\FollowedRequest;
 use Tests\Support\OpenApiResponseValidation;
@@ -1137,6 +1143,23 @@ class AppTestCase extends TestCase
         return $section;
     }
 
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<ParticipantOrder> newest first
+     */
+    protected function ordersOf(App $app, Event $event): array
+    {
+        return $this->getService($app, ParticipantOrderRepository::class)->findForEvent($event);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function payNewestOrder(App $app, Event $event): void
+    {
+        $this->getService($app, PaymentService::class)->confirmPayment($this->ordersOf($app, $event)[0]->payment);
+    }
+
     protected function createBankPayment(
         BankPaymentRepository $repository,
         Event $event,
@@ -1173,6 +1196,28 @@ class AppTestCase extends TestCase
         );
 
         return $recipients;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param Closure(): mixed $send
+     * @return list<TemplatedEmail>
+     */
+    protected function captureEmails(App $app, Closure $send): array
+    {
+        $messageLogger = new MessageLoggerListener();
+        $this->getService($app, EventDispatcherInterface::class)->addSubscriber($messageLogger);
+
+        $send();
+
+        $emails = [];
+        foreach ($messageLogger->getEvents()->getEvents() as $event) {
+            $message = $event->getMessage();
+            self::assertInstanceOf(TemplatedEmail::class, $message);
+            $emails[] = $message;
+        }
+
+        return $emails;
     }
 
     /**

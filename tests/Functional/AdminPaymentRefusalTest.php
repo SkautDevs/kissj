@@ -122,7 +122,7 @@ class AdminPaymentRefusalTest extends AppTestCase
         $participant = $payment->participant;
         self::assertInstanceOf(Participant::class, $participant);
         $paymentRepository = $this->getService($app, PaymentRepository::class);
-        $paymentsBefore = count($paymentRepository->findByParticipant($participant));
+        $paymentsBefore = count($paymentRepository->findRegistrationPayments($participant));
 
         $this->assertRefusedWith(
             'notWaiting',
@@ -130,7 +130,7 @@ class AdminPaymentRefusalTest extends AppTestCase
         );
 
         self::assertSame('paid', $this->freshPaymentStatus($app, $event, $payment));
-        self::assertCount($paymentsBefore, $paymentRepository->findByParticipant($participant));
+        self::assertCount($paymentsBefore, $paymentRepository->findRegistrationPayments($participant));
     }
 
     /**

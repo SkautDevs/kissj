@@ -11,6 +11,9 @@ use kissj\Orm\Repository;
 use kissj\Participant\Participant;
 use LeanMapper\Fluent;
 
+/**
+ * @method Payment|null findWithLock(int $paymentId)
+ */
 class PaymentRepository extends Repository
 {
     public function getById(int $paymentId, Event $event): Payment
@@ -83,29 +86,38 @@ class PaymentRepository extends Repository
 
         return array_filter(
             $waitingEventPayments,
-            fn (Payment $payment) => $payment->isPaymentOverdue(),
+            fn (Payment $payment) => $payment->isForOrder() === false && $payment->isPaymentOverdue(),
         );
     }
 
     /**
      * @return Payment[]
      */
-    public function findByParticipant(Participant $participant): array
+    public function findRegistrationPayments(Participant $participant): array
     {
         /** @var Payment[] $payments */
-        $payments = $this->findBy(['participant' => $participant]);
+        $payments = $this->findBy(['participant' => $participant, 'kind' => PaymentKind::Registration->value]);
 
         return $payments;
     }
 
     public function countWaitingPayments(Participant $participant): int
     {
-        return $this->countBy(['participant' => $participant, 'status' => PaymentStatus::Waiting->value]);
+        return $this->countRegistrationPayments($participant, PaymentStatus::Waiting);
     }
 
     public function countPaidPayments(Participant $participant): int
     {
-        return $this->countBy(['participant' => $participant, 'status' => PaymentStatus::Paid->value]);
+        return $this->countRegistrationPayments($participant, PaymentStatus::Paid);
+    }
+
+    private function countRegistrationPayments(Participant $participant, PaymentStatus $status): int
+    {
+        return $this->countBy([
+            'participant' => $participant,
+            'kind' => PaymentKind::Registration->value,
+            'status' => $status->value,
+        ]);
     }
 
     /**
@@ -114,6 +126,7 @@ class PaymentRepository extends Repository
     public function getNotCanceledEventPayments(Event $event): array
     {
         $qb = $this->createEventPaymentsFluent($event);
+        $qb->where('payment.kind = %s', PaymentKind::Registration);
         $qb->where('payment.status != %s', PaymentStatus::Canceled);
 
         /** @var list<Row> $rows */

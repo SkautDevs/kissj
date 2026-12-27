@@ -12,6 +12,7 @@ enum PaymentRefusal: string implements RefusalReason
     case AlreadyPaid = 'alreadyPaid';
     case AlreadyCancelled = 'alreadyCancelled';
     case NotWaiting = 'notWaiting';
+    case OrderPriceFixed = 'orderPriceFixed';
 
     public function code(): string
     {
@@ -24,6 +25,7 @@ enum PaymentRefusal: string implements RefusalReason
             self::AlreadyPaid => 'flash.warning.paymentAlreadyPaid',
             self::AlreadyCancelled => 'flash.warning.paymentAlreadyCanceled',
             self::NotWaiting => 'flash.warning.paymentNotWaiting',
+            self::OrderPriceFixed => 'flash.warning.orderPaymentPriceFixed',
         };
     }
 

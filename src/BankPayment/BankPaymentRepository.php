@@ -52,6 +52,16 @@ class BankPaymentRepository extends Repository
         );
     }
 
+    public function hasUnresolvedWithVariableSymbol(Event $event, string $variableSymbol): bool
+    {
+        $qb = $this->createFluent();
+        $qb->where('event_id = %i', $event->id);
+        $qb->where('variable_symbol = %s', $variableSymbol);
+        $qb->where('status IN %in', [BankPayment::STATUS_FRESH, BankPayment::STATUS_UNKNOWN]);
+
+        return $qb->fetch() !== null;
+    }
+
     public function getLastBankPaymentId(Event $event): ?string
     {
         $bankPayment = $this->findOneBy(

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
-use Closure;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Participant\Admin\PaymentTransferService;
@@ -15,8 +14,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Mailer\EventListener\MessageLoggerListener;
 use Tests\AppTestCase;
 
 /**
@@ -104,28 +101,6 @@ class EntryCodeEmailTest extends AppTestCase
         $this->initializeMailerSettings($app, $event);
 
         return $event;
-    }
-
-    /**
-     * @param App<ContainerInterface> $app
-     * @param Closure(): mixed $send
-     * @return list<TemplatedEmail>
-     */
-    private function captureEmails(App $app, Closure $send): array
-    {
-        $messageLogger = new MessageLoggerListener();
-        $this->getService($app, EventDispatcherInterface::class)->addSubscriber($messageLogger);
-
-        $send();
-
-        $emails = [];
-        foreach ($messageLogger->getEvents()->getEvents() as $event) {
-            $message = $event->getMessage();
-            self::assertInstanceOf(TemplatedEmail::class, $message);
-            $emails[] = $message;
-        }
-
-        return $emails;
     }
 
     private function assertCarriesEntryCode(bool $isCarried, TemplatedEmail $email): void

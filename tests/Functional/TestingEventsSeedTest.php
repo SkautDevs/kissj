@@ -163,7 +163,7 @@ class TestingEventsSeedTest extends AppTestCase
         // guest/ot payments price the discounted rate, not the event's default_price
         $paidGuest = $participantRepository->findOneBy(['email' => 'guest20@navigamus3027.test']);
         self::assertNotNull($paidGuest);
-        $guestPayments = $paymentRepository->findByParticipant($paidGuest);
+        $guestPayments = $paymentRepository->findRegistrationPayments($paidGuest);
         self::assertCount(1, $guestPayments);
         self::assertSame('500', $guestPayments[0]->price);
 
@@ -185,7 +185,7 @@ class TestingEventsSeedTest extends AppTestCase
 
         $paidIst = $participantRepository->findOneBy(['email' => 'ist20@korbo3026.test']);
         self::assertNotNull($paidIst);
-        $payments = $paymentRepository->findByParticipant($paidIst);
+        $payments = $paymentRepository->findRegistrationPayments($paidIst);
         self::assertCount(1, $payments);
         self::assertSame(PaymentStatus::Paid, $payments[0]->status);
 
@@ -198,7 +198,7 @@ class TestingEventsSeedTest extends AppTestCase
         // re-run must not duplicate payments for an already-seeded participant
         $paidIstAfterRerun = $participantRepository->findOneBy(['email' => 'ist20@korbo3026.test']);
         self::assertNotNull($paidIstAfterRerun);
-        $paymentsAfterRerun = $paymentRepository->findByParticipant($paidIstAfterRerun);
+        $paymentsAfterRerun = $paymentRepository->findRegistrationPayments($paidIstAfterRerun);
         self::assertCount(1, $paymentsAfterRerun);
         self::assertSame(PaymentStatus::Paid, $paymentsAfterRerun[0]->status);
     }
@@ -274,7 +274,7 @@ class TestingEventsSeedTest extends AppTestCase
         // TPs reach paid via their leader's payment cascade - the app never creates a TP payment directly
         $obrokTp = $participantRepository->findOneBy(['email' => 'tp20@obrok3027.test']);
         self::assertNotNull($obrokTp);
-        self::assertCount(0, $paymentRepository->findByParticipant($obrokTp));
+        self::assertCount(0, $paymentRepository->findRegistrationPayments($obrokTp));
 
         $this->runSeed();
         self::assertSame(

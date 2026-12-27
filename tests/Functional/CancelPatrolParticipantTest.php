@@ -8,6 +8,7 @@ use ArrayObject;
 use kissj\Authorization\RefusalException;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderService;
 use kissj\Participant\CancellationPolicy;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
@@ -97,6 +98,7 @@ class CancelPatrolParticipantTest extends AppTestCase
             $this->getService($app, PaymentService::class),
             $userService,
             $this->getService($app, Mailer::class),
+            $this->getService($app, OrderService::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, TshirtService::class),
             $this->getService($app, EventRepository::class),

@@ -10,6 +10,7 @@ use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderService;
 use kissj\Participant\CancellationPolicy;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\Ist\IstRepository;
@@ -254,6 +255,7 @@ class ParticipantCloseRegistrationRaceTest extends AppTestCase
             $this->getService($app, PaymentService::class),
             $this->getService($app, UserService::class),
             $this->getService($app, Mailer::class),
+            $this->getService($app, OrderService::class),
             $metrics ?? $this->getService($app, Metrics::class),
             $this->getService($app, TshirtService::class),
             $eventRepository,

@@ -318,6 +318,17 @@ class Participant extends EntityDatetime
         return $this->payment;
     }
 
+    /**
+     * @return list<Payment>
+     */
+    public function getRegistrationPayments(): array
+    {
+        return array_values(array_filter(
+            $this->getPayments(),
+            fn (Payment $payment): bool => $payment->isForOrder() === false,
+        ));
+    }
+
     public function getFirstPaidPayment(): ?Payment
     {
         return $this->getAllPaidPayment()[0] ?? null;
@@ -329,7 +340,7 @@ class Participant extends EntityDatetime
     public function getAllPaidPayment(): array
     {
         return array_values(array_filter(
-            $this->getPayments(),
+            $this->getRegistrationPayments(),
             fn (Payment $payment): bool => $payment->status === PaymentStatus::Paid,
         ));
     }
@@ -350,16 +361,14 @@ class Participant extends EntityDatetime
      */
     public function getNoncanceledPayments(): array
     {
-        // TODO optimalize
-        return array_filter($this->payment, function (Payment $payment): bool {
+        return array_filter($this->getRegistrationPayments(), function (Payment $payment): bool {
             return $payment->status !== PaymentStatus::Canceled;
         });
     }
 
     public function countWaitingPayments(): int
     {
-        // TODO optimalize
-        return count(array_filter($this->payment, function (Payment $payment): bool {
+        return count(array_filter($this->getRegistrationPayments(), function (Payment $payment): bool {
             return $payment->status === PaymentStatus::Waiting;
         }));
     }
@@ -374,8 +383,7 @@ class Participant extends EntityDatetime
 
     public function countPaidPayments(): int
     {
-        // TODO optimalize
-        return count(array_filter($this->payment, function (Payment $payment): bool {
+        return count(array_filter($this->getRegistrationPayments(), function (Payment $payment): bool {
             return $payment->status === PaymentStatus::Paid;
         }));
     }

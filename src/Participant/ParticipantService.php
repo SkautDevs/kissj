@@ -12,6 +12,7 @@ use kissj\Event\ContentArbiter\ContentArbiterItemType;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
 use kissj\Participant\Patrol\PatrolsRoster;
@@ -42,6 +43,7 @@ readonly class ParticipantService
         private PaymentService $paymentService,
         private UserService $userService,
         private Mailer $mailer,
+        private OrderService $orderService,
         private Metrics $metrics,
         private TshirtService $tshirtService,
         private EventRepository $eventRepository,
@@ -464,6 +466,12 @@ readonly class ParticipantService
         PaymentSource $source = PaymentSource::Unknown,
     ): Payment {
         $this->paymentService->cancelPayment($payment, $source);
+        if ($payment->isForOrder()) {
+            $this->orderService->notifyPaymentCancelled($payment, $reason);
+
+            return $payment;
+        }
+
         $participant = $payment->participant;
         $isRegistrationFinished = false;
 
@@ -493,6 +501,10 @@ readonly class ParticipantService
 
     public function changePaymentPrice(Payment $oldPayment, int $newPrice, string $reason): Payment
     {
+        if ($oldPayment->isForOrder()) {
+            throw new RefusalException(PaymentRefusal::OrderPriceFixed);
+        }
+
         if ($oldPayment->status !== PaymentStatus::Waiting) {
             throw new RefusalException(PaymentRefusal::NotWaiting);
         }

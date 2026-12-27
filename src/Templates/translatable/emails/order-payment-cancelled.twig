@@ -1,0 +1,17 @@
+{% extends "emails/_mail-layout.twig" %}
+
+{% block content %}
+    <p>{{ 'email.order-payment-cancelled.cancelled' | trans({'%event.getReadableName%': event.getReadableName}) }}</p>
+    <p>
+        {{ 'email.order-payment-cancelled.order' | trans }}: {{ order.payment.purpose }}<br/>
+        {{ 'email.order-payment-cancelled.reason' | trans }}: {{ reason }}
+    </p>
+    <p>
+        <b>{{ 'email.order-payment-cancelled.dontPay' | trans }}</b>
+        {% if order.getMemberNames %}
+            {{ 'email.order-payment-cancelled.placeStaysMember' | trans({'%name%': order.getMemberNames|join(', ')}) }}
+        {% else %}
+            {{ 'email.order-payment-cancelled.placeStays' | trans }}
+        {% endif %}
+    </p>
+{% endblock %}

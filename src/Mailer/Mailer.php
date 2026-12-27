@@ -6,6 +6,7 @@ namespace kissj\Mailer;
 
 use kissj\Event\Event;
 use kissj\Event\EventType\Cej\EventTypeCej;
+use kissj\Order\ParticipantOrder;
 use kissj\Participant\Gender;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
@@ -147,6 +148,33 @@ readonly class Mailer
                 'reason' => $reason,
             ],
             participant: $participant,
+        );
+    }
+
+    public function sendOrderPaymentCancelled(ParticipantOrder $order, string $reason): void
+    {
+        $participant = $order->participant;
+        $this->sendMailFromTemplate(
+            $participant->getUserButNotNull()->email,
+            $this->translator->trans('email.order-payment-cancelled.subject'),
+            'order-payment-cancelled',
+            [
+                'order' => $order,
+                'reason' => $reason,
+            ],
+            participant: $participant,
+        );
+    }
+
+    public function sendOrderPlaced(ParticipantOrder $order): void
+    {
+        $payment = $order->payment;
+        $this->sendMailWithPayment(
+            $order->participant,
+            $payment,
+            'order-placed',
+            ['order' => $order],
+            $this->translator->trans('email.order-placed.subject', ['%date%' => $payment->due->format('d. m. Y')]),
         );
     }
 

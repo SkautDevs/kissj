@@ -7,6 +7,8 @@ namespace Tests\Unit\Orm;
 use kissj\BankPayment\BankPayment;
 use kissj\Deal\Deal;
 use kissj\Event\Event;
+use kissj\Order\ParticipantOrder;
+use kissj\Order\ParticipantOrderLine;
 use kissj\Orm\Mapper;
 use kissj\Participant\Guest\Guest;
 use kissj\Participant\Ist\Ist;
@@ -176,5 +178,13 @@ class MapperTest extends TestCase
         self::assertSame(ProgrammePlace::class, $mapper->getEntityClass('programme_place'));
         self::assertSame('programme_image', $mapper->getTable(ProgrammeImage::class));
         self::assertSame(ProgrammeImage::class, $mapper->getEntityClass('programme_image'));
+    }
+
+    public function testOrderTables(): void
+    {
+        self::assertSame('participant_order', $this->mapper->getTable(ParticipantOrder::class));
+        self::assertSame(ParticipantOrder::class, $this->mapper->getEntityClass('participant_order'));
+        self::assertSame('participant_order_line', $this->mapper->getTable(ParticipantOrderLine::class));
+        self::assertSame(ParticipantOrderLine::class, $this->mapper->getEntityClass('participant_order_line'));
     }
 }

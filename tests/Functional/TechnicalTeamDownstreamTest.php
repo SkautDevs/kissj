@@ -283,7 +283,7 @@ class TechnicalTeamDownstreamTest extends AppTestCase
 
         $translator = $this->getService($this->getTestApp(false), TranslatorInterface::class);
         self::assertContains($translator->trans('flash.warning.technicalTeamParticipantCannotHavePayment'), $flashes);
-        self::assertSame([], $this->getService($app, PaymentRepository::class)->findByParticipant($members[0]));
+        self::assertSame([], $this->getService($app, PaymentRepository::class)->findRegistrationPayments($members[0]));
     }
 
     public function testPaymentsAdminListsTechnicalTeamLeaders(): void
@@ -297,7 +297,7 @@ class TechnicalTeamDownstreamTest extends AppTestCase
 
         $this->getService($app, ParticipantService::class)->approveRegistration($freshLeader);
 
-        $payments = $this->getService($app, PaymentRepository::class)->findByParticipant($freshLeader);
+        $payments = $this->getService($app, PaymentRepository::class)->findRegistrationPayments($freshLeader);
         self::assertCount(1, $payments);
         self::assertSame('200', $payments[0]->price);
 

@@ -111,8 +111,8 @@ class AdminTroopManagementTest extends AppTestCase
         self::assertNull($demoted->subcamp);
         self::assertSame($promoted->id, $this->troopLeaderIdOf($app, $other));
         $payments = $this->getService($app, PaymentRepository::class);
-        self::assertSame([$leaderPayment->id], $this->paymentIdsOf($payments->findByParticipant($newLeader)));
-        self::assertSame([$promotedPayment->id], $this->paymentIdsOf($payments->findByParticipant($demoted)));
+        self::assertSame([$leaderPayment->id], $this->paymentIdsOf($payments->findRegistrationPayments($newLeader)));
+        self::assertSame([$promotedPayment->id], $this->paymentIdsOf($payments->findRegistrationPayments($demoted)));
     }
 
     public function testTieTogetherWithUnknownLeaderIsRefused(): void

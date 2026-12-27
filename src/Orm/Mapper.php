@@ -12,6 +12,8 @@ use kissj\Device\DevicePairing;
 use kissj\Device\DevicePairingAttempt;
 use kissj\Device\DeviceSession;
 use kissj\Event\Event;
+use kissj\Order\ParticipantOrder;
+use kissj\Order\ParticipantOrderLine;
 use kissj\Participant\Guest\Guest;
 use kissj\Participant\Ist\Ist;
 use kissj\Participant\OrganizingTeam\OrganizingTeam;
@@ -140,6 +142,12 @@ class Mapper implements IMapper
 
             case 'api_client':
                 return ApiClient::class;
+
+            case 'participant_order':
+                return ParticipantOrder::class;
+
+            case 'participant_order_line':
+                return ParticipantOrderLine::class;
 
             default:
                 throw new \UnexpectedValueException('Got unknown table name: ' . $table);

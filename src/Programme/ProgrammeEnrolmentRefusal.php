@@ -20,6 +20,8 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
     case NotEnrolled = 'notEnrolled';
     case Conflict = 'conflict';
     case Full = 'full';
+    case PriceNotConfirmed = 'priceNotConfirmed';
+    case PaidLocked = 'paidLocked';
     case AutoenrolledNoAssign = 'autoenrolledNoAssign';
     case CancelledNoAssign = 'cancelledNoAssign';
     case AlreadyAssigned = 'alreadyAssigned';
@@ -44,6 +46,8 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::NotEnrolled => 'flash.warning.programmeNotEnrolled',
             self::Conflict => 'flash.warning.programmeConflict',
             self::Full => 'flash.warning.programmeFull',
+            self::PriceNotConfirmed => 'flash.warning.programmePriceNotConfirmed',
+            self::PaidLocked => 'flash.warning.programmePaidLocked',
             self::AutoenrolledNoAssign => 'flash.warning.programmeAutoenrolledNoAssign',
             self::CancelledNoAssign => 'flash.warning.programmeCancelledNoAssign',
             self::AlreadyAssigned => 'flash.warning.programmeAlreadyAssigned',
@@ -65,6 +69,8 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::NotEnrolled,
             self::Conflict,
             self::Full,
+            self::PriceNotConfirmed,
+            self::PaidLocked,
             self::AutoenrolledNoAssign,
             self::CancelledNoAssign,
             self::AlreadyAssigned,
@@ -85,7 +91,9 @@ enum ProgrammeEnrolmentRefusal: string implements RefusalReason
             self::AlreadyEnrolled,
             self::NotEnrolled,
             self::Conflict,
-            self::Full => 400,
+            self::Full,
+            self::PriceNotConfirmed,
+            self::PaidLocked => 400,
             self::AutoenrolledNoAssign,
             self::CancelledNoAssign,
             self::AlreadyAssigned,

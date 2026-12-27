@@ -122,8 +122,8 @@ readonly class TroopService
             $troopLeader->troopParticipants,
             fn (TroopParticipant $tp) => $tp->id !== $troopParticipant->id,
         );
-        $oldLeaderPayments = $this->paymentRepository->findByParticipant($troopLeader);
-        $newLeaderPayments = $this->paymentRepository->findByParticipant($troopParticipant);
+        $oldLeaderPayments = $this->paymentRepository->findRegistrationPayments($troopLeader);
+        $newLeaderPayments = $this->paymentRepository->findRegistrationPayments($troopParticipant);
 
         $this->troopLeaderRepository->transactional(
             fn () => $this->executeSwap(
