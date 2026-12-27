@@ -8,6 +8,9 @@ use kissj\Authorization\CheckResult;
 use kissj\Authorization\Refusal;
 use kissj\Authorization\RefusalException;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderReleaseCause;
+use kissj\Order\OrderService;
+use kissj\Order\ReleasedOrder;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\Patrol\PatrolLeader;
@@ -34,6 +37,7 @@ readonly class PaymentTransferService
         private PaymentRepository $paymentRepository,
         private PaymentService $paymentService,
         private Mailer $mailer,
+        private OrderService $orderService,
         private LoggerInterface $logger,
         private Metrics $metrics,
         private ProgrammeEnrolmentService $programmeEnrolmentService,
@@ -117,10 +121,11 @@ readonly class PaymentTransferService
 
         // wrap in a transaction so any later abort (e.g. missing paid payment) rolls back the status claims,
         // never leaving a half-transferred giver/recipient pair;
-        $this->userRepository->transactional(
-            fn () => $this->transferPaymentAtomically($participantFrom, $participantTo),
+        $releasedOrders = $this->userRepository->transactional(
+            fn (): array => $this->transferPaymentAtomically($participantFrom, $participantTo),
         );
 
+        $this->orderService->notifyReleased($releasedOrders, OrderReleaseCause::TicketTransferred);
         $this->mailer->sendPaymentTransferedToYou($participantTo);
         $this->mailer->sendPaymentTransferedFromYou($participantFrom);
     }
@@ -142,12 +147,15 @@ readonly class PaymentTransferService
     /**
      *  - Move the paid payment From To
      *  - Cancel all waiting registration payments To (the ticket-transfer email covers it, no separate cancel email)
-     *  - Free the programme enrolments of From
+     *  - Move the paid programmes From To, with their orders
+     *  - Free the remaining programme enrolments of From (emails about their orders are sent after commit)
      *  - Set From as open (his payment-transfer email is sent after commit)
      *  - Set To as paid (his ticket-transfer email carrying the entry QR code is sent after commit)
      *  - Handle scarf correction on To
+     *
+     * @return list<ReleasedOrder>
      */
-    private function transferPaymentAtomically(Participant $participantFrom, Participant $participantTo): void
+    private function transferPaymentAtomically(Participant $participantFrom, Participant $participantTo): array
     {
         $userFrom = $participantFrom->getUserButNotNull();
         $userTo = $participantTo->getUserButNotNull();
@@ -162,7 +170,8 @@ readonly class PaymentTransferService
             $this->refuse($participantFrom, $participantTo, [PaymentTransferRefusal::RecipientNotApproved->code()]);
         }
 
-        $this->programmeEnrolmentService->freeAllProgrammes($participantFrom);
+        $this->programmeEnrolmentService->movePaidProgrammes($participantFrom, $participantTo);
+        $releasedOrders = $this->programmeEnrolmentService->freeAllProgrammes($participantFrom);
 
         $transferredPayment = $this->handlePayments($participantFrom, $participantTo);
 
@@ -216,6 +225,8 @@ readonly class PaymentTransferService
             'toUserId' => $userTo->id,
         ]);
         $this->metrics->count(MetricName::PaymentsTransferred, 1);
+
+        return $releasedOrders;
     }
 
     private function handlePayments(

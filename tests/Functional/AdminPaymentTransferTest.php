@@ -10,6 +10,7 @@ use kissj\Authorization\RefusalException;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderService;
 use kissj\Participant\Admin\AdminPaymentController;
 use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Ist\IstRepository;
@@ -27,6 +28,7 @@ use kissj\User\UserRepository;
 use kissj\User\UserService;
 use kissj\User\UserStatus;
 use Monolog\Level;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -172,6 +174,7 @@ class AdminPaymentTransferTest extends AppTestCase
             $this->getService($app, PaymentRepository::class),
             $this->getService($app, PaymentService::class),
             $this->getService($app, Mailer::class),
+            $this->getService($app, OrderService::class),
             $this->getService($app, LoggerInterface::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, ProgrammeEnrolmentService::class),
@@ -215,6 +218,7 @@ class AdminPaymentTransferTest extends AppTestCase
             $failingPaymentRepository,
             $paymentService,
             $this->getService($app, Mailer::class),
+            $this->getService($app, OrderService::class),
             $this->getService($app, LoggerInterface::class),
             $this->getService($app, Metrics::class),
             $this->getService($app, ProgrammeEnrolmentService::class),
@@ -282,6 +286,34 @@ class AdminPaymentTransferTest extends AppTestCase
         self::assertSame(302, $response->getStatusCode());
         self::assertSame(UserStatus::Open, $userRepository->get($giver->id)->status);
         self::assertSame(UserStatus::Paid, $userRepository->get($recipient->id)->status);
+    }
+
+    #[DataProvider('paidProgrammesProvider')]
+    public function testTransferPageExplainsPaidProgrammesOnlyWhereTheyExist(string $eventType, int $expected): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, $eventType, 'transfer-page-' . $eventType);
+
+        $response = $this->loginAdminForEvent($app, $event)->handle($this->createRequest(
+            $this->urlFor($app, 'admin-show-transfer-payment', $event),
+        )->withQueryParams(['emailFrom' => 'from@example.com', 'emailTo' => 'to@example.com']));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($expected, substr_count(
+            (string)$response->getBody(),
+            $this->translate($app, 'transferPayment-admin.sellerPaidProgrammesInfo'),
+        ));
+    }
+
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function paidProgrammesProvider(): array
+    {
+        return [
+            'paid programmes allowed' => ['navigamus', 1],
+            'paid programmes not allowed' => ['default', 0],
+        ];
     }
 
     public function testTransferFreesProgrammeEnrolmentsOfSender(): void

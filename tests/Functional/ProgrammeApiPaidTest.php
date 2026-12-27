@@ -8,13 +8,16 @@ use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Order\OrderLineData;
 use kissj\Order\OrderService;
+use kissj\Order\ParticipantOrder;
 use kissj\Order\Price;
+use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
+use kissj\Payment\PaymentStatus;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
@@ -399,6 +402,90 @@ class ProgrammeApiPaidTest extends AppTestCase
         );
     }
 
+    public function testAPaidOrderIsListedToTheRecipientOfATicketAndNotToTheGiver(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $giverToken = $this->createToken($app, $giver);
+        $recipientToken = $this->createToken($app, $recipient);
+        $this->enrol($app, $programme, $giverToken, '{"confirmedPrice":150}');
+        $this->payNewestOrder($app, $event);
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        self::assertSame(
+            [['programmeId' => $programme->id, 'status' => 'paid', 'payment' => null]],
+            $this->readSession($app, $recipientToken)['orders'],
+        );
+        self::assertSame([], $this->readSession($app, $giverToken)['orders']);
+        $this->assertRefused('paidLocked', $this->post($app, $programme, 'withdraw', $recipientToken));
+    }
+
+    public function testAPaidOrderOfATransferredTicketReplacesTheExpiredOneOfTheRecipient(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150], '+43 days');
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $token = $this->createToken($app, $recipient);
+        $this->enrol($app, $programme, $this->createToken($app, $giver), '{"confirmedPrice":150}');
+        $this->payNewestOrder($app, $event);
+        $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $recipient);
+        $this->expireOrders($app, $event);
+        self::assertSame(
+            [['programmeId' => $programme->id, 'status' => 'expired', 'payment' => null]],
+            $this->readSession($app, $token)['orders'],
+        );
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        self::assertSame(
+            [['programmeId' => $programme->id, 'status' => 'paid', 'payment' => null]],
+            $this->readSession($app, $token)['orders'],
+        );
+
+        $this->getService($app, ProgrammeEnrolmentService::class)
+            ->adminRemove($programme, $this->getFreshParticipant($app, $recipient));
+
+        self::assertSame(
+            ['expired', 'toRefund'],
+            array_map(
+                static fn (ParticipantOrder $order): string => $order->getStatus()->value,
+                $this->ordersOf($app, $event),
+            ),
+        );
+        self::assertSame([], $this->readSession($app, $token)['orders']);
+    }
+
+    public function testAnExpiredOrderOfTheGiverStaysGoneAfterTheTicketIsTransferred(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150], '+43 days');
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $token = $this->createToken($app, $giver);
+        $this->enrol($app, $programme, $token, '{"confirmedPrice":150}');
+        $this->expireOrders($app, $event);
+        $this->enrol($app, $programme, $token, '{"confirmedPrice":150}');
+        $this->payNewestOrder($app, $event);
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        self::assertSame([], $this->readSession($app, $token)['orders']);
+        self::assertSame(
+            [['programmeId' => $programme->id, 'status' => 'paid', 'payment' => null]],
+            $this->readSession($app, $this->createToken($app, $recipient))['orders'],
+        );
+    }
+
     #[DataProvider('invalidConfirmedPrices')]
     public function testInvalidConfirmedPriceAnswersPlainText(string $confirmedPrice): void
     {
@@ -586,6 +673,17 @@ class ProgrammeApiPaidTest extends AppTestCase
     private function defineRequestGlobalsOfTwig(App $app): void
     {
         $app->handle($this->createApiRequest('/v3/programme/list', self::API_KEY));
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function transferTicket(App $app, Participant $giver, Participant $recipient): void
+    {
+        $this->getService($app, PaymentTransferService::class)->transferPayment(
+            $this->getFreshParticipant($app, $giver),
+            $this->getFreshParticipant($app, $recipient),
+        );
     }
 
     /**

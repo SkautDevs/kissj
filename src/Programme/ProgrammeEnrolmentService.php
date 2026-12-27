@@ -277,6 +277,42 @@ readonly class ProgrammeEnrolmentService
         $this->orderService->notifyReleased($freed->releasedOrders, OrderReleaseCause::RemovedByAdmin);
     }
 
+    public function movePaidProgrammes(Participant $from, Participant $to): void
+    {
+        $enrolmentCount = $this->programmeRepository->transactional(
+            function () use ($from, $to): int {
+                $this->programmeRepository->findWithLockInIdOrder(array_map(
+                    static fn (ProgrammeEnrolment $enrolment): int => $enrolment->programme->id,
+                    $this->programmeEnrolmentRepository->findActiveForParticipant($from),
+                ));
+
+                $enrolments = array_filter(
+                    $this->programmeEnrolmentRepository->findActiveForParticipant($from),
+                    fn (ProgrammeEnrolment $enrolment): bool => $this->isMovable($enrolment, $to),
+                );
+                foreach ($enrolments as $enrolment) {
+                    $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
+                    $this->orderService->moveTo(
+                        $enrolment,
+                        $this->programmeEnrolmentRepository->create($enrolment->programme, $to),
+                    );
+                }
+
+                return count($enrolments);
+            },
+        );
+        if ($enrolmentCount > 0) {
+            $this->logger->info(
+                'Moved paid programme enrolments to another participant',
+                [
+                    'fromParticipantId' => $from->id,
+                    'toParticipantId' => $to->id,
+                    'enrolmentCount' => $enrolmentCount,
+                ],
+            );
+        }
+    }
+
     /**
      * @return list<ReleasedOrder>
      */
@@ -405,6 +441,12 @@ readonly class ProgrammeEnrolmentService
     private function findPriceRefusal(Price $price, ?int $confirmedPrice): ?ProgrammeEnrolmentRefusal
     {
         return ($confirmedPrice ?? 0) === $price->getTotal() ? null : ProgrammeEnrolmentRefusal::PriceNotConfirmed;
+    }
+
+    private function isMovable(ProgrammeEnrolment $enrolment, Participant $to): bool
+    {
+        return $this->programmeEnrolmentRepository->findActive($enrolment->programme, $to) === null
+            && $this->orderService->isPaidFor($enrolment);
     }
 
     private function createEnrolment(Programme $programme, Participant $participant, Price $price): ?ParticipantOrder

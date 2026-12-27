@@ -19,9 +19,12 @@ use kissj\Participant\Patrol\PatrolService;
 use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
 use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
 use kissj\Participant\TechnicalTeam\TechnicalTeamService;
+use kissj\Payment\Payment;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentStatus;
 use kissj\Programme\Programme;
+use kissj\Programme\ProgrammeEnrolment;
+use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
 use kissj\User\UserStatus;
@@ -30,6 +33,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Slim\App;
+use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Tests\AppTestCase;
@@ -541,12 +545,38 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         self::assertSame('cancelled', $this->getFreshParticipant($app, $ist)->getUserButNotNull()->status->value);
     }
 
-    public function testTicketTransferReleasesTheOrdersOfTheGiver(): void
+    public function testTicketTransferMovesThePaidProgrammeOfATroopParticipant(): void
     {
         $app = $this->getTestApp();
         $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['tp' => 150]);
+        $leader = $this->createParticipantWithStatus($app, 'tl', $event, UserStatus::Paid);
+        $giver = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Paid);
+        $this->tieToTroop($app, $giver, $leader);
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $this->enrolmentService($app)->enrol($giver, $programme->id, 150);
+        $this->payNewestOrder($app, $event);
+        $recipient = $this->createParticipantWithStatus($app, 'tp', $event, UserStatus::Approved);
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        self::assertSame([], $this->enrolledProgrammeIds($app, $giver));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $recipient));
+        $order = $this->ordersOf($app, $event)[0];
+        self::assertSame('paid', $order->getStatus()->value);
+        self::assertSame($recipient->id, $order->participant->id);
+        self::assertSame($recipient->id, $order->payment->participant->id);
+    }
+
+    public function testTicketTransferMovesThePaidProgrammeAndFreesTheRest(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $enrolmentRepository = $this->getService($app, ProgrammeEnrolmentRepository::class);
         $paid = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
         $waiting = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90], start: '+31 days');
+        $free = $this->createProgramme($app, $event, 'Zdarma', [], start: '+32 days');
+        $waived = $this->createProgramme($app, $event, 'Prominutý', ['ist' => 70], start: '+33 days');
         $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
         $registrationPayment = $this->createFinancesPayment(
             $app,
@@ -558,26 +588,104 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
         $this->enrolmentService($app)->enrol($giver, $paid->id, 150);
         $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->enrol($giver, $waived->id, 70);
+        $this->getService($app, ParticipantService::class)
+            ->cancelPayment($this->ordersOf($app, $event)[0]->payment, 'reason');
         $this->enrolmentService($app)->enrol($giver, $waiting->id, 90);
+        $this->enrolmentService($app)->enrol($giver, $free->id);
+        self::assertSame(['waiting', 'waived', 'paid'], $this->orderStatuses($app, $event));
+        self::assertSame([1, 1, 1, 1], $this->takenSeats($app, $paid, $waiting, $free, $waived));
+        $giverEnrolment = $enrolmentRepository->findActive($paid, $giver);
+        self::assertNotNull($giverEnrolment);
+        $paid->prices = ['ist' => 999];
+        $this->getService($app, ProgrammeRepository::class)->persist($paid);
 
-        $this->getService($app, PaymentTransferService::class)->transferPayment(
-            $this->getFreshParticipant($app, $giver),
-            $this->getFreshParticipant($app, $recipient),
-        );
+        $emails = $this->captureEmails($app, fn () => $this->transferTicket($app, $giver, $recipient));
 
-        self::assertSame(['cancelled', 'toRefund'], $this->orderStatuses($app, $event));
         self::assertSame(
-            [$giver->id, $giver->id],
+            [
+                $event->readableName . ' - Objednávka zrušena',
+                $event->readableName . ' - Objednávka zrušena',
+                $event->readableName . ' - ' . $this->translate($app, 'email.payment-transfered-to-you.subject'),
+                $event->readableName . ' - ' . $this->translate($app, 'email.payment-transfered-from-you.subject'),
+            ],
+            array_map(static fn (TemplatedEmail $email): ?string => $email->getSubject(), $emails),
+        );
+        self::assertNotNull($this->fetchDeletedAt($app, 'programme_enrolment', $giverEnrolment->id));
+        self::assertSame(
+            [$recipient->id],
             array_map(
-                static fn (ParticipantOrder $order): int => $order->participant->id,
-                $this->ordersOf($app, $event),
+                static fn (ProgrammeEnrolment $enrolment): int => $enrolment->participant->id,
+                $enrolmentRepository->findActiveForProgramme($paid),
             ),
         );
+        self::assertSame([$paid->id], $this->enrolledProgrammeIds($app, $recipient));
         self::assertSame([], $this->enrolledProgrammeIds($app, $giver));
-        self::assertSame([], $this->enrolledProgrammeIds($app, $recipient));
-        $recipientPayments = array_values($this->getFreshParticipant($app, $recipient)->getPayments());
-        self::assertCount(1, $recipientPayments);
-        self::assertSame($registrationPayment->id, $recipientPayments[0]->id);
+        self::assertSame([1, 0, 0, 0], $this->takenSeats($app, $paid, $waiting, $free, $waived));
+        self::assertSame(
+            [['participantId' => $giver->id, 'enrolmentCount' => 3]],
+            $this->getLoggedContexts('Freed programme enrolments of participant'),
+        );
+        self::assertSame(['cancelled', 'cancelled', 'paid'], $this->orderStatuses($app, $event));
+        self::assertSame([$giver->id, $giver->id, $recipient->id], $this->orderPayerIds($app, $event));
+        $orders = $this->ordersOf($app, $event);
+        self::assertSame('canceled', $orders[0]->payment->status->value);
+        self::assertSame('canceled', $orders[1]->payment->status->value);
+        self::assertSame('paid', $orders[2]->payment->status->value);
+        self::assertSame('150', $orders[2]->payment->price);
+        self::assertSame(150, array_values($orders[2]->lines)[0]->payerPrice);
+        self::assertSame(
+            [$orders[1]->payment->id, $orders[0]->payment->id],
+            $this->paymentIdsOf($app, $giver),
+        );
+        self::assertSame(
+            [$registrationPayment->id, $orders[2]->payment->id],
+            $this->paymentIdsOf($app, $recipient),
+        );
+    }
+
+    public function testTicketTransferRefundsAProgrammeTheRecipientAlreadyHas(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $this->enrolmentService($app)->enrol($giver, $programme->id, 150);
+        $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->adminAssign($programme, $recipient);
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        self::assertSame(['waiting', 'toRefund'], $this->orderStatuses($app, $event));
+        self::assertSame([$recipient->id, $giver->id], $this->orderPayerIds($app, $event));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $recipient));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $giver));
+        self::assertSame([1], $this->takenSeats($app, $programme));
+    }
+
+    public function testRecipientOfATicketCannotWithdrawFromTheMovedProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $this->enrolmentService($app)->enrol($giver, $programme->id, 150);
+        $this->payNewestOrder($app, $event);
+
+        $this->transferTicket($app, $giver, $recipient);
+
+        $this->assertRefusedWith(
+            'paidLocked',
+            fn () => $this->enrolmentService($app)->withdraw(
+                $this->getFreshParticipant($app, $recipient),
+                $programme->id,
+            ),
+        );
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $recipient));
     }
 
     public function testDeletingPatrolMemberSettlesOrders(): void
@@ -657,6 +765,56 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         return array_map(
             static fn (Programme $programme): int => $programme->id,
             $this->getService($app, ProgrammeRepository::class)->findActiveForParticipant($participant),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<int> newest first
+     */
+    private function orderPayerIds(App $app, Event $event): array
+    {
+        return array_map(
+            static fn (ParticipantOrder $order): int => $order->participant->id,
+            $this->ordersOf($app, $event),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<int>
+     */
+    private function paymentIdsOf(App $app, Participant $participant): array
+    {
+        $ids = array_map(
+            static fn (Payment $payment): int => $payment->id,
+            array_values($this->getFreshParticipant($app, $participant)->getPayments()),
+        );
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<int>
+     */
+    private function takenSeats(App $app, Programme ...$programmes): array
+    {
+        return array_map(
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme(...),
+            array_values($programmes),
+        );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function transferTicket(App $app, Participant $giver, Participant $recipient): void
+    {
+        $this->getService($app, PaymentTransferService::class)->transferPayment(
+            $this->getFreshParticipant($app, $giver),
+            $this->getFreshParticipant($app, $recipient),
         );
     }
 

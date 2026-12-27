@@ -284,6 +284,25 @@ class OrderServiceTest extends AppTestCase
         ];
     }
 
+    public function testIsPaidForFollowsThePaymentOfTheLiveOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $order = $this->placeOrder($app, $event, $ist);
+        $enrolment = $this->enrolmentOf($order);
+
+        self::assertFalse($this->isPaidFor($app, $enrolment));
+        self::assertFalse($this->isPaidFor($app, $this->createEnrolment($app, $event, $ist, 'free')));
+
+        $payment = $this->getService($app, PaymentRepository::class)->getById($order->payment->id, $event);
+        $this->getService($app, PaymentService::class)->confirmPayment($payment);
+        self::assertTrue($this->isPaidFor($app, $enrolment));
+
+        $this->getService($app, OrderService::class)->releaseAll([$enrolment]);
+        self::assertFalse($this->isPaidFor($app, $enrolment));
+    }
+
     public function testOnlyOrderToRefundCanBeMarkedRefunded(): void
     {
         $app = $this->getTestApp();
@@ -552,6 +571,16 @@ class OrderServiceTest extends AppTestCase
     private function idsOf(array $orders): array
     {
         return array_map(static fn (ParticipantOrder $order): int => $order->id, $orders);
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function isPaidFor(App $app, ProgrammeEnrolment $enrolment): bool
+    {
+        return $this->getService($app, PaymentRepository::class)->transactional(
+            fn (): bool => $this->getService($app, OrderService::class)->isPaidFor($enrolment),
+        );
     }
 
     /**

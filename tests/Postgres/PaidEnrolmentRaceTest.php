@@ -9,7 +9,9 @@ use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Order\ParticipantOrder;
+use kissj\Order\ParticipantOrderLine;
 use kissj\Order\ParticipantOrderRepository;
+use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
@@ -19,6 +21,7 @@ use kissj\Payment\PaymentStatus;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
+use kissj\User\UserStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Slim\App;
@@ -73,6 +76,68 @@ class PaidEnrolmentRaceTest extends RaceTestCase
         self::assertSame('paid', $order->getStatus()->value);
         self::assertTrue($order->isLive());
         self::assertSame([$programmeId], $this->enrolledProgrammeIds($app, $istId));
+    }
+
+    public function testTransferBeforeTheConfirmationCancelsThePayment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programmeId = $this->createProgrammeId($app, $event);
+        $giverId = $this->createGiverId($app, $event);
+        $recipientId = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved)->id;
+        $paymentId = $this->enrol($app, $giverId, $programmeId)->payment->id;
+
+        $outcomes = $this->raceBehindRowLock(
+            $app,
+            'payment',
+            $paymentId,
+            $this->transferTicket($giverId, $recipientId),
+            $this->confirmPayment($paymentId),
+        );
+
+        self::assertTrue($outcomes[0]->isSuccess());
+        self::assertSame('notWaiting', $outcomes[1]->refusal);
+        $order = $this->getOrder($app);
+        self::assertSame('cancelled', $order->getStatus()->value);
+        self::assertSame('canceled', $order->payment->status->value);
+        self::assertSame($giverId, $order->participant->id);
+        self::assertSame([], $this->enrolledProgrammeIds($app, $giverId));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $recipientId));
+    }
+
+    public function testConfirmationBeforeTheTransferMovesThePaidProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programmeId = $this->createProgrammeId($app, $event);
+        $giverId = $this->createGiverId($app, $event);
+        $recipientId = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved)->id;
+        $paymentId = $this->enrol($app, $giverId, $programmeId)->payment->id;
+
+        $outcomes = $this->raceBehindRowLock(
+            $app,
+            'payment',
+            $paymentId,
+            $this->confirmPayment($paymentId),
+            $this->transferTicket($giverId, $recipientId),
+        );
+
+        self::assertTrue($outcomes[0]->isSuccess());
+        self::assertTrue($outcomes[1]->isSuccess());
+        $order = $this->getOrder($app);
+        self::assertSame('paid', $order->getStatus()->value);
+        self::assertTrue($order->isLive());
+        self::assertSame($recipientId, $order->participant->id);
+        self::assertSame($recipientId, $order->payment->participant->id);
+        self::assertSame(
+            [$recipientId],
+            array_map(
+                static fn (ParticipantOrderLine $line): ?int => $line->programmeEnrolment?->participant->id,
+                $order->lines,
+            ),
+        );
+        self::assertSame([], $this->enrolledProgrammeIds($app, $giverId));
+        self::assertSame([$programmeId], $this->enrolledProgrammeIds($app, $recipientId));
     }
 
     #[DataProvider('releasedOrderProvider')]
@@ -137,6 +202,23 @@ class PaidEnrolmentRaceTest extends RaceTestCase
         $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
 
         return $giver->id;
+    }
+
+    /**
+     * @return Closure(App<ContainerInterface>): null
+     */
+    private function transferTicket(int $giverId, int $recipientId): Closure
+    {
+        return function (App $app) use ($giverId, $recipientId): null {
+            $this->initializeMailerSettings($app, $this->event($app));
+            $participantRepository = $this->getService($app, ParticipantRepository::class);
+            $this->getService($app, PaymentTransferService::class)->transferPayment(
+                $participantRepository->getOneBy(['id' => $giverId]),
+                $participantRepository->getOneBy(['id' => $recipientId]),
+            );
+
+            return null;
+        };
     }
 
     /**

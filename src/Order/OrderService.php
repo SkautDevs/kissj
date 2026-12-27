@@ -115,6 +115,13 @@ readonly class OrderService
         $this->sendEmail($order, fn () => $this->mailer->sendOrderPaymentCancelled($order, $reason));
     }
 
+    public function isPaidFor(ProgrammeEnrolment $enrolment): bool
+    {
+        $order = $this->participantOrderRepository->findLiveForEnrolment($enrolment);
+
+        return $order !== null && $this->isPaid($order);
+    }
+
     public function isMoneyReceivedFor(ProgrammeEnrolment $enrolment): bool
     {
         $order = $this->participantOrderRepository->findLiveForEnrolment($enrolment);
@@ -141,6 +148,28 @@ readonly class OrderService
             array_map($this->release(...), $orders),
             static fn (?ReleasedOrder $releasedOrder): bool => $releasedOrder !== null,
         ));
+    }
+
+    public function moveTo(ProgrammeEnrolment $from, ProgrammeEnrolment $to): void
+    {
+        $order = $this->participantOrderRepository->findLiveForEnrolment($from)
+            ?? throw new LogicException('An enrolment without a live order has nothing to move');
+        $payer = $this->getPayer($to->participant);
+
+        $this->participantOrderRepository->transactional(function () use ($order, $from, $to, $payer): void {
+            foreach ($order->lines as $line) {
+                if ($line->programmeEnrolment?->id === $from->id) {
+                    $line->programmeEnrolment = $to;
+                    $this->participantOrderLineRepository->persist($line);
+                }
+            }
+            $order->payment->participant = $payer;
+            $this->paymentRepository->persist($order->payment);
+            $order->participant = $payer;
+            $this->participantOrderRepository->persist($order);
+        });
+
+        $this->logger->info('Moved order', ['orderId' => $order->id, 'participantId' => $payer->id]);
     }
 
     public function expireDue(Event $event, DateTimeImmutable $now): int

@@ -8,10 +8,12 @@ use DateTimeImmutable;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Order\ParticipantOrder;
+use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolService;
+use kissj\Payment\PaymentStatus;
 use kissj\Programme\Import\ProgrammeImportService;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeData;
@@ -176,6 +178,37 @@ class OrderReleasedEmailTest extends AppTestCase
         );
 
         $this->assertToldAboutTheSwitch($emails, $waiting, $paid);
+    }
+
+    public function testTicketTransferTellsTheGiverAboutOrdersThatDoNotMove(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $this->assignInState($app, $event, $this->createProgramme($app, $event, 'Lezení'), $giver, 'paid');
+        $this->assignInState($app, $event, $this->createProgramme($app, $event, 'Lanovka'), $giver, 'waiting');
+        $this->assignInState($app, $event, $this->createProgramme($app, $event, 'Rafty'), $giver, 'waived');
+
+        $emails = $this->orderEmailsIn($this->captureEmails(
+            $app,
+            fn () => $this->getService($app, PaymentTransferService::class)->transferPayment(
+                $this->getFreshParticipant($app, $giver),
+                $this->getFreshParticipant($app, $recipient),
+            ),
+        ));
+
+        $giverEmail = $giver->getUserButNotNull()->email;
+        self::assertSame([$giverEmail, $giverEmail], $this->recipientsOf($emails));
+        $waitingBody = $this->bodyOf($emails[0]);
+        self::assertStringContainsString('Tvůj lístek byl převeden na jiného účastníka.', $waitingBody);
+        self::assertStringContainsString('Lanovka', $waitingBody);
+        self::assertSame([self::DONT_PAY], $this->moneySentencesIn($waitingBody));
+        $waivedBody = $this->bodyOf($emails[1]);
+        self::assertStringContainsString('Tvůj lístek byl převeden na jiného účastníka.', $waivedBody);
+        self::assertStringContainsString('Rafty', $waivedBody);
+        self::assertSame([], $this->moneySentencesIn($waivedBody));
     }
 
     public function testCancelledRegistrationTellsThePerson(): void
@@ -365,6 +398,18 @@ class OrderReleasedEmailTest extends AppTestCase
                 ->cancelPayment($this->ordersOf($app, $event)[0]->payment, 'reason');
         }
         self::assertSame($state, $this->ordersOf($app, $event)[0]->getStatus()->value);
+    }
+
+    /**
+     * @param list<TemplatedEmail> $emails
+     * @return list<TemplatedEmail>
+     */
+    private function orderEmailsIn(array $emails): array
+    {
+        return array_values(array_filter(
+            $emails,
+            static fn (TemplatedEmail $email): bool => str_contains((string)$email->getSubject(), 'Objednávka'),
+        ));
     }
 
     /**

@@ -7,6 +7,9 @@
             <div>
                 <h2>{{ 'transferPayment-admin.seller' | trans }}</h2>
                 <p>{{ 'transferPayment-admin.sellerInfo' | trans }}</p>
+                {% if event.eventType.isPaidProgrammesAllowed %}
+                    <p>{{ 'transferPayment-admin.sellerPaidProgrammesInfo' | trans }}</p>
+                {% endif %}
                 {% if from %}
                     {{ include('widgets/details.twig', {person: from, ca: event.eventType.getContentArbiterIst}) }}
                     {{ 'detail.email' | trans }}: <b>{{ emailFrom }}</b>{% include 'widgets/copyEmail.twig' with {'email': emailFrom} %}<br/>
