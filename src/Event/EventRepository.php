@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kissj\Event;
 
+use Dibi\Row;
 use kissj\Application\DateTimeUtils;
 use kissj\Orm\Order;
 use kissj\Orm\Relation;
@@ -37,6 +38,29 @@ class EventRepository extends Repository
             'start_registration' => new Relation(DateTimeUtils::formatAtom(DateTimeUtils::getDateTime()), '<'),
             'end_day' => new Relation(DateTimeUtils::formatAtom(DateTimeUtils::getDateTime('-3 month')), '>'),
         ]);
+    }
+
+    /**
+     * @param list<int> $eventIds
+     * @return list<Event>
+     */
+    public function findByIds(array $eventIds): array
+    {
+        if ($eventIds === []) {
+            return [];
+        }
+
+        $qb = $this->createFluent();
+        $qb->where('id IN %in', $eventIds);
+        $qb->orderBy('id')->asc();
+
+        /** @var list<Row> $rows */
+        $rows = $qb->fetchAll();
+
+        /** @var array<int, Event> $events */
+        $events = $this->createEntities($rows);
+
+        return array_values($events);
     }
 
     /**

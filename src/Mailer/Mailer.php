@@ -6,7 +6,9 @@ namespace kissj\Mailer;
 
 use kissj\Event\Event;
 use kissj\Event\EventType\Cej\EventTypeCej;
+use kissj\Order\OrderReleaseCause;
 use kissj\Order\ParticipantOrder;
+use kissj\Order\ReleasedOrder;
 use kissj\Participant\Gender;
 use kissj\Participant\EntryCodeVisibility;
 use kissj\Participant\Participant;
@@ -175,6 +177,37 @@ readonly class Mailer
             'order-placed',
             ['order' => $order],
             $this->translator->trans('email.order-placed.subject', ['%date%' => $payment->due->format('d. m. Y')]),
+        );
+    }
+
+    public function sendOrderExpired(ParticipantOrder $order): void
+    {
+        $participant = $order->participant;
+        $this->sendMailFromTemplate(
+            $participant->getUserButNotNull()->email,
+            $this->translator->trans('email.order-expired.subject'),
+            'order-expired',
+            [
+                'order' => $order,
+            ],
+            participant: $participant,
+        );
+    }
+
+    public function sendOrderReleased(ReleasedOrder $releasedOrder, OrderReleaseCause $cause): void
+    {
+        $order = $releasedOrder->order;
+        $participant = $order->participant;
+        $this->sendMailFromTemplate(
+            $participant->getUserButNotNull()->email,
+            $this->translator->trans('email.order-released.subject'),
+            'order-released',
+            [
+                'order' => $order,
+                'causeKey' => $cause->translationKey($order->getMemberNames() !== []),
+                'statusBefore' => $releasedOrder->statusBefore->value,
+            ],
+            participant: $participant,
         );
     }
 

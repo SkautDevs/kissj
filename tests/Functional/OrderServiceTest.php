@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Functional;
 
+use Dibi\Event as DibiEvent;
 use kissj\Application\DateTimeUtils;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\Event;
 use kissj\Mailer\Mailer;
 use kissj\Order\OrderLineData;
+use kissj\Order\OrderReleaseCause;
 use kissj\Order\OrderService;
 use kissj\Order\ParticipantOrder;
 use kissj\Order\ParticipantOrderLine;
@@ -32,7 +34,9 @@ use kissj\Programme\ProgrammeEnrolmentRepository;
 use kissj\Programme\ProgrammePricing;
 use kissj\Programme\ProgrammeRepository;
 use kissj\Telemetry\Metrics;
+use LeanMapper\Connection;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
@@ -174,7 +178,7 @@ class OrderServiceTest extends AppTestCase
         $order = $this->placeOrder($app, $event, $ist);
         $enrolment = $this->enrolmentOf($order);
 
-        $this->getService($app, OrderService::class)->releaseFor($enrolment);
+        $this->getService($app, OrderService::class)->releaseAll([$enrolment]);
         $this->getService($app, ProgrammeEnrolmentRepository::class)
             ->softDelete($enrolment, DateTimeUtils::getDateTime());
 
@@ -194,7 +198,7 @@ class OrderServiceTest extends AppTestCase
         $paidOrder = $this->loadOrder($app, $event, $order);
         self::assertSame('paid', $paidOrder->getStatus()->value);
 
-        $this->getService($app, OrderService::class)->releaseFor($this->enrolmentOf($order));
+        $this->getService($app, OrderService::class)->releaseAll([$this->enrolmentOf($order)]);
 
         $freshOrder = $this->loadOrder($app, $event, $order);
         self::assertSame('toRefund', $freshOrder->getStatus()->value);
@@ -213,7 +217,7 @@ class OrderServiceTest extends AppTestCase
         self::assertSame('waived', $waivedOrder->getStatus()->value);
         self::assertTrue($waivedOrder->isLive());
 
-        $this->getService($app, OrderService::class)->releaseFor($this->enrolmentOf($order));
+        $this->getService($app, OrderService::class)->releaseAll([$this->enrolmentOf($order)]);
 
         $freshOrder = $this->loadOrder($app, $event, $order);
         self::assertSame('cancelled', $freshOrder->getStatus()->value);
@@ -227,14 +231,57 @@ class OrderServiceTest extends AppTestCase
         $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
         $orderService = $this->getService($app, OrderService::class);
         $order = $this->placeOrder($app, $event, $ist);
-        $orderService->releaseFor($this->enrolmentOf($order));
+        $orderService->releaseAll([$this->enrolmentOf($order)]);
         $cancelledAt = $this->loadOrder($app, $event, $order)->cancelledAt;
 
-        $orderService->releaseFor($this->enrolmentOf($order));
-        $orderService->releaseFor($this->createEnrolment($app, $event, $ist, 'free'));
+        $orderService->releaseAll([$this->enrolmentOf($order)]);
+        $orderService->releaseAll([$this->createEnrolment($app, $event, $ist, 'free')]);
 
         self::assertEquals($cancelledAt, $this->loadOrder($app, $event, $order)->cancelledAt);
         self::assertCount(1, $this->getFreshParticipant($app, $ist)->getPayments());
+    }
+
+    #[DataProvider('releasedOrderProvider')]
+    public function testOrderReleasedMeanwhileIsNotReleasedAgain(bool $isPaid, string $expectedStatus): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $order = $this->placeOrder($app, $event, $this->createPaidIstOnEvent($app, $event, 'buyer'));
+        if ($isPaid) {
+            $this->getService($app, PaymentService::class)->confirmPayment($order->payment);
+        }
+        $enrolment = $this->enrolmentOf($order);
+        $metrics = $this->createMock(Metrics::class);
+        $metrics->expects(self::never())->method('count');
+        $orderService = $this->createOrderService($app, $metrics);
+        $this->releaseWhenThePaymentIsLocked($app, $enrolment);
+        $queries = $this->attachQueryCounter($app);
+
+        $emails = $this->captureEmails($app, fn () => $orderService->notifyReleased(
+            $orderService->releaseAll([$enrolment]),
+            OrderReleaseCause::RemovedByAdmin,
+        ));
+
+        self::assertSame([], $emails);
+        $freshOrder = $this->loadOrder($app, $event, $order);
+        self::assertSame($expectedStatus, $freshOrder->getStatus()->value);
+        self::assertCount(1, $this->getLoggedContexts('Released order'));
+        self::assertCount(1, array_filter(
+            $queries->getArrayCopy(),
+            static fn (string $query): bool => preg_match('/^UPDATE .?participant_order\b/', $query) === 1,
+        ));
+    }
+
+    /**
+     * @return array<string, array{bool, string}>
+     */
+    public static function releasedOrderProvider(): array
+    {
+        return [
+            'waiting order' => [false, 'cancelled'],
+            'paid order' => [true, 'toRefund'],
+        ];
     }
 
     public function testEachChangeIsCounted(): void
@@ -251,7 +298,12 @@ class OrderServiceTest extends AppTestCase
         $loadedOrder = $this->loadOrder($app, $event, $order);
         $this->getService($app, PaymentService::class)->confirmPayment($loadedOrder->payment);
         $this->createOrderService($app, $this->expectOneCount('orders.released', $attributes))
-            ->releaseFor($this->enrolmentOf($loadedOrder));
+            ->releaseAll([$this->enrolmentOf($loadedOrder)]);
+
+        $this->initializeMailerSettings($app, $event);
+        $this->placeOrder($app, $event, $ist);
+        $this->createOrderService($app, $this->expectOneCount('orders.expired', $attributes))
+            ->expireDue($event, DateTimeUtils::getDateTime('+20 days'));
     }
 
     public function testPlacedEmailCarriesAmountAndSymbol(): void
@@ -310,6 +362,50 @@ class OrderServiceTest extends AppTestCase
         self::assertStringNotContainsString('×', (string)$emails[0]->getHtmlBody());
     }
 
+    public function testExpiredEmailSaysWhatWasReleased(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $order = $this->placeOrder($app, $event, $ist);
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->getService($app, Mailer::class)->sendOrderExpired($order),
+        );
+
+        self::assertCount(1, $emails);
+        self::assertSame($ist->getUserButNotNull()->email, $emails[0]->getTo()[0]->getAddress());
+        $body = (string)$emails[0]->getHtmlBody();
+        self::assertStringContainsString('Lezení', $body);
+        self::assertStringContainsString($this->translate($app, 'email.order-expired.dontPay'), $body);
+        self::assertStringNotContainsString($order->payment->variableSymbol, $body);
+    }
+
+    public function testExpiredEmailNamesTheMemberWhoLostThePlace(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Bobek');
+        $order = $this->placeOrder($app, $event, $member);
+
+        $emails = $this->captureEmails(
+            $app,
+            fn () => $this->getService($app, Mailer::class)->sendOrderExpired($order),
+        );
+
+        self::assertCount(1, $emails);
+        self::assertSame(
+            $member->patrolLeader->getUserButNotNull()->email,
+            $emails[0]->getTo()[0]->getAddress(),
+        );
+        $body = (string)$emails[0]->getHtmlBody();
+        self::assertStringContainsString('Uvolnili jsme místo člena Member Of Patrol - Bobek: Lezení', $body);
+        self::assertStringNotContainsString('tvoje místo', $body);
+    }
+
     public function testCancelledPaymentEmailNamesTheMemberWhoKeepsThePlace(): void
     {
         $app = $this->getTestApp();
@@ -351,7 +447,7 @@ class OrderServiceTest extends AppTestCase
         $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
         $repository = $this->getService($app, ParticipantOrderRepository::class);
         $released = $this->placeOrder($app, $event, $ist);
-        $this->getService($app, OrderService::class)->releaseFor($this->enrolmentOf($released));
+        $this->getService($app, OrderService::class)->releaseAll([$this->enrolmentOf($released)]);
         $first = $this->placeOrder($app, $event, $ist);
         $othersOrder = $this->placeOrder($app, $event, $this->createPaidIstOnEvent($app, $event, 'other buyer'));
 
@@ -416,6 +512,26 @@ class OrderServiceTest extends AppTestCase
     /**
      * @param App<ContainerInterface> $app
      */
+    private function releaseWhenThePaymentIsLocked(App $app, ProgrammeEnrolment $enrolment): void
+    {
+        $isReleased = false;
+        $this->getService($app, Connection::class)->onEvent[] = function (DibiEvent $dibiEvent) use (
+            $app,
+            $enrolment,
+            &$isReleased,
+        ): void {
+            if ($isReleased || preg_match('/^SELECT \* FROM .?payment.? WHERE id = /', $dibiEvent->sql) !== 1) {
+                return;
+            }
+
+            $isReleased = true;
+            self::assertCount(1, $this->getService($app, OrderService::class)->releaseAll([$enrolment]));
+        };
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
     private function createOrderService(App $app, Metrics $metrics): OrderService
     {
         return new OrderService(
@@ -424,6 +540,9 @@ class OrderServiceTest extends AppTestCase
             $this->getService($app, PaymentRepository::class),
             $this->getService($app, PaymentService::class),
             $this->getService($app, BankPaymentRepository::class),
+            $this->getService($app, ParticipantRepository::class),
+            $this->getService($app, ProgrammeRepository::class),
+            $this->getService($app, ProgrammeEnrolmentRepository::class),
             $this->getService($app, Mailer::class),
             $metrics,
             $this->getService($app, LoggerInterface::class),

@@ -1160,6 +1160,19 @@ class AppTestCase extends TestCase
         $this->getService($app, PaymentService::class)->confirmPayment($this->ordersOf($app, $event)[0]->payment);
     }
 
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function assertPaidAndNewerWaitingOrderSettled(App $app, Event $event): void
+    {
+        $orders = $this->ordersOf($app, $event);
+        self::assertCount(2, $orders);
+        self::assertSame('cancelled', $orders[0]->getStatus()->value);
+        self::assertSame('canceled', $orders[0]->payment->status->value);
+        self::assertSame('toRefund', $orders[1]->getStatus()->value);
+        self::assertSame('paid', $orders[1]->payment->status->value);
+    }
+
     protected function createBankPayment(
         BankPaymentRepository $repository,
         Event $event,

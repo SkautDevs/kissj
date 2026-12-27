@@ -1474,6 +1474,83 @@ class ProgrammeAdminTest extends AppTestCase
         );
     }
 
+    public function testDeleteConfirmationCountsThePaidOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $withPaid = $this->createPaidProgramme($app, $event);
+        $this->assignPayingIsts($app, $event, $withPaid, 1);
+        $this->payNewestOrder($app, $event);
+        $this->assignPayingIsts($app, $event, $withPaid, 1);
+        $this->payNewestOrder($app, $event);
+        $this->assignPayingIsts($app, $event, $withPaid, 1);
+        $withWaiting = $this->createPaidProgramme($app, $event);
+        $this->assignPayingIsts($app, $event, $withWaiting, 1);
+
+        $body = $this->fetchAsAdmin($app, $event, 'admin-programmes');
+
+        self::assertStringContainsString(
+            'smažou: 3. Počet zaplacených objednávek, za které bude potřeba vrátit peníze: 2."',
+            $this->extractOverviewCard($body, $withPaid),
+        );
+        self::assertStringNotContainsString('zaplacených', $this->extractOverviewCard($body, $withWaiting));
+    }
+
+    public function testEditFormAsksBeforePaidOrdersAreCancelledByAutoenrolment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $withPaid = $this->createPaidProgramme($app, $event);
+        $this->assignPayingIsts($app, $event, $withPaid, 1);
+        $this->payNewestOrder($app, $event);
+        $withWaiting = $this->createPaidProgramme($app, $event);
+        $this->assignPayingIsts($app, $event, $withWaiting, 1);
+
+        $body = $this->fetchAsAdmin($app, $event, 'admin-programme-edit', [
+            'programmeId' => (string)$withPaid->id,
+        ]);
+        $bodyWithoutPaid = $this->fetchAsAdmin($app, $event, 'admin-programme-edit', [
+            'programmeId' => (string)$withWaiting->id,
+        ]);
+
+        self::assertMatchesRegularExpression(
+            '~<input id="isAutoenrolled"[^>]*data-confirm="[^"]*zaplacených objednávek[^"]*: 1\."~u',
+            $body,
+        );
+        self::assertStringContainsString('/js/confirm-submit.js', $body);
+        self::assertStringNotContainsString('data-confirm', $bodyWithoutPaid);
+        self::assertStringNotContainsString('/js/confirm-submit.js', $bodyWithoutPaid);
+    }
+
+    public function testOverviewCountsPaidOrdersInOneQuery(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $this->initializeMailerSettings($app, $event);
+        $this->assignPayingIsts($app, $event, $this->createPaidProgramme($app, $event), 1);
+        $this->payNewestOrder($app, $event);
+        $queriesWithOneProgramme = $this->findOverviewQueriesAboutOrders($app, $event);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->assignPayingIsts($app, $event, $this->createPaidProgramme($app, $event), 1);
+            $this->payNewestOrder($app, $event);
+        }
+
+        self::assertCount(1, $queriesWithOneProgramme);
+        self::assertCount(1, $this->findOverviewQueriesAboutOrders($app, $event));
+    }
+
+    public function testOverviewWithoutPaidProgrammesDoesNotCountOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTypedTestEvent($app, 'default', 'default-overview-orders');
+        $this->createPaidProgramme($app, $event);
+
+        self::assertSame([], $this->findOverviewQueriesAboutOrders($app, $event));
+    }
+
     public function testEditFormRendersAsCardWithCurrentImage(): void
     {
         $app = $this->getTestApp();
@@ -1755,6 +1832,68 @@ class ProgrammeAdminTest extends AppTestCase
         $this->getService($app, ProgrammeEnrolmentService::class)->adminAssign($programme, $ist);
 
         return $ist;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createPaidProgramme(App $app, Event $event): Programme
+    {
+        $programme = new Programme();
+        $programme->name = 'Lezení';
+        $programme->description = 'description';
+        $programme->start = DateTimeUtils::getDateTime('+30 days');
+        $programme->end = DateTimeUtils::getDateTime('+30 days')->modify('+2 hours');
+        $programme->capacity = 10;
+        $programme->isAutoenrolled = false;
+        $programme->event = $event;
+        $programme->section = $this->createProgrammeSection($app->getContainer(), $event);
+        $programme->roles = ParticipantRole::all();
+        $programme->prices = ['ist' => 150, 'pp' => 100];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        return $programme;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assignPayingIsts(App $app, Event $event, Programme $programme, int $count): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $this->getService($app, ProgrammeEnrolmentService::class)
+                ->adminAssign($programme, $this->createPaidIstOnEvent($app, $event, 'payer'));
+        }
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @param array<string, string> $arguments
+     */
+    private function fetchAsAdmin(App $app, Event $event, string $routeName, array $arguments = []): string
+    {
+        $response = $this->loginAdminForEvent($app, $event)
+            ->handle($this->createRequest($this->urlFor($app, $routeName, $event, $arguments)));
+        self::assertSame(200, $response->getStatusCode());
+
+        return (string)$response->getBody();
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     * @return list<string>
+     */
+    private function findOverviewQueriesAboutOrders(App $app, Event $event): array
+    {
+        $adminApp = $this->loginAdminForEvent($app, $event);
+        $queries = $this->attachQueryCounter($adminApp);
+        $adminApp->handle($this->createRequest($this->urlFor($app, 'admin-programmes', $event)));
+        self::assertNotSame([], $queries->getArrayCopy());
+
+        return array_values(array_filter(
+            $queries->getArrayCopy(),
+            static fn (string $query): bool => str_contains($query, 'participant_order'),
+        ));
     }
 
     /**

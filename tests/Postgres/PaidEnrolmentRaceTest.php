@@ -12,11 +12,14 @@ use kissj\Order\ParticipantOrder;
 use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
+use kissj\Participant\ParticipantService;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentService;
+use kissj\Payment\PaymentStatus;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 
@@ -70,6 +73,106 @@ class PaidEnrolmentRaceTest extends RaceTestCase
         self::assertSame('paid', $order->getStatus()->value);
         self::assertTrue($order->isLive());
         self::assertSame([$programmeId], $this->enrolledProgrammeIds($app, $istId));
+    }
+
+    #[DataProvider('releasedOrderProvider')]
+    public function testCancelledRegistrationAndAdminRemovalReleaseTheOrderOnce(bool $isPaid, string $status): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programmeId = $this->createProgrammeId($app, $event);
+        $istId = $this->createPaidIstOnEvent($app, $event, 'buyer')->id;
+        $paymentId = $this->enrol($app, $istId, $programmeId)->payment->id;
+        if ($isPaid) {
+            $this->confirmPayment($paymentId)($app);
+        }
+
+        $outcomes = $this->raceBehindRowLock(
+            $app,
+            'payment',
+            $paymentId,
+            $this->cancelRegistration($istId),
+            $this->removeByAdmin($istId, $programmeId),
+        );
+
+        self::assertSame(
+            ['1', '0'],
+            array_map(static fn (WorkerOutcome $outcome): ?string => $outcome->value, $outcomes),
+        );
+        self::assertSame($status, $this->getOrder($app)->getStatus()->value);
+        self::assertSame([], $this->enrolledProgrammeIds($app, $istId));
+    }
+
+    /**
+     * @return array<string, array{bool, string}>
+     */
+    public static function releasedOrderProvider(): array
+    {
+        return [
+            'waiting order' => [false, 'cancelled'],
+            'paid order' => [true, 'toRefund'],
+        ];
+    }
+
+    public function testPaidOrdersAreCountedByProgramme(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programmeId = $this->createProgrammeId($app, $event);
+        $paymentId = $this->enrol($app, $this->createGiverId($app, $event), $programmeId)->payment->id;
+        $repository = $this->getService($app, ParticipantOrderRepository::class);
+        self::assertSame([], $repository->countPaidByProgramme($event));
+
+        $this->confirmPayment($paymentId)($app);
+
+        self::assertSame([$programmeId => 1], $repository->countPaidByProgramme($event));
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createGiverId(App $app, Event $event): int
+    {
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $this->createFinancesPayment($app, $event, PaymentStatus::Paid, '500', participant: $giver);
+
+        return $giver->id;
+    }
+
+    /**
+     * @return Closure(App<ContainerInterface>): string number of sent emails
+     */
+    private function cancelRegistration(int $participantId): Closure
+    {
+        return function (App $app) use ($participantId): string {
+            $this->initializeMailerSettings($app, $this->event($app));
+
+            return (string)count($this->captureEmails(
+                $app,
+                fn () => $this->getService($app, ParticipantService::class)->cancelParticipant(
+                    $this->getService($app, ParticipantRepository::class)->getOneBy(['id' => $participantId]),
+                ),
+            ));
+        };
+    }
+
+    /**
+     * @return Closure(App<ContainerInterface>): string number of sent emails
+     */
+    private function removeByAdmin(int $participantId, int $programmeId): Closure
+    {
+        return function (App $app) use ($participantId, $programmeId): string {
+            $event = $this->event($app);
+            $this->initializeMailerSettings($app, $event);
+
+            return (string)count($this->captureEmails(
+                $app,
+                fn () => $this->getService($app, ProgrammeEnrolmentService::class)->adminRemove(
+                    $this->getService($app, ProgrammeRepository::class)->getActiveById($programmeId, $event),
+                    $this->getService($app, ParticipantRepository::class)->getOneBy(['id' => $participantId]),
+                ),
+            ));
+        };
     }
 
     /**

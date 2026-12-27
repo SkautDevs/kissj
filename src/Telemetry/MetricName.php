@@ -11,6 +11,7 @@ enum MetricName: string
     case LoginTokensCreated = 'login_tokens.created';
     case LoginTokensExchanged = 'login_tokens.exchanged';
 
+    case OrdersExpired = 'orders.expired';
     case OrdersPlaced = 'orders.placed';
     case OrdersReleased = 'orders.released';
 

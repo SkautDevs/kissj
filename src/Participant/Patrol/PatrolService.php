@@ -6,6 +6,8 @@ namespace kissj\Participant\Patrol;
 
 use DateTimeInterface;
 use kissj\Application\DateTimeUtils;
+use kissj\Participant\ParticipantRepository;
+use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Skautis\SkautisMemberData;
 use kissj\User\User;
 
@@ -14,6 +16,8 @@ readonly class PatrolService
     public function __construct(
         private PatrolLeaderRepository $patrolLeaderRepository,
         private PatrolParticipantRepository $patrolParticipantRepository,
+        private ParticipantRepository $participantRepository,
+        private ProgrammeEnrolmentService $programmeEnrolmentService,
     ) {
     }
 
@@ -55,7 +59,13 @@ readonly class PatrolService
 
     public function deletePatrolParticipant(PatrolParticipant $patrolParticipant): void
     {
-        $this->patrolParticipantRepository->delete($patrolParticipant);
+        $this->participantRepository->transactional(
+            function () use ($patrolParticipant): void {
+                $this->participantRepository->lock($patrolParticipant);
+                $this->programmeEnrolmentService->freeAllProgrammes($patrolParticipant);
+                $this->patrolParticipantRepository->delete($patrolParticipant);
+            },
+        );
     }
 
     public function patrolParticipantBelongsPatrolLeader(

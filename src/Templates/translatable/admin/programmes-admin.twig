@@ -112,8 +112,10 @@
             </a>
             <br/>
             <br/>
+            {% set paidOrderCount = paidOrderCounts[programme.id] ?? 0 %}
             <form method="post" action="{{ url_for('admin-programme-delete', routeParams) }}"
-                  data-confirm="{{ 'programme.admin.deleteConfirm'|trans({'%count%': taken}) }}">
+                  data-confirm="{{ 'programme.admin.deleteConfirm'|trans({'%count%': taken}) }}
+                      {%- if paidOrderCount > 0 %} {{ 'programme.admin.deletePaidConfirm'|trans({'%count%': paidOrderCount}) }}{% endif %}">
                 <input type="submit" class="btn btn-small btn-grey" value="{{ 'programme.admin.delete'|trans }}">
             </form>
         </div>

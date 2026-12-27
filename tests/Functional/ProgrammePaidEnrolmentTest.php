@@ -8,13 +8,19 @@ use kissj\Application\DateTimeUtils;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\Event;
 use kissj\Order\ParticipantOrder;
+use kissj\Participant\Admin\PaymentTransferService;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Participant\ParticipantService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
+use kissj\Participant\Patrol\PatrolService;
+use kissj\Participant\TechnicalTeam\TechnicalTeamLeader;
+use kissj\Participant\TechnicalTeam\TechnicalTeamParticipant;
+use kissj\Participant\TechnicalTeam\TechnicalTeamService;
 use kissj\Payment\PaymentService;
+use kissj\Payment\PaymentStatus;
 use kissj\Programme\Programme;
 use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\Programme\ProgrammeRepository;
@@ -246,6 +252,23 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
             'not paired yet' => ['fresh'],
             'left unknown' => ['unknown'],
         ];
+    }
+
+    public function testAdminRemovesDespiteMoneyThatReachedTheBank(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+        $bankPaymentRepository = $this->getService($app, BankPaymentRepository::class);
+        $bankPayment = $this->createBankPayment($bankPaymentRepository, $event);
+        $bankPayment->variableSymbol = $this->ordersOf($app, $event)[0]->payment->variableSymbol;
+        $bankPaymentRepository->persist($bankPayment);
+
+        $this->enrolmentService($app)->adminRemove($programme, $ist);
+
+        self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
     }
 
     public function testLeavingAFreeProgrammeDoesNotAskTheBank(): void
@@ -481,6 +504,117 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         );
     }
 
+    public function testAdminRemoveReleasesTheOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $payer = $this->createPaidIstOnEvent($app, $event, 'payer');
+        $debtor = $this->createPaidIstOnEvent($app, $event, 'debtor');
+        $this->enrolmentService($app)->enrol($payer, $programme->id, 150);
+        $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->enrol($debtor, $programme->id, 150);
+
+        $this->enrolmentService($app)->adminRemove($programme, $payer);
+        $this->enrolmentService($app)->adminRemove($programme, $debtor);
+
+        self::assertSame(['cancelled', 'toRefund'], $this->orderStatuses($app, $event));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $payer));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $debtor));
+    }
+
+    public function testCancelledRegistrationReleasesEveryOrder(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $paid = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $waiting = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90], start: '+31 days');
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $this->enrolmentService($app)->enrol($ist, $paid->id, 150);
+        $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->enrol($ist, $waiting->id, 90);
+
+        $this->getService($app, ParticipantService::class)->cancelParticipant($ist);
+
+        self::assertSame(['cancelled', 'toRefund'], $this->orderStatuses($app, $event));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $ist));
+        self::assertSame('cancelled', $this->getFreshParticipant($app, $ist)->getUserButNotNull()->status->value);
+    }
+
+    public function testTicketTransferReleasesTheOrdersOfTheGiver(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $paid = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $waiting = $this->createProgramme($app, $event, 'Lanovka', ['ist' => 90], start: '+31 days');
+        $giver = $this->createPaidIstOnEvent($app, $event, 'giver');
+        $registrationPayment = $this->createFinancesPayment(
+            $app,
+            $event,
+            PaymentStatus::Paid,
+            '500',
+            participant: $giver,
+        );
+        $recipient = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Approved);
+        $this->enrolmentService($app)->enrol($giver, $paid->id, 150);
+        $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->enrol($giver, $waiting->id, 90);
+
+        $this->getService($app, PaymentTransferService::class)->transferPayment(
+            $this->getFreshParticipant($app, $giver),
+            $this->getFreshParticipant($app, $recipient),
+        );
+
+        self::assertSame(['cancelled', 'toRefund'], $this->orderStatuses($app, $event));
+        self::assertSame(
+            [$giver->id, $giver->id],
+            array_map(
+                static fn (ParticipantOrder $order): int => $order->participant->id,
+                $this->ordersOf($app, $event),
+            ),
+        );
+        self::assertSame([], $this->enrolledProgrammeIds($app, $giver));
+        self::assertSame([], $this->enrolledProgrammeIds($app, $recipient));
+        $recipientPayments = array_values($this->getFreshParticipant($app, $recipient)->getPayments());
+        self::assertCount(1, $recipientPayments);
+        self::assertSame($registrationPayment->id, $recipientPayments[0]->id);
+    }
+
+    public function testDeletingPatrolMemberSettlesOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $member = $this->createPatrolMemberOnEvent($app, $event, 'Bobek');
+        $this->assignPaidAndWaitingProgramme($app, $event, $member);
+        $memberId = $member->id;
+
+        $this->getService($app, PatrolService::class)->deletePatrolParticipant($member);
+
+        $this->assertPaidAndNewerWaitingOrderSettled($app, $event);
+        self::assertFalse($this->getService($app, ParticipantRepository::class)->isExisting(['id' => $memberId]));
+    }
+
+    public function testDeletingTechnicalTeamMemberSettlesOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $leader = $this->getFreshParticipant(
+            $app,
+            $this->createParticipantWithStatus($app, 'ttl', $event, UserStatus::Paid),
+        );
+        self::assertInstanceOf(TechnicalTeamLeader::class, $leader);
+        $member = new TechnicalTeamParticipant();
+        $member->technicalTeamLeader = $leader;
+        $this->getService($app, ParticipantRepository::class)->persist($member);
+        $this->assignPaidAndWaitingProgramme($app, $event, $member);
+        $memberId = $member->id;
+
+        $this->getService($app, TechnicalTeamService::class)->deleteTechnicalTeamParticipant($member);
+
+        $this->assertPaidAndNewerWaitingOrderSettled($app, $event);
+        self::assertFalse($this->getService($app, ParticipantRepository::class)->isExisting(['id' => $memberId]));
+    }
+
     /**
      * @param App<ContainerInterface> $app
      */
@@ -524,6 +658,19 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
             static fn (Programme $programme): int => $programme->id,
             $this->getService($app, ProgrammeRepository::class)->findActiveForParticipant($participant),
         );
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function assignPaidAndWaitingProgramme(App $app, Event $event, Participant $member): void
+    {
+        $prices = ['pp' => 100, 'ttp' => 100];
+        $paid = $this->createProgramme($app, $event, 'Lezení', $prices);
+        $waiting = $this->createProgramme($app, $event, 'Lanovka', $prices, start: '+31 days');
+        $this->enrolmentService($app)->adminAssign($paid, $member);
+        $this->payNewestOrder($app, $event);
+        $this->enrolmentService($app)->adminAssign($waiting, $member);
     }
 
     /**

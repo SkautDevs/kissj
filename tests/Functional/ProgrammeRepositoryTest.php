@@ -268,40 +268,16 @@ class ProgrammeRepositoryTest extends AppTestCase
         $this->assertStoredDeletedAt($app, $enrolment);
     }
 
-    public function testSoftDeleteAllActiveForProgrammeStoresGivenTimeAndCountsRows(): void
+    public function testSoftDeleteAllStoresGivenTime(): void
     {
         $app = $this->getTestApp();
         $programme = $this->createProgramme($app, 'bulk programme workshop', null, [ParticipantRole::Ist]);
         $first = $this->enrolParticipant($app, $programme, $this->createIst($app, 'bulk-programme-1@example.com'));
         $second = $this->enrolParticipant($app, $programme, $this->createIst($app, 'bulk-programme-2@example.com'));
 
-        $removed = $this->getService($app, ProgrammeEnrolmentRepository::class)
-            ->softDeleteAllActiveForProgramme($programme, DateTimeUtils::getDateTime(self::DELETED_AT));
+        $this->getService($app, ProgrammeEnrolmentRepository::class)
+            ->softDeleteAll([$first, $second], DateTimeUtils::getDateTime(self::DELETED_AT));
 
-        self::assertSame(2, $removed);
-        $this->assertStoredDeletedAt($app, $first);
-        $this->assertStoredDeletedAt($app, $second);
-    }
-
-    public function testSoftDeleteAllActiveForParticipantStoresGivenTimeAndCountsRows(): void
-    {
-        $app = $this->getTestApp();
-        $participant = $this->createIst($app, 'bulk-participant@example.com');
-        $first = $this->enrolParticipant(
-            $app,
-            $this->createProgramme($app, 'bulk participant first', null, [ParticipantRole::Ist]),
-            $participant,
-        );
-        $second = $this->enrolParticipant(
-            $app,
-            $this->createProgramme($app, 'bulk participant second', null, [ParticipantRole::Ist]),
-            $participant,
-        );
-
-        $removed = $this->getService($app, ProgrammeEnrolmentRepository::class)
-            ->softDeleteAllActiveForParticipant($participant, DateTimeUtils::getDateTime(self::DELETED_AT));
-
-        self::assertSame(2, $removed);
         $this->assertStoredDeletedAt($app, $first);
         $this->assertStoredDeletedAt($app, $second);
     }

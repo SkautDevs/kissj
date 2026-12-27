@@ -12,6 +12,7 @@ use kissj\Event\ContentArbiter\ContentArbiterItemType;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Mailer\Mailer;
+use kissj\Order\OrderReleaseCause;
 use kissj\Order\OrderService;
 use kissj\Participant\Patrol\PatrolLeader;
 use kissj\Participant\Patrol\PatrolParticipant;
@@ -642,13 +643,15 @@ readonly class ParticipantService
             throw new RefusalException($refusal);
         }
 
-        $this->participantRepository->transactional(
-            function () use ($participant): void {
+        $releasedOrders = $this->participantRepository->transactional(
+            function () use ($participant): array {
                 $this->participantRepository->lock($participant);
                 $this->userService->setUserCancelled($participant->getUserButNotNull());
-                $this->programmeEnrolmentService->freeAllProgrammes($participant);
+
+                return $this->programmeEnrolmentService->freeAllProgrammes($participant);
             },
         );
+        $this->orderService->notifyReleased($releasedOrders, OrderReleaseCause::RegistrationCancelled);
 
         return $participant;
     }

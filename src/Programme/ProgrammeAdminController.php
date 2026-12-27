@@ -14,6 +14,7 @@ use kissj\Device\DevicePairingRepository;
 use kissj\Device\DevicePairingService;
 use kissj\Event\Event;
 use kissj\FileHandler\UploadFileHandler;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantRole;
 use kissj\Programme\Image\ProgrammeImageRepository;
@@ -47,6 +48,7 @@ class ProgrammeAdminController extends AbstractController
         private readonly ProgrammeImageRepository $programmeImageRepository,
         private readonly ProgrammeImageService $programmeImageService,
         private readonly ProgrammeImportService $programmeImportService,
+        private readonly ParticipantOrderRepository $participantOrderRepository,
     ) {
     }
 
@@ -58,6 +60,7 @@ class ProgrammeAdminController extends AbstractController
             'programmes' => $programmes,
             'imagesByProgramme' => $this->programmeImageRepository->findForProgrammes($programmes),
             'occupancy' => $this->programmeEnrolmentRepository->countActiveByProgramme($event),
+            'paidOrderCounts' => $this->countPaidOrders($event),
             'event' => $event,
             'pendingPairingCount' => $this->devicePairingService->hasEventApp($event)
                 ? $this->devicePairingRepository->countPendingUnexpired($event, DateTimeUtils::getDateTime())
@@ -296,6 +299,16 @@ class ProgrammeAdminController extends AbstractController
         return $this->redirectToDetail($request, $response, $programmeId);
     }
 
+    /**
+     * @return array<int, int> programme id => number of paid orders
+     */
+    private function countPaidOrders(Event $event): array
+    {
+        return $event->eventType->isPaidProgrammesAllowed()
+            ? $this->participantOrderRepository->countPaidByProgramme($event)
+            : [];
+    }
+
     private function renderImport(
         Response $response,
         Event $event,
@@ -326,6 +339,7 @@ class ProgrammeAdminController extends AbstractController
             'allRoles' => ParticipantRole::all(),
             'subcampOptions' => $event->eventType->getSubcampOptions(),
             'maxPrice' => Programme::MAX_PRICE,
+            'paidOrderCount' => $programme === null ? 0 : $this->countPaidOrders($event)[$programme->id] ?? 0,
             'event' => $event,
         ]);
     }

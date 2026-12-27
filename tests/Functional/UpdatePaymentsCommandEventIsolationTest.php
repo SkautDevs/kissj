@@ -9,6 +9,10 @@ use kissj\Command\UpdatePaymentsCommand;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
 use kissj\Event\EventScope;
+use kissj\Order\OrderLineData;
+use kissj\Order\OrderService;
+use kissj\Order\Price;
+use kissj\Order\ParticipantOrderRepository;
 use kissj\Payment\PaymentResult;
 use kissj\Payment\PaymentService;
 use kissj\Translation\CurrentTranslator;
@@ -52,6 +56,8 @@ class UpdatePaymentsCommandEventIsolationTest extends AppTestCase
 
         $command = new UpdatePaymentsCommand(
             $paymentService,
+            $this->getService($app, OrderService::class),
+            $this->getService($app, ParticipantOrderRepository::class),
             $eventRepository,
             $this->getService($app, EventScope::class),
             $this->getService($app, CurrentTranslator::class),
@@ -71,5 +77,44 @@ class UpdatePaymentsCommandEventIsolationTest extends AppTestCase
         self::assertCount(1, $failureRecords);
         self::assertSame($calledEventIds[0], $failureRecords[0]->context['eventId']);
         self::assertInstanceOf(RuntimeException::class, $failureRecords[0]->context['exception']);
+    }
+
+    public function testFailingExpiryOfAnEventDoesNotStopTheOthers(): void
+    {
+        $app = $this->getTestApp();
+        $events = [$this->getNavigamusTestEvent($app), $this->getObrokTestEvent($app)];
+        foreach ($events as $event) {
+            $buyer = $this->createPaidIstOnEvent($app, $event, 'buyer');
+            $this->getService($app, OrderService::class)
+                ->place($buyer, [new OrderLineData('Lezení', new Price(100, 0, 0), null)]);
+        }
+
+        $calledEventIds = [];
+        $orderService = self::createStub(OrderService::class);
+        $orderService->method('expireDue')->willReturnCallback(
+            function (Event $event) use (&$calledEventIds): int {
+                $calledEventIds[] = $event->id;
+                if (count($calledEventIds) === 1) {
+                    throw new RuntimeException('database exploded');
+                }
+
+                return 0;
+            },
+        );
+
+        $this->expectLog(Level::Error, 'Order expiry failed for an event');
+
+        $command = new UpdatePaymentsCommand(
+            self::createStub(PaymentService::class),
+            $orderService,
+            $this->getService($app, ParticipantOrderRepository::class),
+            $this->getService($app, EventRepository::class),
+            $this->getService($app, EventScope::class),
+            $this->getService($app, CurrentTranslator::class),
+            $this->getService($app, LoggerInterface::class),
+        );
+
+        self::assertSame(0, (new CommandTester($command))->execute([]));
+        self::assertSame(array_map(static fn (Event $event): int => $event->id, $events), $calledEventIds);
     }
 }

@@ -8,9 +8,11 @@ use DateTimeInterface;
 use kissj\Application\DateTimeUtils;
 use kissj\Authorization\RefusalException;
 use kissj\Order\OrderLineData;
+use kissj\Order\OrderReleaseCause;
 use kissj\Order\OrderService;
 use kissj\Order\ParticipantOrder;
 use kissj\Order\Price;
+use kissj\Order\ReleasedOrder;
 use kissj\Participant\Participant;
 use kissj\Participant\ParticipantRepository;
 use kissj\Telemetry\MetricName;
@@ -111,8 +113,7 @@ readonly class ProgrammeEnrolmentService
                     return ProgrammeEnrolmentRefusal::PaidLocked;
                 }
 
-                $this->orderService->releaseFor($enrolment);
-                $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
+                $this->free([$enrolment], DateTimeUtils::getDateTime());
 
                 return null;
             },
@@ -154,7 +155,9 @@ readonly class ProgrammeEnrolmentService
                     return $refusal;
                 }
 
-                $programmes = $this->lockProgrammes([$programmeId, ...$withdrawFromIds]);
+                $programmes = $this->programmeRepository->findWithLockInIdOrder(
+                    [$programmeId, ...$withdrawFromIds],
+                );
                 $now = DateTimeUtils::getDateTime();
 
                 $target = $this->findChangeable($programmes[$programmeId], $participant, $now);
@@ -193,12 +196,7 @@ readonly class ProgrammeEnrolmentService
                     return $refusal;
                 }
 
-                foreach ($enrolments as $enrolment) {
-                    $this->orderService->releaseFor($enrolment);
-                }
-                foreach ($enrolments as $enrolment) {
-                    $this->programmeEnrolmentRepository->softDelete($enrolment, $now);
-                }
+                $this->free($enrolments, $now);
 
                 return $this->createEnrolment($target, $participant, $price);
             },
@@ -260,42 +258,55 @@ readonly class ProgrammeEnrolmentService
 
     public function adminRemove(Programme $programme, Participant $participant): void
     {
-        $refusal = $this->programmeRepository->transactional(
-            function () use ($programme, $participant): ?ProgrammeEnrolmentRefusal {
+        $freed = $this->programmeRepository->transactional(
+            function () use ($programme, $participant): FreedEnrolments {
                 $this->programmeRepository->findWithLock($programme->id);
                 $enrolment = $this->programmeEnrolmentRepository->findActive($programme, $participant);
                 if ($enrolment === null) {
-                    return ProgrammeEnrolmentRefusal::NotAssigned;
+                    throw new RefusalException(ProgrammeEnrolmentRefusal::NotAssigned);
                 }
 
-                $this->programmeEnrolmentRepository->softDelete($enrolment, DateTimeUtils::getDateTime());
-
-                return null;
+                return $this->free([$enrolment], DateTimeUtils::getDateTime());
             },
         );
-
-        if ($refusal !== null) {
-            throw new RefusalException($refusal);
-        }
 
         $this->logger->info(
             'Removed participant from programme',
             ['programmeId' => $programme->id, 'participantId' => $participant->id],
         );
+        $this->orderService->notifyReleased($freed->releasedOrders, OrderReleaseCause::RemovedByAdmin);
     }
 
-    public function freeAllProgrammes(Participant $participant): void
+    /**
+     * @return list<ReleasedOrder>
+     */
+    public function freeAllProgrammes(Participant $participant): array
     {
-        $enrolmentCount = $this->programmeEnrolmentRepository->softDeleteAllActiveForParticipant(
-            $participant,
-            DateTimeUtils::getDateTime(),
+        $freed = $this->programmeRepository->transactional(
+            fn (): FreedEnrolments => $this->free(
+                $this->programmeEnrolmentRepository->findActiveForParticipant($participant),
+                DateTimeUtils::getDateTime(),
+            ),
         );
-        if ($enrolmentCount > 0) {
+        if ($freed->enrolmentCount > 0) {
             $this->logger->info(
                 'Freed programme enrolments of participant',
-                ['participantId' => $participant->id, 'enrolmentCount' => $enrolmentCount],
+                ['participantId' => $participant->id, 'enrolmentCount' => $freed->enrolmentCount],
             );
         }
+
+        return $freed->releasedOrders;
+    }
+
+    /**
+     * @param list<ProgrammeEnrolment> $enrolments
+     */
+    public function free(array $enrolments, DateTimeInterface $deletedAt): FreedEnrolments
+    {
+        $releasedOrders = $this->orderService->releaseAll($enrolments);
+        $this->programmeEnrolmentRepository->softDeleteAll($enrolments, $deletedAt);
+
+        return new FreedEnrolments(count($enrolments), $releasedOrders);
     }
 
     public function isSelfEnrolmentOpenFor(Participant $participant): bool
@@ -324,25 +335,6 @@ readonly class ProgrammeEnrolmentService
         }
 
         return null;
-    }
-
-    /**
-     * Ascending ids, so that two swaps over the same programmes cannot deadlock.
-     *
-     * @param list<int> $programmeIds
-     * @return array<int, Programme|null>
-     */
-    private function lockProgrammes(array $programmeIds): array
-    {
-        $ids = array_unique($programmeIds);
-        sort($ids);
-
-        $programmes = [];
-        foreach ($ids as $id) {
-            $programmes[$id] = $this->programmeRepository->findWithLock($id);
-        }
-
-        return $programmes;
     }
 
     private function findChangeable(

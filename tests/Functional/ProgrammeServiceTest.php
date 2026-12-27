@@ -297,6 +297,51 @@ class ProgrammeServiceTest extends AppTestCase
         );
     }
 
+    public function testDeletingProgrammeSettlesOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $programme = $this->createProgrammeWithPaidAndWaitingOrder($app, $event);
+
+        $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
+
+        $this->assertPaidAndNewerWaitingOrderSettled($app, $event);
+        self::assertSame(
+            0,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme($programme),
+        );
+    }
+
+    public function testSwitchingToAutoenrolledSettlesOrders(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getNavigamusTestEvent($app);
+        $programme = $this->createProgrammeWithPaidAndWaitingOrder($app, $event);
+
+        $this->getService($app, ProgrammeService::class)->updateProgramme(
+            $programme,
+            new ProgrammeData(
+                $programme->name,
+                'description',
+                DateTimeUtils::getDateTime('2099-06-05 10:00'),
+                DateTimeUtils::getDateTime('2099-06-05 12:00'),
+                5,
+                true,
+                [ParticipantRole::Ist],
+                [],
+                $programme->section,
+                null,
+                ['ist' => 150],
+            ),
+        );
+
+        $this->assertPaidAndNewerWaitingOrderSettled($app, $event);
+        self::assertSame(
+            0,
+            $this->getService($app, ProgrammeEnrolmentRepository::class)->countActiveForProgramme($programme),
+        );
+    }
+
     /**
      * @param App<ContainerInterface> $app
      */
@@ -326,6 +371,24 @@ class ProgrammeServiceTest extends AppTestCase
         $programme->programmePlace = $place;
         $programme->roles = [ParticipantRole::Ist];
         $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        return $programme;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    private function createProgrammeWithPaidAndWaitingOrder(App $app, Event $event): Programme
+    {
+        $this->initializeMailerSettings($app, $event);
+        $programme = $this->createProgramme($app, $event, 'Lezení');
+        $programme->prices = ['ist' => 150];
+        $this->getService($app, ProgrammeRepository::class)->persist($programme);
+
+        $enrolmentService = $this->getService($app, ProgrammeEnrolmentService::class);
+        $enrolmentService->adminAssign($programme, $this->createPaidIstOnEvent($app, $event, 'payer'));
+        $this->payNewestOrder($app, $event);
+        $enrolmentService->adminAssign($programme, $this->createPaidIstOnEvent($app, $event, 'debtor'));
 
         return $programme;
     }

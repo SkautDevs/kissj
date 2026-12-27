@@ -195,14 +195,14 @@ class ProgrammeEnrolmentRepository extends Repository
         $this->persist($enrolment);
     }
 
-    public function softDeleteAllActiveForParticipant(Participant $participant, DateTimeInterface $deletedAt): int
+    /**
+     * @param list<ProgrammeEnrolment> $enrolments
+     */
+    public function softDeleteAll(array $enrolments, DateTimeInterface $deletedAt): void
     {
-        return $this->softDeleteAll($this->findActiveForParticipant($participant), $deletedAt);
-    }
-
-    public function softDeleteAllActiveForProgramme(Programme $programme, DateTimeInterface $deletedAt): int
-    {
-        return $this->softDeleteAll($this->findActiveForProgramme($programme), $deletedAt);
+        foreach ($enrolments as $enrolment) {
+            $this->softDelete($enrolment, $deletedAt);
+        }
     }
 
     /**
@@ -217,17 +217,5 @@ class ProgrammeEnrolmentRepository extends Repository
         $enrolments = $this->createEntities($rows);
 
         return array_values($enrolments);
-    }
-
-    /**
-     * @param list<ProgrammeEnrolment> $enrolments
-     */
-    private function softDeleteAll(array $enrolments, DateTimeInterface $deletedAt): int
-    {
-        foreach ($enrolments as $enrolment) {
-            $this->softDelete($enrolment, $deletedAt);
-        }
-
-        return count($enrolments);
     }
 }

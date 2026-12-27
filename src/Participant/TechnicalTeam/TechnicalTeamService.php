@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kissj\Participant\TechnicalTeam;
 
+use kissj\Participant\ParticipantRepository;
+use kissj\Programme\ProgrammeEnrolmentService;
 use kissj\User\User;
 
 readonly class TechnicalTeamService
@@ -11,6 +13,8 @@ readonly class TechnicalTeamService
     public function __construct(
         private TechnicalTeamLeaderRepository $technicalTeamLeaderRepository,
         private TechnicalTeamParticipantRepository $technicalTeamParticipantRepository,
+        private ParticipantRepository $participantRepository,
+        private ProgrammeEnrolmentService $programmeEnrolmentService,
     ) {
     }
 
@@ -33,7 +37,13 @@ readonly class TechnicalTeamService
 
     public function deleteTechnicalTeamParticipant(TechnicalTeamParticipant $participant): void
     {
-        $this->technicalTeamParticipantRepository->delete($participant);
+        $this->participantRepository->transactional(
+            function () use ($participant): void {
+                $this->participantRepository->lock($participant);
+                $this->programmeEnrolmentService->freeAllProgrammes($participant);
+                $this->technicalTeamParticipantRepository->delete($participant);
+            },
+        );
     }
 
     public function belongsToLeader(TechnicalTeamParticipant $participant, TechnicalTeamLeader $leader): bool

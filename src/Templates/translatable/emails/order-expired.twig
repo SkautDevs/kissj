@@ -1,0 +1,11 @@
+{% extends "emails/_mail-layout.twig" %}
+
+{% block content %}
+    <p>{{ 'email.order-expired.expired' | trans({'%event.getReadableName%': event.getReadableName, '%date%': order.payment.due|date('d. m. Y')}) }}</p>
+    {% if order.getMemberNames %}
+        <p>{{ 'email.order-expired.releasedMember' | trans({'%name%': order.getMemberNames|join(', ')}) }}: {{ order.payment.purpose }}</p>
+    {% else %}
+        <p>{{ 'email.order-expired.released' | trans }}: {{ order.payment.purpose }}</p>
+    {% endif %}
+    <p><b>{{ 'email.order-expired.dontPay' | trans }}</b></p>
+{% endblock %}

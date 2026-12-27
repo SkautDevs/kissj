@@ -259,17 +259,21 @@ readonly class ProgrammeImportService
             return $preview;
         }
 
-        $this->programmeRepository->transactional(function () use ($event, $preview): void {
+        $releasedOrders = $this->programmeRepository->transactional(function () use ($event, $preview): array {
+            $releasedOrders = [];
             foreach ($preview->updates as $row) {
-                $this->programmeService->updateProgramme(
+                array_push($releasedOrders, ...$this->programmeService->updateWithoutEmails(
                     $row->programme ?? throw new LogicException('Update row has no programme'),
                     $this->toProgrammeData($event, $row),
-                );
+                ));
             }
             foreach ($preview->creates as $row) {
                 $this->programmeService->createProgramme($event, $this->toProgrammeData($event, $row));
             }
+
+            return $releasedOrders;
         });
+        $this->programmeService->notifyAutoenrolled($releasedOrders);
 
         $this->logger->info('Applied programme import', [
             'createdCount' => count($preview->creates),

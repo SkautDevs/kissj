@@ -2,6 +2,9 @@
 
 {% block content %}
     <script src="{{ base_path() }}/js/programme-image-resize.js" defer></script>
+    {% if paidOrderCount > 0 %}
+        <script src="{{ base_path() }}/js/confirm-submit.js" defer></script>
+    {% endif %}
     <div class="card text-left">
         <h2>{{ programme ? programme.name : 'programme.admin.new'|trans }}</h2>
 
@@ -73,7 +76,8 @@
                 <div class="form-group">
                     <label for="isAutoenrolled">{{ 'programme.admin.formAutoenrolled'|trans }}:</label>
                     <input id="isAutoenrolled" type="checkbox" name="isAutoenrolled" value="1"
-                           {{ programme and programme.isAutoenrolled ? 'checked' : '' }}>
+                           {{ programme and programme.isAutoenrolled ? 'checked' : '' }}
+                           {%- if paidOrderCount > 0 %} data-confirm="{{ 'programme.admin.formAutoenrolledPaidConfirm'|trans({'%count%': paidOrderCount}) }}"{% endif %}>
                 </div>
                 <div class="form-group">
                     <label for="sectionId">{{ 'programme.admin.formSection'|trans }}:</label>

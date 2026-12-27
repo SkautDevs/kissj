@@ -9,6 +9,9 @@ use Dibi\UniqueConstraintViolationException;
 use kissj\Application\DateTimeUtils;
 use kissj\Event\Event;
 use kissj\Event\EventRepository;
+use kissj\Order\OrderReleaseCause;
+use kissj\Order\OrderService;
+use kissj\Order\ReleasedOrder;
 use LogicException;
 use Psr\Log\LoggerInterface;
 
@@ -19,6 +22,8 @@ readonly class ProgrammeService
         private ProgrammeEnrolmentRepository $programmeEnrolmentRepository,
         private ProgrammeSectionRepository $programmeSectionRepository,
         private EventRepository $eventRepository,
+        private ProgrammeEnrolmentService $programmeEnrolmentService,
+        private OrderService $orderService,
         private LoggerInterface $logger,
     ) {
     }
@@ -35,44 +40,58 @@ readonly class ProgrammeService
 
     public function updateProgramme(Programme $programme, ProgrammeData $data): void
     {
+        $this->notifyAutoenrolled($this->updateWithoutEmails($programme, $data));
+    }
+
+    /**
+     * @return list<ReleasedOrder>
+     */
+    public function updateWithoutEmails(Programme $programme, ProgrammeData $data): array
+    {
         $this->fillProgramme($programme, $data);
-        $removedEnrolmentCount = $this->programmeRepository->transactional(function () use ($programme): int {
+        $freed = $this->programmeRepository->transactional(function () use ($programme): FreedEnrolments {
             $this->programmeRepository->persist($programme);
 
-            if ($programme->isAutoenrolled === false) {
-                return 0;
-            }
-
-            return $this->programmeEnrolmentRepository->softDeleteAllActiveForProgramme(
-                $programme,
-                DateTimeUtils::getDateTime(),
-            );
+            return $programme->isAutoenrolled
+                ? $this->freeAllEnrolments($programme, DateTimeUtils::getDateTime())
+                : new FreedEnrolments(0, []);
         });
 
-        if ($removedEnrolmentCount > 0) {
+        if ($freed->enrolmentCount > 0) {
             $this->logger->info(
                 'Removed enrolments of autoenrolled programme',
-                ['programmeId' => $programme->id, 'enrolmentCount' => $removedEnrolmentCount],
+                ['programmeId' => $programme->id, 'enrolmentCount' => $freed->enrolmentCount],
             );
         }
+
+        return $freed->releasedOrders;
+    }
+
+    /**
+     * @param list<ReleasedOrder> $releasedOrders
+     */
+    public function notifyAutoenrolled(array $releasedOrders): void
+    {
+        $this->orderService->notifyReleased($releasedOrders, OrderReleaseCause::ProgrammeAutoenrolled);
     }
 
     public function deleteProgramme(Programme $programme): void
     {
         $deletedAt = DateTimeUtils::getDateTime();
-        $enrolmentCount = $this->programmeRepository->transactional(
-            function () use ($programme, $deletedAt): int {
+        $freed = $this->programmeRepository->transactional(
+            function () use ($programme, $deletedAt): FreedEnrolments {
                 $programme->deletedAt = $deletedAt;
                 $this->programmeRepository->persist($programme);
 
-                return $this->programmeEnrolmentRepository->softDeleteAllActiveForProgramme($programme, $deletedAt);
+                return $this->freeAllEnrolments($programme, $deletedAt);
             },
         );
 
         $this->logger->info(
             'Deleted programme',
-            ['programmeId' => $programme->id, 'enrolmentCount' => $enrolmentCount],
+            ['programmeId' => $programme->id, 'enrolmentCount' => $freed->enrolmentCount],
         );
+        $this->orderService->notifyReleased($freed->releasedOrders, OrderReleaseCause::ProgrammeDeleted);
     }
 
     public function saveEnrolmentWindow(Event $event, ?DateTimeImmutable $start, ?DateTimeImmutable $end): void
@@ -148,6 +167,14 @@ readonly class ProgrammeService
                 $this->programmeSectionRepository->persist($orderedSection);
             }
         });
+    }
+
+    private function freeAllEnrolments(Programme $programme, DateTimeImmutable $deletedAt): FreedEnrolments
+    {
+        return $this->programmeEnrolmentService->free(
+            $this->programmeEnrolmentRepository->findActiveForProgramme($programme),
+            $deletedAt,
+        );
     }
 
     private function fillProgramme(Programme $programme, ProgrammeData $data): void

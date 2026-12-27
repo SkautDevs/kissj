@@ -24,6 +24,20 @@ use kissj\Programme\Place\ProgrammePlace;
 class ProgrammeRepository extends Repository
 {
     /**
+     * Ascending ids, so that two changes over the same programmes cannot deadlock.
+     *
+     * @param list<int> $programmeIds
+     * @return array<int, Programme|null> programme id => programme, null for a deleted one
+     */
+    public function findWithLockInIdOrder(array $programmeIds): array
+    {
+        $ids = array_unique($programmeIds);
+        sort($ids);
+
+        return array_combine($ids, array_map($this->findWithLock(...), $ids));
+    }
+
+    /**
      * @return list<Programme>
      */
     public function findActiveForEvent(Event $event): array

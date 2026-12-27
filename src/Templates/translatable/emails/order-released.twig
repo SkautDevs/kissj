@@ -1,0 +1,16 @@
+{% extends "emails/_mail-layout.twig" %}
+
+{% block content %}
+    <p>{{ causeKey | trans({'%programme%': order.payment.purpose}) }}</p>
+    <p>
+        {{ 'email.order-released.cancelled' | trans }}: {{ order.payment.purpose }}
+        {% if order.getMemberNames %}
+            <br/>{{ 'email.order-released.forMember' | trans({'%name%': order.getMemberNames|join(', ')}) }}
+        {% endif %}
+    </p>
+    {% if statusBefore == 'waiting' %}
+        <p><b>{{ 'email.order-released.dontPay' | trans }}</b></p>
+    {% elseif statusBefore == 'paid' %}
+        <p><b>{{ 'email.order-released.moneyReturned' | trans }}</b></p>
+    {% endif %}
+{% endblock %}
