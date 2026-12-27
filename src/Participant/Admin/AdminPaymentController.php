@@ -82,7 +82,7 @@ class AdminPaymentController extends AbstractController
         Event $event,
         int $paymentId,
     ): Response {
-        $reason = $this->getParameterFromBody($request, 'reason', true);
+        $reason = $this->getParameterFromBody($request, 'reason');
         $payment = $this->paymentRepository->getById($paymentId, $event);
 
         $this->participantService->cancelPayment($payment, $reason, PaymentSource::ManualAdmin);
@@ -121,7 +121,7 @@ class AdminPaymentController extends AbstractController
         Event $event,
         int $participantId,
     ): Response {
-        $reason = $this->getParameterFromBody($request, 'reason', true);
+        $reason = $this->getParameterFromBody($request, 'reason');
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
 
         $this->participantService->returnToApproval($participant, $reason);

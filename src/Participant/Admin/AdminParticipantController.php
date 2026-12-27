@@ -128,7 +128,7 @@ class AdminParticipantController extends AbstractController
         Event $event,
         int $participantId,
     ): Response {
-        $reason = $this->getParameterFromBody($request, 'reason', true);
+        $reason = $this->getParameterFromBody($request, 'reason');
         $participant = $this->participantRepository->getParticipantById($participantId, $event);
 
         $this->participantService->denyRegistration($participant, $reason);
