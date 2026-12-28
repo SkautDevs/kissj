@@ -77,11 +77,27 @@ class CssContrastTest extends TestCase
                     ? self::AA_LARGE_TEXT
                     : self::AA_NORMAL_TEXT,
             ],
-            'inactive step (light) on background' => [$vars['--color-light'], $vars['--color-background'], self::AA_LARGE_TEXT],
-            'input text (dark) on input bg' => [$vars['--color-dark'], $vars['--color-input-background'], self::AA_NORMAL_TEXT],
-            'muted text (grey) on card' => [$vars['--color-grey'], $vars['--color-card-background'], self::AA_NORMAL_TEXT],
+            'inactive step (light) on background' => [
+                $vars['--color-light'],
+                $vars['--color-background'],
+                self::AA_LARGE_TEXT,
+            ],
+            'input text (dark) on input bg' => [
+                $vars['--color-dark'],
+                $vars['--color-input-background'],
+                self::AA_NORMAL_TEXT,
+            ],
+            'muted text (grey) on card' => [
+                $vars['--color-grey'],
+                $vars['--color-card-background'],
+                self::AA_NORMAL_TEXT,
+            ],
             'link on card' => [$vars['--color-link'], $vars['--color-card-background'], self::AA_NORMAL_TEXT],
-            'visited link on card' => [$vars['--color-link-visited'], $vars['--color-card-background'], self::AA_NORMAL_TEXT],
+            'visited link on card' => [
+                $vars['--color-link-visited'],
+                $vars['--color-card-background'],
+                self::AA_NORMAL_TEXT,
+            ],
         ];
 
         foreach ($pairs as $label => [$fg, $bg, $minRatio]) {
@@ -89,7 +105,16 @@ class CssContrastTest extends TestCase
             self::assertGreaterThanOrEqual(
                 $minRatio,
                 $ratio,
-                sprintf('[%s %s] %s (%s on %s) contrast %.2f < %.2f', $cssPath, $scheme, $label, $fg, $bg, $ratio, $minRatio),
+                sprintf(
+                    '[%s %s] %s (%s on %s) contrast %.2f < %.2f',
+                    $cssPath,
+                    $scheme,
+                    $label,
+                    $fg,
+                    $bg,
+                    $ratio,
+                    $minRatio,
+                ),
             );
         }
 
