@@ -94,7 +94,7 @@
 		--color-main: #6B96CA;
 		--color-accent: #F9B200;
 		--color-fading: #294885;
-		--color-light: #6B96CA;
+		--color-light: #3979B5;
 		--color-dark: #BDD4DF;
 		--color-grey: #888888;
 		--color-stripe: #0b1426;
@@ -626,7 +626,7 @@ tr:nth-child(even) {
 .text-rotated {
 	transform: rotate(90deg);
 	font-weight: normal;
-	color: var(--color-light);
+	color: var(--color-main);
 }
 
 .landing-logos {
