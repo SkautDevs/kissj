@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace kissj\Order;
 
-use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -92,7 +91,7 @@ readonly class OrderService
 
     public function notifyPlaced(ParticipantOrder $order): void
     {
-        $this->sendEmail($order, fn () => $this->mailer->sendOrderPlaced($order));
+        $this->mailer->sendOrderPlaced($order);
     }
 
     /**
@@ -101,18 +100,16 @@ readonly class OrderService
     public function notifyReleased(array $releasedOrders, OrderReleaseCause $cause): void
     {
         foreach ($releasedOrders as $releasedOrder) {
-            $this->sendEmail(
-                $releasedOrder->order,
-                fn () => $this->mailer->sendOrderReleased($releasedOrder, $cause),
-            );
+            $this->mailer->sendOrderReleased($releasedOrder, $cause);
         }
     }
 
     public function notifyPaymentCancelled(Payment $payment, string $reason): void
     {
-        $order = $this->participantOrderRepository->getOneBy(['payment' => $payment]);
-
-        $this->sendEmail($order, fn () => $this->mailer->sendOrderPaymentCancelled($order, $reason));
+        $this->mailer->sendOrderPaymentCancelled(
+            $this->participantOrderRepository->getOneBy(['payment' => $payment]),
+            $reason,
+        );
     }
 
     public function isPaidFor(ProgrammeEnrolment $enrolment): bool
@@ -178,24 +175,22 @@ readonly class OrderService
             ->setTime(0, 0)
             ->modify(sprintf('-%d days', self::EXPIRY_GRACE_DAYS));
 
-        $expiredCount = 0;
+        $expiredOrders = [];
         foreach ($this->participantOrderRepository->findLiveWaitingDueBefore($event, $dueBefore) as $order) {
             try {
-                if ($this->expire($order, $now) === false) {
-                    continue;
+                if ($this->expire($order, $now)) {
+                    $expiredOrders[] = $order;
                 }
-
-                $expiredCount++;
             } catch (Throwable $e) {
                 $this->logger->error('Failed to expire an order', ['orderId' => $order->id, 'exception' => $e]);
-
-                continue;
             }
-
-            $this->sendEmail($order, fn () => $this->mailer->sendOrderExpired($order));
         }
 
-        return $expiredCount;
+        foreach ($expiredOrders as $order) {
+            $this->mailer->sendOrderExpired($order);
+        }
+
+        return count($expiredOrders);
     }
 
     public function markRefunded(ParticipantOrder $order): void
@@ -252,21 +247,6 @@ readonly class OrderService
             $order->participant->getUserButNotNull()->event,
             $order->payment->variableSymbol,
         );
-    }
-
-    /**
-     * @param Closure(): void $send
-     */
-    private function sendEmail(ParticipantOrder $order, Closure $send): void
-    {
-        try {
-            $send();
-        } catch (Throwable $e) {
-            $this->logger->error(
-                'Failed to send an email about an order',
-                ['orderId' => $order->id, 'exception' => $e],
-            );
-        }
     }
 
     private function expire(ParticipantOrder $order, DateTimeImmutable $now): bool

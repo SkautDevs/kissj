@@ -14,6 +14,7 @@ use kissj\BankPayment\BankServiceProvider;
 use kissj\BankPayment\IBankPaymentService;
 use kissj\Event\Event;
 use kissj\FlashMessages\MessageSeverity;
+use kissj\Mailer\FailedEmails;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
 use kissj\Participant\EntryCodeVisibility;
@@ -72,6 +73,7 @@ class UpdatePaymentsTest extends TestCase
             Mockery::mock(MailerSettings::class),
             Mockery::mock(QrCodeService::class),
             Mockery::mock(TranslatorInterface::class),
+            new FailedEmails(),
             Mockery::mock(Logger::class),
             $metrics,
             new EntryCodeVisibility(),

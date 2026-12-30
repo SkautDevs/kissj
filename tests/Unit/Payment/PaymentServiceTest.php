@@ -7,6 +7,7 @@ namespace Tests\Unit\Payment;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\BankPayment\Banks;
 use kissj\BankPayment\BankServiceProvider;
+use kissj\Mailer\FailedEmails;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
 use kissj\Participant\EntryCodeVisibility;
@@ -34,6 +35,7 @@ class PaymentServiceTest extends TestCase
             Mockery::mock(MailerSettings::class),
             Mockery::mock(QrCodeService::class),
             Mockery::mock(TranslatorInterface::class),
+            new FailedEmails(),
             Mockery::mock(Logger::class),
             $metrics,
             new EntryCodeVisibility(),

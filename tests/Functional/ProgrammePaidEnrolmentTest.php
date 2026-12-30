@@ -34,8 +34,7 @@ use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Slim\App;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Mailer\Event\MessageEvent;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\AppTestCase;
 
 class ProgrammePaidEnrolmentTest extends AppTestCase
@@ -301,11 +300,8 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         $free = $this->createProgramme($app, $event, 'Zdarma', [], start: '+40 days');
         $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
         $this->enrolmentService($app)->enrol($ist, $free->id);
-        $this->getService($app, EventDispatcherInterface::class)->addListener(
-            MessageEvent::class,
-            static fn () => throw new RuntimeException('mail server is down'),
-        );
-        $this->expectLog(Level::Error, 'Failed to send an email about an order');
+        $this->failSending($app, new TransportException('mail server is down'));
+        $this->expectLog(Level::Error, 'Failed to send an email');
 
         match ($action) {
             'enrol' => $this->enrolmentService($app)->enrol($ist, $programme->id, 150),
@@ -316,8 +312,8 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
         self::assertSame(['waiting'], $this->orderStatuses($app, $event));
         self::assertContains($programme->id, $this->enrolledProgrammeIds($app, $ist));
         self::assertSame(
-            [$this->ordersOf($app, $event)[0]->id],
-            array_column($this->getLoggedContexts('Failed to send an email about an order'), 'orderId'),
+            ['order-placed'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
         );
     }
 
@@ -331,6 +327,27 @@ class ProgrammePaidEnrolmentTest extends AppTestCase
             'swap' => ['swap'],
             'admin assign' => ['assign'],
         ];
+    }
+
+    public function testBrokenEmailIsThrownAfterTheEnrolmentIsSaved(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $programme = $this->createProgramme($app, $event, 'Lezení', ['ist' => 150]);
+        $ist = $this->createPaidIstOnEvent($app, $event, 'buyer');
+        $failure = new RuntimeException('broken template');
+        $this->failSending($app, $failure);
+
+        $thrown = null;
+        try {
+            $this->enrolmentService($app)->enrol($ist, $programme->id, 150);
+        } catch (RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        self::assertSame($failure, $thrown);
+        self::assertSame(['waiting'], $this->orderStatuses($app, $event));
+        self::assertSame([$programme->id], $this->enrolledProgrammeIds($app, $ist));
     }
 
     public function testWithdrawWorksAfterAnAdminCancelledThePayment(): void

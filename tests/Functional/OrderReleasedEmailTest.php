@@ -25,11 +25,9 @@ use kissj\User\UserStatus;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
-use RuntimeException;
 use Slim\App;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Mailer\Event\MessageEvent;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\AppTestCase;
 
 class OrderReleasedEmailTest extends AppTestCase
@@ -306,23 +304,22 @@ class OrderReleasedEmailTest extends AppTestCase
         $this->assignInState($app, $event, $programme, $first, 'waiting');
         $second = $this->createPaidIstOnEvent($app, $event, 'second');
         $this->assignInState($app, $event, $programme, $second, 'waiting');
-        $firstEmail = $first->getUserButNotNull()->email;
-        $this->getService($app, EventDispatcherInterface::class)->addListener(
-            MessageEvent::class,
-            static function (MessageEvent $messageEvent) use ($firstEmail): void {
-                if ($messageEvent->getEnvelope()->getRecipients()[0]->getAddress() === $firstEmail) {
-                    throw new RuntimeException('mail server is down');
-                }
-            },
+        $this->failSending(
+            $app,
+            new TransportException('mail server is down'),
+            $first->getUserButNotNull()->email,
         );
-        $this->expectLog(Level::Error, 'Failed to send an email about an order');
+        $this->expectLog(Level::Error, 'Failed to send an email');
         $sentTo = $this->captureSentMessageRecipients($app);
 
         $this->getService($app, ProgrammeService::class)->deleteProgramme($programme);
 
         self::assertSame([$second->getUserButNotNull()->email], $sentTo->getArrayCopy());
         self::assertSame(['cancelled', 'cancelled'], $this->orderStatuses($app, $event));
-        self::assertSame([$this->ordersOf($app, $event)[1]->id], $this->loggedOrderIds());
+        self::assertSame(
+            ['order-released'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
+        );
     }
 
     public function testPayerWithoutAnEmailDoesNotStopTheAdmin(): void
@@ -335,12 +332,15 @@ class OrderReleasedEmailTest extends AppTestCase
         $user = $ist->getUserButNotNull();
         $user->email = '';
         $this->getService($app, UserRepository::class)->persist($user);
-        $this->expectLog(Level::Error, 'Failed to send an email about an order');
+        $this->expectLog(Level::Error, 'Failed to send an email');
 
         $this->enrolmentService($app)->adminRemove($programme, $ist);
 
         self::assertSame(['cancelled'], $this->orderStatuses($app, $event));
-        self::assertSame([$this->ordersOf($app, $event)[0]->id], $this->loggedOrderIds());
+        self::assertSame(
+            ['order-released'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
+        );
     }
 
     /**
@@ -435,14 +435,6 @@ class OrderReleasedEmailTest extends AppTestCase
             [self::DONT_PAY, self::MONEY_RETURNED],
             static fn (string $sentence): bool => str_contains($body, $sentence),
         ));
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function loggedOrderIds(): array
-    {
-        return array_column($this->getLoggedContexts('Failed to send an email about an order'), 'orderId');
     }
 
     /**

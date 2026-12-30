@@ -6,6 +6,7 @@ namespace kissj\Telemetry;
 
 enum MetricName: string
 {
+    case EmailsFailed = 'emails.failed';
     case EmailsSent = 'emails.sent';
 
     case LoginTokensCreated = 'login_tokens.created';

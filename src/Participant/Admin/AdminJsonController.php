@@ -9,16 +9,16 @@ use kissj\Authorization\AllowContingentAdmins;
 use kissj\Authorization\AllowIstAdmin;
 use kissj\Event\Event;
 use kissj\FlashMessages\MessageSeverity;
+use kissj\Mailer\FailedEmails;
+use kissj\Participant\DTO\AdminActionNoticesDTO;
 use kissj\Participant\ParticipantRepository;
 use kissj\Participant\ParticipantService;
-use kissj\Payment\DTO\PaymentConfirmationDTO;
 use kissj\Payment\PaymentRepository;
 use kissj\Payment\PaymentResultMessage;
 use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use stdClass;
 
 class AdminJsonController extends AbstractController
 {
@@ -27,6 +27,7 @@ class AdminJsonController extends AbstractController
         private readonly ParticipantRepository $participantRepository,
         private readonly PaymentService $paymentService,
         private readonly PaymentRepository $paymentRepository,
+        private readonly FailedEmails $failedEmails,
     ) {
     }
 
@@ -40,7 +41,7 @@ class AdminJsonController extends AbstractController
 
         $this->participantService->approveRegistration($participant);
 
-        return $this->successfulJsonResponse($response);
+        return $this->getResponseWithJson($response, new AdminActionNoticesDTO($this->getFailedEmailNotices()));
     }
 
     #[AllowContingentAdmins]
@@ -54,18 +55,21 @@ class AdminJsonController extends AbstractController
         $result = $this->paymentService->confirmPayment($payment, PaymentSource::ManualAdminApi);
         $this->logger->info('Payment manually confirmed as paid', ['paymentId' => $paymentId]);
 
-        $notices = array_filter(
+        $notices = array_values(array_filter(
             $result->messages,
             fn (PaymentResultMessage $message): bool => $message->severity !== MessageSeverity::Success,
-        );
+        ));
 
-        return $this->getResponseWithJson($response, new PaymentConfirmationDTO(array_values(array_map(
-            fn (PaymentResultMessage $message): string => $this->translator->trans(
-                $message->translationKey,
-                $message->translationParams,
+        return $this->getResponseWithJson($response, new AdminActionNoticesDTO([
+            ...array_map(
+                fn (PaymentResultMessage $message): string => $this->translator->trans(
+                    $message->translationKey,
+                    $message->translationParams,
+                ),
+                $notices,
             ),
-            $notices,
-        ))));
+            ...$this->getFailedEmailNotices(),
+        ]));
     }
 
     #[AllowIstAdmin]
@@ -86,8 +90,15 @@ class AdminJsonController extends AbstractController
         return $this->getResponseWithJson($response, new AdminNoteDTO($participant->adminNote));
     }
 
-    private function successfulJsonResponse(Response $response): Response
+    /**
+     * @return list<string>
+     */
+    private function getFailedEmailNotices(): array
     {
-        return $this->getResponseWithJson($response, new stdClass());
+        if ($this->failedEmails->isEmpty()) {
+            return [];
+        }
+
+        return [$this->translator->trans('flash.warning.emailNotSent')];
     }
 }

@@ -47,6 +47,7 @@ use kissj\FileHandler\LocalSaveFileHandler;
 use kissj\FileHandler\S3BucketSaveFileHandler;
 use kissj\FlashMessages\FlashMessagesBySession;
 use kissj\Telemetry\Sentry\Collector;
+use kissj\Mailer\FailedEmails;
 use kissj\Mailer\MailerSettings;
 use kissj\Mailer\Mailer;
 use kissj\Middleware\AddCorsHeaderForAppDomainsMiddleware;
@@ -61,6 +62,7 @@ use kissj\Middleware\CrossSiteRequestMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
 use kissj\Middleware\EventInfoMiddleware;
+use kissj\Middleware\FailedEmailWarningMiddleware;
 use kissj\Middleware\LocalizationResolverMiddleware;
 use kissj\Middleware\LockedStatusOnlyMiddleware;
 use kissj\Middleware\LoggedOnlyMiddleware;
@@ -311,6 +313,8 @@ class Settings
             EventService::class => autowire(),
             ExportController::class => autowire(),
             ExportService::class => autowire(),
+            FailedEmails::class => autowire(),
+            FailedEmailWarningMiddleware::class => autowire(),
             FinancesStatisticsService::class => autowire(),
             FioBankPaymentService::class => autowire(),
             FioBankReaderFactory::class => autowire(),

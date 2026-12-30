@@ -121,6 +121,11 @@ needs no client key: the token is the only credential.
   API key and device session guards (a 401).
 - `landing` is the one place that knows a person's home. Redirect there, not to a dashboard chosen by role.
 
+**Emails:** A failed email never fails the action that sent it. `Mailer` catches a sending failure or an invalid
+recipient address, logs it and notes it in `FailedEmails`; `FailedEmailWarningMiddleware` shows one warning on the
+web, and `AdminJsonController` adds it to the `notices` of its answers. Services and controllers do not catch mail
+errors. The login email is the exception: it throws, and its controller shows the error.
+
 **API responses:** A JSON response is built from a readonly DTO in `src/<Domain>/DTO/`. An endpoint returns only the fields its app needs.
 
 **Telemetry:** Sentry code lives in `src/Telemetry/Sentry/`. A console command that runs on a schedule has an entry

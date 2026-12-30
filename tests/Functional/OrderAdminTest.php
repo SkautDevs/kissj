@@ -400,7 +400,7 @@ class OrderAdminTest extends AppTestCase
      */
     public static function paymentActionProvider(): array
     {
-        $cancelledFlash = 'Platba stornována, e-mail s důvodem odeslán';
+        $cancelledFlash = 'Platba stornována';
 
         return [
             'confirmed order' => [
@@ -416,7 +416,7 @@ class OrderAdminTest extends AppTestCase
                 'admin-confirm-payment',
                 'paid',
                 'admin-show-payments',
-                'Platba účastníka byla potvrzena, e-mail o potvrzení byl odeslán',
+                'Platba účastníka byla potvrzena',
             ],
             'cancelled registration' => [
                 false,

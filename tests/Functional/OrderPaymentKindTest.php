@@ -24,8 +24,10 @@ use kissj\Payment\PaymentService;
 use kissj\Payment\PaymentSource;
 use kissj\Payment\PaymentStatus;
 use kissj\User\UserStatus;
+use Monolog\Level;
 use Psr\Container\ContainerInterface;
 use Slim\App;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\AppTestCase;
 
 class OrderPaymentKindTest extends AppTestCase
@@ -127,6 +129,25 @@ class OrderPaymentKindTest extends AppTestCase
         self::assertStringContainsString('the rope broke', $body);
         self::assertStringContainsString('Tuto platbu už neplať!', $body);
         self::assertStringContainsString('Tvoje místo ti zůstává.', $body);
+    }
+
+    public function testFailedEmailDoesNotStopTheCancelOfAnOrderPayment(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $participant = $this->createParticipantWithStatus($app, 'ist', $event, UserStatus::Paid);
+        $orderPayment = $this->createOrderPayment($app, $participant);
+        $this->failSending($app, new TransportException('mail server is down'));
+        $this->expectLog(Level::Error, 'Failed to send an email');
+
+        $this->getService($app, ParticipantService::class)
+            ->cancelPayment($this->loadPayment($app, $event, $orderPayment), 'reason');
+
+        self::assertSame('canceled', $this->freshPaymentStatus($app, $event, $orderPayment));
+        self::assertSame(
+            ['order-payment-cancelled'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
+        );
     }
 
     public function testCancellingOrderPaymentOfPersonWithoutRegistrationPaymentKeepsStatus(): void

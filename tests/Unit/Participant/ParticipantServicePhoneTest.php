@@ -8,6 +8,7 @@ use kissj\Application\DateTimeUtils;
 use kissj\BankPayment\BankPaymentRepository;
 use kissj\Event\ContentArbiterGuest;
 use kissj\Event\EventRepository;
+use kissj\Mailer\FailedEmails;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
 use kissj\Order\OrderService;
@@ -168,6 +169,7 @@ class ParticipantServicePhoneTest extends TestCase
             Mockery::mock(MailerSettings::class),
             Mockery::mock(QrCodeService::class),
             Mockery::mock(TranslatorInterface::class),
+            new FailedEmails(),
             Mockery::mock(Logger::class),
             $metrics,
             new EntryCodeVisibility(),

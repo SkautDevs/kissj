@@ -19,9 +19,14 @@ use kissj\Telemetry\Metrics;
 use kissj\User\User;
 use Psr\Log\LoggerInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
+use Symfony\Component\Mailer\Exception\InvalidArgumentException as MailerInvalidArgumentException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Exception\InvalidArgumentException;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Throwable;
 
 readonly class Mailer
 {
@@ -30,6 +35,7 @@ readonly class Mailer
         private MailerSettings $settings,
         private QrCodeService $qrCodeService,
         private TranslatorInterface $translator,
+        private FailedEmails $failedEmails,
         private LoggerInterface $logger,
         private Metrics $metrics,
         private EntryCodeVisibility $entryCodeVisibility,
@@ -38,8 +44,8 @@ readonly class Mailer
 
     public function sendLoginToken(User $user, string $link): void
     {
-        $this->sendMailFromTemplate(
-            $user->email,
+        $this->sendMailStrictly(
+            new Address($user->email),
             $this->translator->trans('email.login-token.subject'),
             'login-token',
             [
@@ -346,11 +352,71 @@ readonly class Mailer
         array $attachments = [],
         ?Participant $participant = null,
     ): void {
+        try {
+            $recipient = new Address($recipientEmail);
+        } catch (RfcComplianceException | InvalidArgumentException $e) {
+            $this->reportFailedEmail($recipientEmail, $templateName, $participant, 'address', $e);
+
+            return;
+        }
+
+        try {
+            $this->sendMailStrictly(
+                $recipient,
+                $subject,
+                $templateName,
+                $parameters,
+                $embeds,
+                $attachments,
+                $participant,
+            );
+        } catch (TransportExceptionInterface $e) {
+            $this->reportFailedEmail($recipientEmail, $templateName, $participant, 'transport', $e);
+        } catch (MailerInvalidArgumentException $e) {
+            if ($recipient->hasUnicodeLocalpart() === false) {
+                throw $e;
+            }
+
+            $this->reportFailedEmail($recipientEmail, $templateName, $participant, 'address', $e);
+        }
+    }
+
+    private function reportFailedEmail(
+        string $recipientEmail,
+        string $templateName,
+        ?Participant $participant,
+        string $cause,
+        Throwable $exception,
+    ): void {
+        $this->logger->error('Failed to send an email', [
+            'recipientEmail' => $recipientEmail,
+            'templateName' => $templateName,
+            'participantId' => $participant?->id,
+            'exception' => $exception,
+        ]);
+        $this->metrics->count(MetricName::EmailsFailed, 1, ['template' => $templateName, 'cause' => $cause]);
+        $this->failedEmails->add();
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     * @param list<EmbedDTO> $embeds
+     * @param array<string, string> $attachments
+     */
+    private function sendMailStrictly(
+        Address $recipient,
+        string $subject,
+        string $templateName,
+        array $parameters = [],
+        array $embeds = [],
+        array $attachments = [],
+        ?Participant $participant = null,
+    ): void {
         $event = $this->settings->getEvent();
 
         $email = new TemplatedEmail();
         $email->from(new Address($event->emailFrom, $event->emailFromName));
-        $email->to(new Address($recipientEmail));
+        $email->to($recipient);
         if ($event->emailBccFrom !== null) {
             $email->bcc(new Address($event->emailBccFrom, $event->emailFromName));
         }
@@ -387,7 +453,7 @@ readonly class Mailer
         $this->metrics->count(MetricName::EmailsSent, 1, ['template' => $templateName]);
 
         $this->logger->info('Sent email', [
-            'recipientEmail' => $recipientEmail,
+            'recipientEmail' => $recipient->getAddress(),
             'subject' => $subject,
             'templateName' => $templateName,
         ]);

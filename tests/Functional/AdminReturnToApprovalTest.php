@@ -22,8 +22,11 @@ use kissj\User\User;
 use kissj\User\UserRepository;
 use kissj\User\UserRole;
 use kissj\User\UserStatus;
+use Monolog\Level;
 use Psr\Container\ContainerInterface;
+use RuntimeException;
 use Slim\App;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\AppTestCase;
 
 class AdminReturnToApprovalTest extends AppTestCase
@@ -47,6 +50,47 @@ class AdminReturnToApprovalTest extends AppTestCase
         self::assertSame('closed', $this->freshUser($app, $troopParticipant)->status->value);
         self::assertSame(1, $this->countRecipient($sentTo, $troopParticipant));
         self::assertContains($this->translate($app, 'flash.success.returnedToApproval'), $this->flashed($app));
+    }
+
+    public function testReturnIsSavedWhenTheEmailFails(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $troopParticipant = $this->createApprovedParticipant($app, $event, 'tp');
+
+        $app = $this->loginAdminForEvent($app, $event);
+        $this->failSending($app, new TransportException('mail server is down'));
+        $this->expectLog(Level::Error, 'Failed to send an email');
+        $response = $app->handle($this->createRequest(
+            $this->returnToApprovalPath($event, $troopParticipant),
+            'POST',
+            ['reason' => 'wrong troop'],
+        ));
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertSame('closed', $this->freshUser($app, $troopParticipant)->status->value);
+        self::assertSame(
+            ['returned-to-approval'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
+        );
+    }
+
+    public function testBrokenEmailDoesNotRollTheReturnBack(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->getTestSlugEvent($this->getService($app, EventRepository::class));
+        $this->initializeMailerSettings($app, $event);
+        $troopParticipant = $this->createApprovedParticipant($app, $event, 'tp');
+        $this->failSending($app, new RuntimeException('broken template'));
+
+        try {
+            $this->getService($app, ParticipantService::class)->returnToApproval($troopParticipant, 'wrong troop');
+            self::fail('The broken email did not throw');
+        } catch (RuntimeException $e) {
+            self::assertSame('broken template', $e->getMessage());
+        }
+
+        self::assertSame('closed', $this->freshUser($app, $troopParticipant)->status->value);
     }
 
     public function testFormPageRendersForApprovedTroopParticipant(): void

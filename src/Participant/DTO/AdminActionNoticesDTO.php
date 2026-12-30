@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace kissj\Payment\DTO;
+namespace kissj\Participant\DTO;
 
-readonly class PaymentConfirmationDTO
+readonly class AdminActionNoticesDTO
 {
     /**
      * @param list<string> $notices

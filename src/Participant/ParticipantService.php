@@ -545,8 +545,8 @@ readonly class ParticipantService
             throw new RefusalException(ParticipantRefusal::NotWaitingForApproval);
         }
 
-        $this->mailer->sendDeniedRegistration($participant, $reason);
         $this->userService->setUserOpen($user);
+        $this->mailer->sendDeniedRegistration($participant, $reason);
         $this->metrics->count(
             MetricName::RegistrationsDenied,
             1,
@@ -568,7 +568,7 @@ readonly class ParticipantService
             throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
         }
 
-        $this->userRepository->transactional(function () use ($participant, $reason): void {
+        $this->userRepository->transactional(function () use ($participant): void {
             $user = $participant->getUserButNotNull();
             if ($this->userRepository->claimStatusChange($user, UserStatus::Approved, UserStatus::Closed) === false) {
                 throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
@@ -577,9 +577,9 @@ readonly class ParticipantService
             if ($this->paymentRepository->countWaitingPayments($participant) > 0) {
                 throw new RefusalException(ParticipantRefusal::CannotReturnToApproval);
             }
-
-            $this->mailer->sendReturnedToApproval($participant, $reason);
         });
+
+        $this->mailer->sendReturnedToApproval($participant, $reason);
     }
 
     /**

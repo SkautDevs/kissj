@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\User;
 
 use kissj\Event\Event;
+use kissj\Mailer\FailedEmails;
 use kissj\Mailer\Mailer;
 use kissj\Mailer\MailerSettings;
 use kissj\Participant\EntryCodeVisibility;
@@ -75,6 +76,7 @@ class UserServiceTest extends TestCase
             Mockery::mock(MailerSettings::class),
             Mockery::mock(QrCodeService::class),
             Mockery::mock(TranslatorInterface::class),
+            new FailedEmails(),
             Mockery::mock(Logger::class),
             $metrics,
             new EntryCodeVisibility(),

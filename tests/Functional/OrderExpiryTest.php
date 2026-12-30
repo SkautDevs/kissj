@@ -40,9 +40,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Slim\App;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Mailer\Event\MessageEvent;
-use Symfony\Component\Mailer\Event\SentMessageEvent;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Tests\AppTestCase;
@@ -257,13 +255,21 @@ class OrderExpiryTest extends AppTestCase
         $this->placeOrderDue($app, $event, $first, self::TWO_DAYS_AGO);
         $second = $this->createPaidIstOnEvent($app, $event, 'second');
         $paid = $this->placeOrderDue($app, $event, $second, self::TWO_DAYS_AGO);
-        $this->getService($app, EventDispatcherInterface::class)->addListener(
-            SentMessageEvent::class,
-            fn () => $this->payNewestOrder($app, $event),
-        );
+        $isPaid = false;
+        $this->getService($app, Connection::class)->onEvent[] = function (DibiEvent $dibiEvent) use (
+            $app,
+            $event,
+            &$isPaid,
+        ): void {
+            if ($isPaid === false && $dibiEvent->type === DibiEvent::COMMIT) {
+                $isPaid = true;
+                $this->payNewestOrder($app, $event);
+            }
+        };
 
         $emails = $this->captureEmails($app, fn () => self::assertSame(1, $this->expireDue($app, $event)));
 
+        self::assertTrue($isPaid);
         self::assertSame([$first->getUserButNotNull()->email], $this->recipientsOf($emails));
         self::assertSame(['paid', 'expired'], $this->orderStatuses($app, $event));
         self::assertSame(1, $this->countTaken($app, $this->enrolmentOf($paid)->programme));
@@ -277,22 +283,54 @@ class OrderExpiryTest extends AppTestCase
         $this->placeOrderDue($app, $event, $first, self::TWO_DAYS_AGO);
         $second = $this->createPaidIstOnEvent($app, $event, 'second');
         $this->placeOrderDue($app, $event, $second, self::TWO_DAYS_AGO);
-        $firstEmail = $first->getUserButNotNull()->email;
-        $this->getService($app, EventDispatcherInterface::class)->addListener(
-            MessageEvent::class,
-            static function (MessageEvent $messageEvent) use ($firstEmail): void {
-                if ($messageEvent->getEnvelope()->getRecipients()[0]->getAddress() === $firstEmail) {
-                    throw new RuntimeException('mail server is down');
-                }
-            },
+        $this->failSending(
+            $app,
+            new TransportException('mail server is down'),
+            $first->getUserButNotNull()->email,
         );
-        $this->expectLog(Level::Error, 'Failed to send an email about an order');
+        $this->expectLog(Level::Error, 'Failed to send an email');
         $sentTo = $this->captureSentMessageRecipients($app);
 
         self::assertSame(2, $this->expireDue($app, $event));
 
         self::assertSame(['expired', 'expired'], $this->orderStatuses($app, $event));
         self::assertSame([$second->getUserButNotNull()->email], $sentTo->getArrayCopy());
+        self::assertSame(
+            ['order-expired'],
+            array_column($this->getLoggedContexts('Failed to send an email'), 'templateName'),
+        );
+    }
+
+    public function testEveryDueOrderExpiresWhenAnExpiryEmailIsBroken(): void
+    {
+        $app = $this->getTestApp();
+        $event = $this->prepareEvent($app);
+        $first = $this->placeOrderDue(
+            $app,
+            $event,
+            $this->createPaidIstOnEvent($app, $event, 'first'),
+            self::TWO_DAYS_AGO,
+        );
+        $second = $this->placeOrderDue(
+            $app,
+            $event,
+            $this->createPaidIstOnEvent($app, $event, 'second'),
+            self::TWO_DAYS_AGO,
+        );
+        $failure = new RuntimeException('broken template');
+        $this->failSending($app, $failure);
+
+        $thrown = null;
+        try {
+            $this->expireDue($app, $event);
+        } catch (RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        self::assertSame($failure, $thrown);
+        self::assertSame(['expired', 'expired'], $this->orderStatuses($app, $event));
+        self::assertSame(0, $this->countTaken($app, $this->enrolmentOf($first)->programme));
+        self::assertSame(0, $this->countTaken($app, $this->enrolmentOf($second)->programme));
     }
 
     public function testCommandExpiresOrdersOfEventsWithoutAutomaticPairing(): void

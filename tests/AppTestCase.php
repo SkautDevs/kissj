@@ -8,6 +8,7 @@ use ArrayObject;
 use Closure;
 use DateTimeInterface;
 use Dibi\Event as DibiEvent;
+use InvalidArgumentException;
 use kissj\ApiClient\ApiClient;
 use kissj\ApiClient\ApiClientRepository;
 use kissj\ApiClient\ApiClientType;
@@ -75,6 +76,7 @@ use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\Event\SentMessageEvent;
 use Symfony\Component\Mailer\EventListener\MessageLoggerListener;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -1231,6 +1233,27 @@ class AppTestCase extends TestCase
         }
 
         return $emails;
+    }
+
+    /**
+     * @param App<ContainerInterface> $app
+     */
+    protected function failSending(
+        App $app,
+        RuntimeException|InvalidArgumentException $failure,
+        ?string $onlyToEmail = null,
+    ): void {
+        $this->getService($app, EventDispatcherInterface::class)->addListener(
+            MessageEvent::class,
+            static function (MessageEvent $messageEvent) use ($failure, $onlyToEmail): void {
+                if (
+                    $onlyToEmail === null
+                    || $messageEvent->getEnvelope()->getRecipients()[0]->getAddress() === $onlyToEmail
+                ) {
+                    throw $failure;
+                }
+            },
+        );
     }
 
     /**

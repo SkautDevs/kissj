@@ -23,6 +23,7 @@ use kissj\Middleware\BadgesAllowedOnlyMiddleware;
 use kissj\Middleware\DevicePairingAllowedOnlyMiddleware;
 use kissj\Middleware\DeviceSessionMiddleware;
 use kissj\Middleware\EventRequiredMiddleware;
+use kissj\Middleware\FailedEmailWarningMiddleware;
 use kissj\Middleware\CheckLeaderParticipants;
 use kissj\Middleware\ChoosedRoleOnlyMiddleware;
 use kissj\Middleware\CrossSiteRequestMiddleware;
@@ -687,7 +688,8 @@ class Route
             })->add(EventRequiredMiddleware::class);
         })->add(RequestTooLargeMiddleware::class)
             ->add(CrossSiteRequestMiddleware::class)
-            ->add(WebRefusalMiddleware::class);
+            ->add(WebRefusalMiddleware::class)
+            ->add(FailedEmailWarningMiddleware::class);
 
         $app->group($app->getBasePath() . '/v3', function (RouteCollectorProxy $app) {
             $app->group('/kissj', function (RouteCollectorProxy $app) {
